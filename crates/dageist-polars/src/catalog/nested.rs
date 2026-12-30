@@ -105,6 +105,19 @@ pub(super) fn list_all(expr: Expr, arguments: &Arguments) -> Built {
         .agg(element().all(arguments.boolean("ignore_nulls", true)?)))
 }
 
+/// Python's `Expr.arr.eval` gives Polars the body it is given and `as_list`.
+pub(super) fn arr_eval(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.arr().eval(
+        arguments.required_expression("expr")?,
+        arguments.boolean("as_list", false)?,
+    ))
+}
+
+/// Python's `Expr.arr.agg` gives Polars the body it is given.
+pub(super) fn arr_agg(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.arr().agg(arguments.required_expression("expr")?))
+}
+
 /// Python's `Expr.list.eval` gives Polars the body it is given. `parallel` is read by no engine of
 /// Polars, so the step engine takes it as Python does and does nothing with it.
 pub(super) fn list_eval(expr: Expr, arguments: &Arguments) -> Built {

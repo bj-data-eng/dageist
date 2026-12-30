@@ -7,12 +7,17 @@
 //! walks the arguments of the call that holds it. The catalogue says which parameter is a body and
 //! what it is evaluated over ([`Body`]).
 //!
-//! The body of a list method runs once for each sub-list, as an aggregate runs on the rows of a
-//! group, so its expressions are judged in the aggregation context. It reads the element and, of
-//! the columns of the table, the value of the row, which is one value: a column there is a scalar.
-//! What the call makes of what the body gives, the catalogue says too ([`BodyGives`]): the `List`
-//! of `list.eval`, the value or the `List` of `list.agg`, or the elements that the predicate of
-//! `list.filter` keeps.
+//! The body of a method of the `list` or the `arr` namespace runs once for each sub-list or
+//! sub-array, as an aggregate runs on the rows of a group, so its expressions are judged in the
+//! aggregation context. It reads the element and, of the columns of the table, the value of the
+//! row, which is one value: a column there is a scalar. What the call makes of what the body gives,
+//! the catalogue says too ([`BodyGives`]): the `List` of `list.eval`, the `Array` or the `List` of
+//! `arr.eval`, the value or the `List` of `list.agg` and `arr.agg`, or the elements that the
+//! predicate of `list.filter` keeps.
+//!
+//! A sub-array has as many elements as the width of its `Array`. So a count of values that equals
+//! that width, or that the walk does not know at the root of an expression, stands beside the
+//! elements, and a count that is known and differs from a known width is refused beside them.
 
 use super::selection::{Picked, is_a_selection, leading_excludes, names_one_column, picked};
 use super::{CategoriesAt, Cur, ElementScope, FieldsAt, FullAt, Operand, Walker, Zone};
@@ -27,7 +32,10 @@ use dageist_catalog::allowed::{
     Context, Count, Inner, Outer, Representative, ResultDtype, ResultLength, rule_refusal,
     unknown_dtype,
 };
-use dageist_catalog::{Applies, Body, BodyGives, may_be_constant};
+use dageist_catalog::{
+    Applies, Body, BodyGives, Height, is_given_as_list, may_be_constant, planned_height,
+    refuses_a_constant_body,
+};
 use dageist_engine_contract::{
     Call, Dtype, Expression, InputLiteral, Refusal, Root, Rule, TimeUnit, Value,
 };
@@ -61,10 +69,20 @@ pub(super) struct BodyGiven {
     pub(super) gives: BodyGives,
     /// Whether the body is a null literal that is given no dtype, and no more.
     is_a_null_without_dtype: bool,
-    /// The dtype in full of the value the call follows, a `List`, where the walk knows it.
+    /// What the body is evaluated over.
+    pub(super) over: Body,
+    /// The `List` of the element, where the walk knows its dtype in full: what `list.filter`
+    /// gives.
     followed: Option<FullAt>,
     /// The inner dtype of that value, where the walk knows its class.
     element_class: Option<Representative>,
+    /// The width of the `Array` that the call follows, where it follows one and the walk knows it.
+    pub(super) width: Option<usize>,
+    /// Whether the call is given `as_list=True`.
+    pub(super) as_list: bool,
+    /// Whether the planned height of the body is that of a column, which `arr.eval` without
+    /// `as_list` needs of it.
+    keeps_the_height: bool,
     /// Whether it reads a column of the table, at any depth.
     pub(super) reads_a_column: bool,
     /// Whether it gives more than one column.
@@ -79,34 +97,67 @@ pub(super) struct BodyGiven {
 }
 
 impl Walker<'_> {
-    /// Whether the expression being walked stands in a body of the elements of a list, at any
-    /// depth, and in no body over the values of a group inside that one.
-    pub(super) fn in_a_list_body(&self) -> bool {
+    /// Whether the expression being walked stands in a body of the elements of a list or an array,
+    /// at any depth, and in no body over the values of a group inside that one.
+    pub(super) fn in_a_body_of_elements(&self) -> bool {
         self.element
             .as_ref()
-            .is_some_and(|scope| scope.body == Body::ListElements)
+            .is_some_and(|scope| scope.body.is_over_elements())
+    }
+
+    /// Makes a count of values that stands beside the elements of a sub-array of the body being
+    /// walked, if it does, the elements: a count that is its width, and at the root of an
+    /// expression, `of_the_root`, a count that the walk does not know or beside a width that it
+    /// does not know. A count that is known and is not the width stays one, which is refused beside
+    /// the elements.
+    pub(super) fn counted_as_the_elements(&self, cur: &mut Cur, of_the_root: bool) {
+        let Some(scope) = self
+            .element
+            .as_ref()
+            .filter(|scope| scope.body == Body::ArrayElements)
+        else {
+            return;
+        };
+        if let Cur::Value {
+            result_length,
+            count,
+            ..
+        } = cur
+            && *result_length == ResultLength::Counted
+        {
+            let as_the_elements = match (scope.width, *count) {
+                (Some(width), Count::Exactly(made)) => {
+                    u64::try_from(width).is_ok_and(|width| width == made)
+                }
+                _ => of_the_root,
+            };
+            if as_the_elements {
+                *result_length = ResultLength::FrameLength;
+                *count = Count::NotKnown;
+            }
+        }
     }
 
     /// Whether `root`, the root of an expression whose leading `exclude` calls are `excludes`, is
-    /// the element of the body of a list that it stands in: `element()`, `first()`, `nth(0)` or
-    /// `col("")`, with no `exclude` after it, which reads columns instead.
-    pub(super) fn is_the_element_of_a_list(&self, root: &Call, excludes: usize) -> bool {
-        self.in_a_list_body()
+    /// the element of the body over the elements that it stands in: `element()`, `first()`,
+    /// `nth(0)` or `col("")`, with no `exclude` after it, which reads columns instead.
+    pub(super) fn is_the_element_in_a_body(&self, root: &Call, excludes: usize) -> bool {
+        self.in_a_body_of_elements()
             && (root.entry_id() == "polars.element"
                 || excludes == 0 && picked(root, self.against()) == Some(Picked::Element))
     }
 
-    /// Whether `root`, in the body of a list, reads columns of the table, each of which gives the
-    /// value of the row: a selection that is not the element.
+    /// Whether `root`, in a body over the elements, reads columns of the table, each of which
+    /// gives the value of the row: a selection that is not the element.
     pub(super) fn reads_the_value_of_a_row(&self, root: &Call, excludes: usize) -> bool {
-        self.in_a_list_body()
+        self.in_a_body_of_elements()
             && is_a_selection(root)
-            && !self.is_the_element_of_a_list(root, excludes)
+            && !self.is_the_element_in_a_body(root, excludes)
     }
 
-    /// The scope of the body of `list.eval` after the value `followed`: the dtype of an element is
-    /// the inner dtype of that value.
-    pub(super) fn scope_of_the_elements(&self, followed: Followed<'_>) -> ElementScope {
+    /// The scope of a body over `body`, the elements of each sub-list or sub-array, after the
+    /// value `followed`: the dtype of an element is the inner dtype of that value.
+    pub(super) fn scope_of_the_elements(&self, body: Body, followed: Followed<'_>) -> ElementScope {
         let class_of_the_value = followed.class.filter(|_| !followed.holds_a_nested_cast);
         // The dtype of a class is otherwise built of the parts that the walk follows beside it.
         let full = followed.received.or(followed.carried).cloned().or_else(|| {
@@ -122,22 +173,30 @@ impl Walker<'_> {
                 },
             )
         });
-        let dtype = match full {
-            Some(Dtype::List(element)) => Some(*element),
-            _ => None,
+        let (dtype, width) = match full {
+            Some(Dtype::List(element)) if body == Body::ListElements => (Some(*element), None),
+            Some(Dtype::Array(element, width)) if body == Body::ArrayElements => {
+                (Some(*element), Some(width))
+            }
+            _ => (
+                None,
+                followed
+                    .width
+                    .filter(|_| body == Body::ArrayElements && class_of_the_value.is_some()),
+            ),
         };
-        let class =
-            dtype
-                .as_ref()
-                .and_then(Representative::of)
-                .or_else(|| match class_of_the_value {
-                    Some(Representative::List(inner)) => Some(inner.class()),
-                    _ => None,
-                });
+        let class = dtype.as_ref().and_then(Representative::of).or_else(|| {
+            match (body, class_of_the_value) {
+                (Body::ListElements, Some(Representative::List(inner)))
+                | (Body::ArrayElements, Some(Representative::Array(inner))) => Some(inner.class()),
+                _ => None,
+            }
+        });
         ElementScope {
-            body: Body::ListElements,
+            body,
             dtype: dtype.filter(is_known_in_full),
             class,
+            width,
             depth: Some(self.context_positions.len()),
         }
     }
@@ -152,8 +211,8 @@ impl Walker<'_> {
         })
     }
 
-    /// The dtype of `element()` as a root in a body of a list: its dtype in full where the walk
-    /// knows it, and its class alone where it does not.
+    /// The dtype of `element()` as a root in a body over the elements: its dtype in full where the
+    /// walk knows it, and its class alone where it does not.
     pub(super) fn element_result(&self) -> Option<ResultDtype> {
         let scope = self.element.as_ref()?;
         match &scope.dtype {
@@ -165,7 +224,7 @@ impl Walker<'_> {
     /// Whether `root` is an `arg_sort_by` in a body whose first key is one that the rule does not
     /// know the name of: see [`is_a_named_key`].
     pub(super) fn sorts_by_an_unnamed_key(&self, root: &Call) -> bool {
-        if root.entry_id() != "polars.arg_sort_by" || !self.in_a_list_body() {
+        if root.entry_id() != "polars.arg_sort_by" || !self.in_a_body_of_elements() {
             return false;
         }
         let first = match root.argument("exprs") {
@@ -184,14 +243,14 @@ impl Walker<'_> {
     /// each element: a rule of memory, which the walk says before it can tell anything else.
     pub(super) fn constant_body_refused(method: &Call) -> Option<(&'static str, Refusal)> {
         let (parameter, _) = admitted_entry(method).body_parameter()?;
-        (parameter.body_gives() == BodyGives::Aggregated
-            && body_of(method).is_some_and(may_be_constant))
-        .then(|| {
-            (
-                parameter.name(),
-                rule_refusal(Rule::AggregatedBodyIsNoConstant),
-            )
-        })
+        (refuses_a_constant_body(method) && body_of(method).is_some_and(may_be_constant)).then(
+            || {
+                (
+                    parameter.name(),
+                    rule_refusal(Rule::AggregatedBodyIsNoConstant),
+                )
+            },
+        )
     }
 
     /// Takes the body of `method` out of `arguments`, what it is given, and says what the walk
@@ -222,30 +281,61 @@ impl Walker<'_> {
             .dtype
             .clone()
             .map(|element| self.hold_full(Dtype::List(Box::new(element))));
+        let as_list = is_given_as_list(method);
+        let keeps_the_height = parameter.body_gives() != BodyGives::Arrayed
+            || as_list
+            || planned_height(body, &|name| self.is_input_list(name)) == Height::Column;
         Some(BodyGiven {
             operand,
             gives: parameter.body_gives(),
             is_a_null_without_dtype: is_a_null_literal_without_dtype(body),
+            over: scope.body,
             followed,
             element_class: scope.class,
+            width: scope.width,
+            as_list,
+            keeps_the_height,
             reads_a_column: reads_a_column_of_the_table(body),
             gives_several,
-            outermost: !self.in_a_list_body(),
+            outermost: !self.in_a_body_of_elements(),
             receiver_is_a_literal: self.is_a_literal_to_a_body(expression, at),
             receiver_reads_a_column: has_a_root_that_reads_a_column(expression),
         })
     }
 
     /// The rule that refuses the call whose body is `body` after `cur`, in `context`, if one
-    /// does.
+    /// does. `carried` is the dtype that the walk carries for the value the call follows, exact or
+    /// not.
     pub(super) fn body_refused(
         &mut self,
         body: &BodyGiven,
         cur: &Cur,
+        carried: Option<&Dtype>,
         context: Context,
     ) -> Option<Rule> {
         if body.gives_several {
             return Some(Rule::BodyGivesOneColumn);
+        }
+        // Polars refuses a `List` that a method of the `arr` namespace follows, and an `Array` that
+        // one of the `list` namespace does, as it resolves the schema, which says nothing of the
+        // height or of a column of the body. A value of no class is of the kind of the dtype that
+        // the walk carries, which says it of one that a call makes too.
+        let follows_the_other_kind = carried.is_some_and(|carried| {
+            matches!(carried, Dtype::List(_) | Dtype::Array(..))
+                && !holds_the_elements_of(body.over, carried)
+        });
+        // Polars refuses a receiver that is no `Array` before the height of the body.
+        if !body.keeps_the_height
+            && !follows_the_other_kind
+            && matches!(
+                cur,
+                Cur::Value {
+                    dtype: None | Some(Representative::Array(_)),
+                    ..
+                }
+            )
+        {
+            return Some(Rule::ArrayEvalBodyIsLengthPreserving);
         }
         if body.gives == BodyGives::Filtered {
             if self.is_a_boolean(body) == Some(false) {
@@ -268,7 +358,7 @@ impl Walker<'_> {
         if !body.reads_a_column {
             return None;
         }
-        // The aggregate of a `pivot` reads no column, in a body of a list in it either.
+        // The aggregate of a `pivot` reads no column, in a body over the elements in it either.
         if self.in_a_pivot_aggregate() {
             return Some(Rule::PivotAggregateReadsNoColumn);
         }
@@ -276,9 +366,10 @@ impl Walker<'_> {
         if !body.outermost {
             return None;
         }
-        // Polars refuses a receiver that is no `List` at schema resolution, before the lengths.
+        // Polars refuses a receiver that is no `List`, or no `Array` for a method of the `arr`
+        // namespace, at schema resolution, before the lengths.
         let Cur::Value {
-            dtype: None | Some(Representative::List(_)),
+            dtype,
             result_length,
             count,
             ..
@@ -286,6 +377,15 @@ impl Walker<'_> {
         else {
             return None;
         };
+        let of_the_receiver = matches!(
+            (body.over, dtype),
+            (_, None)
+                | (Body::ListElements, Some(Representative::List(_)))
+                | (Body::ArrayElements, Some(Representative::Array(_)))
+        );
+        if !of_the_receiver || follows_the_other_kind {
+            return None;
+        }
         let grouped =
             matches!(context.outer(), Outer::Aggregate | Outer::Having) || self.in_a_window;
         let refused = if grouped {
@@ -332,7 +432,8 @@ impl Walker<'_> {
     }
 
     /// What the call that holds `body` gives: the `List` of what the body gives, its value where
-    /// `list.agg` is given a scalar, and the `List` that the call follows where the body is the
+    /// `list.agg` or `arr.agg` is given a scalar, the `Array` of it of the width followed for
+    /// `arr.eval` without `as_list`, and the `List` that the call follows where the body is the
     /// predicate of `list.filter`. `None` where the walk knows neither the dtype nor a class
     /// that says it.
     pub(super) fn body_result(&self, body: &BodyGiven) -> Option<ResultDtype> {
@@ -351,13 +452,29 @@ impl Walker<'_> {
                     None => operand.dtype.map(ResultDtype::of_class_alone),
                 }
             }
-            BodyGives::Listed | BodyGives::Aggregated => match self.dtype_of_the_body(operand) {
-                Some(dtype) => Some(ResultDtype::of_dtype(Dtype::List(Box::new(dtype)))),
-                None => operand
-                    .dtype
-                    .and_then(Inner::of_class)
-                    .map(|inner| ResultDtype::of_class_alone(Representative::List(inner))),
-            },
+            BodyGives::Arrayed if !body.as_list => {
+                let dtype = self.dtype_of_the_body(operand);
+                match (dtype, body.width) {
+                    (Some(dtype), Some(width)) => {
+                        Some(ResultDtype::of_dtype(Dtype::Array(Box::new(dtype), width)))
+                    }
+                    (dtype, _) => dtype
+                        .as_ref()
+                        .and_then(Representative::of)
+                        .or(operand.dtype)
+                        .and_then(Inner::of_class)
+                        .map(|inner| ResultDtype::of_class_alone(Representative::Array(inner))),
+                }
+            }
+            BodyGives::Listed | BodyGives::Aggregated | BodyGives::Arrayed => {
+                match self.dtype_of_the_body(operand) {
+                    Some(dtype) => Some(ResultDtype::of_dtype(Dtype::List(Box::new(dtype)))),
+                    None => operand
+                        .dtype
+                        .and_then(Inner::of_class)
+                        .map(|inner| ResultDtype::of_class_alone(Representative::List(inner))),
+                }
+            }
         }
     }
 
@@ -413,6 +530,15 @@ fn call_holds_a_nested_cast(call: &Call) -> bool {
         .any(|held| holds_a_nested_cast(held, held.methods().len()))
 }
 
+/// Whether a body over `body` is evaluated on the elements of a value of `dtype`: a `List` for a
+/// method of the `list` namespace and an `Array` for one of the `arr` namespace.
+pub(super) fn holds_the_elements_of(body: Body, dtype: &Dtype) -> bool {
+    matches!(
+        (body, dtype),
+        (Body::ListElements, Dtype::List(_)) | (Body::ArrayElements, Dtype::Array(..))
+    )
+}
+
 /// Whether the dtype has no part that the walk does not know, which it writes `?`.
 pub(super) fn is_known_in_full(dtype: &Dtype) -> bool {
     !dageist_catalog::allowed::dtype_name(dtype).contains('?') && *dtype != unknown_dtype()
@@ -428,11 +554,11 @@ pub(super) fn body_of(call: &Call) -> Option<&Expression> {
     }
 }
 
-/// Whether the root of an expression of the body of a list is the element: `element()`,
+/// Whether the root of an expression of a body over the elements is the element: `element()`,
 /// `first()`, `nth(0)` or `col("")`.
 fn is_the_element_of_a_body(root: &Call) -> bool {
     root.entry_id() == "polars.element"
-        || is_a_selection(root) && super::selection::is_read_as_the_element_of_a_list(root)
+        || is_a_selection(root) && super::selection::is_read_as_the_element_of_elements(root)
 }
 
 /// Whether the root of `expression`, with the whole chain of a condition, reads a column of the

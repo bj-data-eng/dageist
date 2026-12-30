@@ -51,7 +51,7 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     // A body reads the elements of what the call follows, which no column of the table is, and
     // the predicate of `list.filter` is a `Boolean` of them.
-    if parameter.body() == Some(Body::ListElements) {
+    if parameter.body().is_some_and(Body::is_over_elements) {
         return if parameter.body_gives() == BodyGives::Filtered {
             element_is_not_null()
         } else {
@@ -129,7 +129,7 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
         // A body left to be picked is given the elements here, for a column or a literal, which
         // fill the other expressions, would make it read the table or be a constant.
         let picked = call.argument(parameter.name()).is_some_and(|value| {
-            parameter.body() != Some(Body::ListElements) || !is_unpicked(value)
+            !parameter.body().is_some_and(Body::is_over_elements) || !is_unpicked(value)
         });
         if !must_be_given(parameter) || picked {
             continue;

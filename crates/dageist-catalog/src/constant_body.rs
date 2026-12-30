@@ -1,11 +1,12 @@
-//! Whether the body of a call that gives one value for each part, where the body is a scalar, may
-//! be one that Polars evaluates once for each element of the parts instead.
+//! Whether the body of a call that gives one value or one `List` for each part may be one that
+//! Polars evaluates once for each element of the parts instead.
 //!
 //! Polars evaluates a body that is elementwise, a scalar and reads no column of the table once for
-//! each element, as `lit(1)` is. A call that gives the value of a scalar body for each part, as
+//! each element, as `lit(1)` is. A call that gives the value of a scalar body for each sub-list, as
 //! `list.agg` does, then gives one value for each element, and in a group or a window it reads
-//! memory that nothing wrote. The judge reads the structure of the body alone, so that the walk,
-//! which may not know a dtype, and the engine, which builds the step, say the same.
+//! memory that nothing wrote. On such a body of `arr.agg`, and of `arr.eval` with `as_list`, Polars
+//! panics where an array is not null. The judge reads the structure of the body alone, so that the
+//! walk, which may not know a dtype, and the engine, which builds the step, say the same.
 //!
 //! A body is not constant where a part that Polars evaluates reads the element or `len`, or
 //! aggregates, or where the body reads a column. A key that only orders a value is no part of it,
@@ -48,7 +49,7 @@
 use dageist_engine_contract::{Call, Dtype, Expression, Root, TimeUnit, Value};
 
 use crate::allowed::is_a_pattern;
-use crate::{AGGREGATIONS, Comparison, Kind, entry};
+use crate::{AGGREGATIONS, BodyGives, Comparison, Kind, entry};
 
 /// The calls that a count can come from. Polars decides a comparison of the counts that `len` and
 /// `null_count` make, and it makes `null_count` of the sum of `is_null` or `is_not_null`. It makes
@@ -61,6 +62,27 @@ const COUNT_SOURCES: [&str; 6] = [
     "Expr.ne_missing",
     "Expr.null_count",
 ];
+
+/// Whether `call` refuses a body that [may be constant](may_be_constant): a call that gives the
+/// value of a scalar body for each sub-list or sub-array, as `list.agg` and `arr.agg` do, and
+/// `arr.eval` with `as_list`.
+#[must_use]
+pub fn refuses_a_constant_body(call: &Call) -> bool {
+    let Some((parameter, _)) = entry(call.entry_id()).and_then(crate::Entry::body_parameter) else {
+        return false;
+    };
+    match parameter.body_gives() {
+        BodyGives::Aggregated => true,
+        BodyGives::Arrayed => is_given_as_list(call),
+        BodyGives::Listed | BodyGives::Filtered => false,
+    }
+}
+
+/// Whether `call`, of `arr.eval`, is given `as_list=True`.
+#[must_use]
+pub fn is_given_as_list(call: &Call) -> bool {
+    matches!(call.argument("as_list"), Some(Value::Boolean(Some(true))))
+}
 
 /// Whether Polars may evaluate `body` once for each element of the parts, and not once for each
 /// part: see the [module](self).
@@ -325,7 +347,7 @@ fn names(call: &Call) -> impl Iterator<Item = &str> {
 
 /// Whether the root `call` is the element of a body: `element()`, `first()`, `nth(0)` or
 /// `col("")`.
-fn is_the_element(call: &Call) -> bool {
+pub(crate) fn is_the_element(call: &Call) -> bool {
     match call.entry_id() {
         "polars.element" => true,
         "polars.first" => names(call).next().is_none(),

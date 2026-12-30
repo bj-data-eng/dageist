@@ -20,7 +20,8 @@
 //!   some of them, aggregate or window them, a `list.eval` before, a list literal and calls on it,
 //!   a list made of other columns, a condition and a connected list, and receivers of several
 //!   parts: conditions, chains of conditions and functions of two expressions given literals,
-//!   columns, aggregated columns and counted parts;
+//!   columns, aggregated columns and counted parts; and, in a grid of its own, an `Array` of
+//!   structs that a `reshape` of a struct column makes, of no class;
 //! - before the body after a connected list or a column: calls that keep and change the dtype,
 //!   casts of the list and functions of a cast column;
 //! - the body: each way to write the element, literals, `len()`, aggregations, columns of the table
@@ -83,11 +84,42 @@ impl Lists {
     }
 }
 
+/// `table` and the column `s`: the three values of `inner`.
+fn with_a_column_of_values(mut table: DataFrame, inner: &Column) -> DataFrame {
+    let values = World::get()
+        .frame()
+        .column(&inner.name)
+        .expect("a column of the world")
+        .clone()
+        .with_name("s".into());
+    table.with_column(values).expect("a column of three rows");
+    table
+}
+
+/// `table` and the column `o`: an `Array` of one value of `inner` for each row.
+fn with_a_column_of_arrays(mut table: DataFrame, inner: &Column) -> DataFrame {
+    let values = World::get()
+        .frame()
+        .column(&inner.name)
+        .expect("a column of the world")
+        .as_materialized_series()
+        .clone();
+    let rows: [Option<&[u32]>; 3] = [Some(&[0]), Some(&[2]), Some(&[0])];
+    let arrays = lists_of(&values, rows)
+        .with_name("o".into())
+        .cast(&DataType::Array(Box::new(values.dtype().clone()), 1))
+        .expect("arrays of one value");
+    table
+        .with_column(arrays.into())
+        .expect("a column of three rows");
+    table
+}
+
 /// The column `l`: a list for each row, of the values of `values`.
-fn lists_of(values: &Series, lists: Lists) -> Series {
+pub(super) fn lists_of(values: &Series, rows: [Option<&[u32]>; 3]) -> Series {
     let dtype = DataType::List(Box::new(values.dtype().clone()));
     let mut built = Series::full_null("l".into(), 0, &dtype);
-    for row in lists.rows() {
+    for row in rows {
         let held = match row {
             Some(indices) => values
                 .take(&IdxCa::new("".into(), indices))
@@ -113,14 +145,14 @@ pub(super) fn table_of(inner: &Column, lists: Lists) -> DataFrame {
         .clone();
     let mut table = world.of(&[]);
     table
-        .with_column(lists_of(&values, lists).into())
+        .with_column(lists_of(&values, lists.rows()).into())
         .expect("a column of three rows");
     table
 }
 
 /// Every column of the world, as the inner dtype of the lists, a quick run keeping one of each
 /// dtype group.
-fn inners() -> Choices<Column> {
+pub(super) fn inners() -> Choices<Column> {
     World::get().columns_of_run("inner dtype")
 }
 
@@ -135,7 +167,7 @@ const OWN_INNERS: [&str; 6] = [
     "Struct(x: Int64, y: String)",
 ];
 
-fn own_inners() -> Choices<Column> {
+pub(super) fn own_inners() -> Choices<Column> {
     World::get().columns("inner dtype").keep_unless(|label, _| {
         (!OWN_INNERS.contains(&label)).then(|| {
             "the grid of the methods after `element()` crosses every inner dtype".to_owned()
@@ -144,7 +176,7 @@ fn own_inners() -> Choices<Column> {
 }
 
 /// The inner dtype of the grids that cross the receivers and the contexts.
-fn integers() -> Choices<Column> {
+pub(super) fn integers() -> Choices<Column> {
     World::get().columns("inner dtype").keep_unless(|label, _| {
         (label != "Int64").then(|| {
             "the grids of the methods and of the bodies cross the inner dtypes, and the grid of a \
@@ -154,7 +186,7 @@ fn integers() -> Choices<Column> {
     })
 }
 
-fn engines() -> Choices<Engine> {
+pub(super) fn engines() -> Choices<Engine> {
     Choices::of(
         "engine",
         [
@@ -169,23 +201,23 @@ fn shapes() -> Choices<Lists> {
     Choices::of("lists", Lists::ALL)
 }
 
-fn element() -> Value {
+pub(super) fn element() -> Value {
     call("polars.element", json!({}))
 }
 
-fn body(root: Value, methods: Vec<Value>) -> Value {
+pub(super) fn body(root: Value, methods: Vec<Value>) -> Value {
     expression_from(root, methods)
 }
 
-fn elements(methods: Vec<Value>) -> Value {
+pub(super) fn elements(methods: Vec<Value>) -> Value {
     body(element(), methods)
 }
 
-fn integer(value: i64) -> Value {
+pub(super) fn integer(value: i64) -> Value {
     Written::Integer(value).expression(None)
 }
 
-fn literal(value: Value) -> Value {
+pub(super) fn literal(value: Value) -> Value {
     body(call("polars.lit", json!({ "value": value })), Vec::new())
 }
 
@@ -262,7 +294,7 @@ const CONSTANT_BODIES: [&str; 8] = [
 ];
 
 /// Whether `held` is one of [`CONSTANT_BODIES`].
-fn is_a_constant_body(held: &Value) -> bool {
+pub(super) fn is_a_constant_body(held: &Value) -> bool {
     bodies()
         .iter()
         .any(|(label, body)| CONSTANT_BODIES.contains(label) && body == held)
@@ -294,7 +326,7 @@ fn constrained_elements() -> Value {
 }
 
 /// The bodies that read a column of the table, each by its label.
-fn column_bodies() -> Vec<(&'static str, Value)> {
+pub(super) fn column_bodies() -> Vec<(&'static str, Value)> {
     let column = |name: &str| body(col_root(name), Vec::new());
     vec![
         ("a constraint", constrained_elements()),
@@ -353,7 +385,7 @@ fn column_bodies() -> Vec<(&'static str, Value)> {
 }
 
 /// Every form of a body, each by its label.
-fn bodies() -> Vec<(&'static str, Value)> {
+pub(super) fn bodies() -> Vec<(&'static str, Value)> {
     let column = |name: &str| body(col_root(name), Vec::new());
     let mut bodies = vec![
         ("element()", elements(Vec::new())),
@@ -559,7 +591,7 @@ fn bodies() -> Vec<(&'static str, Value)> {
     bodies
 }
 
-fn body_axis(name: &'static str, held: Vec<(&'static str, Value)>) -> Choices<Value> {
+pub(super) fn body_axis(name: &'static str, held: Vec<(&'static str, Value)>) -> Choices<Value> {
     Choices::of(name, held)
 }
 
@@ -585,10 +617,15 @@ enum Receiver {
     ListOfAFirstValue,
     ConditionWithOtherwise,
     ConnectedList,
+    /// A column of arrays, which the methods of the `list` namespace do not take.
+    ArrayColumn,
+    /// A column of structs as arrays of one struct, which a call makes and the methods of the
+    /// `list` namespace do not take. The grid of the made arrays alone holds it.
+    Reshaped,
 }
 
 impl Receiver {
-    const ALL: [(&'static str, Self); 18] = [
+    const ALL: [(&'static str, Self); 19] = [
         ("the column", Self::Column),
         ("sorted", Self::Sorted),
         ("reversed", Self::Reversed),
@@ -610,6 +647,7 @@ impl Receiver {
             Self::ConditionWithOtherwise,
         ),
         ("a connected list", Self::ConnectedList),
+        ("a column of arrays", Self::ArrayColumn),
     ];
 
     /// The root and the methods of the receiver.
@@ -670,6 +708,14 @@ impl Receiver {
                 ],
             ),
             Self::ConnectedList => (Value::Null, Vec::new()),
+            Self::ArrayColumn => (col_root("o"), Vec::new()),
+            Self::Reshaped => (
+                col_root("s"),
+                vec![call(
+                    "Expr.reshape",
+                    json!({ "dimensions": { "list": [{ "integer": -1 }, { "integer": 1 }] } }),
+                )],
+            ),
         }
     }
 }
@@ -686,7 +732,11 @@ fn own_receivers() -> Choices<Receiver> {
     receivers("receiver").keep_unless(|_, receiver| {
         (!matches!(
             receiver,
-            Receiver::Column | Receiver::First | Receiver::ListLiteral | Receiver::Windowed
+            Receiver::Column
+                | Receiver::First
+                | Receiver::ListLiteral
+                | Receiver::Windowed
+                | Receiver::ArrayColumn
         ))
         .then(|| "the grid of the column in a body crosses every receiver".to_owned())
     })
@@ -737,7 +787,7 @@ fn connected(table: &DataFrame) -> Series {
         .with_name("series".into())
 }
 
-fn in_a_context(
+pub(super) fn in_a_context(
     expression_context: ExpressionContext,
     held: Value,
     table: DataFrame,
@@ -830,6 +880,11 @@ fn case_of(point: &Point) -> Result<Case, String> {
     if pivoted {
         methods.push(call("Expr.first", json!({})));
     }
+    let table = match point.receiver {
+        Receiver::ArrayColumn => with_a_column_of_arrays(table, inner),
+        Receiver::Reshaped => with_a_column_of_values(table, inner),
+        _ => table,
+    };
     let list = (point.receiver == Receiver::ConnectedList).then(|| connected(&table));
     in_a_context(
         expression_context,
@@ -839,7 +894,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
     )
 }
 
-fn question() -> Question {
+pub(super) fn question() -> Question {
     Question::any_refusal()
         .at(Depth::Execution)
         .with_the_empty_table()
@@ -867,7 +922,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 
 /// Every method of an expression that the catalogue holds, as an axis, a quick run keeping one of
 /// each family and behaviour that the tables measure.
-fn methods() -> Choices<&'static Entry> {
+pub(super) fn methods() -> Choices<&'static Entry> {
     let entries = axes::entries("method", Applies::Expression)
         .keep_unless(|_, entry| axes::call_of(entry, None).err());
     axes::calls_of_run(entries, |entry| Some(((), *entry)))
@@ -875,7 +930,7 @@ fn methods() -> Choices<&'static Entry> {
 
 /// The call of `entry` after `element()` of `inner`, each needed parameter given what the grids
 /// give it beside a column of that dtype.
-fn method_body(entry: &'static Entry, inner: &Column) -> Result<Value, String> {
+pub(super) fn method_body(entry: &'static Entry, inner: &Column) -> Result<Value, String> {
     let mut made = axes::call_of(entry, Some(inner))?;
     // `over` needs a key or an order, which the catalogue holds as optional parameters.
     if entry.id().as_str() == "Expr.over" {
@@ -923,7 +978,7 @@ fn methods_grid() -> Verdicts<Outcome> {
 }
 
 /// Every function that takes an expression, given `element()` for the first one.
-fn functions() -> Choices<&'static Entry> {
+pub(super) fn functions() -> Choices<&'static Entry> {
     axes::entries("function", Applies::Function)
         .keep_unless(|_, entry| {
             entry
@@ -936,7 +991,7 @@ fn functions() -> Choices<&'static Entry> {
 }
 
 /// The call of the function `entry` with `element()` as its first expression.
-fn function_body(entry: &'static Entry, inner: &Column) -> Result<Value, String> {
+pub(super) fn function_body(entry: &'static Entry, inner: &Column) -> Result<Value, String> {
     let mut made = axes::call_of(entry, Some(inner))?;
     let parameter = entry
         .parameters()
@@ -952,7 +1007,8 @@ fn function_body(entry: &'static Entry, inner: &Column) -> Result<Value, String>
 }
 
 /// The words of a cell that is not asked of Polars: `arctan2` of a `Struct` overflows its stack.
-const ARCTAN2_OF_A_STRUCT: &str = "arctan2 of a struct ends the process Polars is asked in";
+pub(super) const ARCTAN2_OF_A_STRUCT: &str =
+    "arctan2 of a struct ends the process Polars is asked in";
 
 /// The grid of every function given `element()`, of the inner dtypes of the forms, in a `select`.
 fn functions_grid() -> Verdicts<Outcome> {
@@ -1033,7 +1089,7 @@ fn bodies_grid() -> Verdicts<Outcome> {
 }
 
 /// The bodies that the grid of the contexts crosses.
-fn context_bodies() -> Vec<(&'static str, Value)> {
+pub(super) fn context_bodies() -> Vec<(&'static str, Value)> {
     let held = [
         "element()",
         "an integer literal",
@@ -2555,7 +2611,7 @@ fn connected_grid() -> Verdicts<Outcome> {
 
 /// The inner dtypes of [`OWN_INNERS`] whose lists hold values that have no class of their own
 /// once they are listed again.
-const NESTED_INNERS: [&str; 2] = ["List(Int64)", "Struct(x: Int64, y: String)"];
+pub(super) const NESTED_INNERS: [&str; 2] = ["List(Int64)", "Struct(x: Int64, y: String)"];
 
 /// The lines of the cells of a body that the walk cannot tell.
 fn known_cannot_tell() -> Vec<Known<Kind>> {
@@ -2642,7 +2698,7 @@ fn known_refusals() -> Vec<Known<Kind>> {
             "every list is null, so Polars evaluates no body and takes a `rolling` by a column \
              of the table, which it refuses on rows: stricter by design",
         )
-        .saying("rule rolling-stands-in-no-list-body"),
+        .saying("rule rolling-stands-in-no-element-body"),
         Known::new(
             Kind::WalkRefusesOnly,
             null_lists()
@@ -2796,7 +2852,7 @@ fn known_of_functions() -> Vec<Known<Kind>> {
 
 /// The methods that the grid of the methods gives a literal without an explicit dtype beside the
 /// element, whose dtype the walk does not tell beside a nested, temporal, decimal or null value.
-const GIVEN_A_LITERAL: [&str; 21] = [
+pub(super) const GIVEN_A_LITERAL: [&str; 21] = [
     "Expr.add",
     "Expr.append",
     "Expr.arr.count_matches",
@@ -2822,7 +2878,7 @@ const GIVEN_A_LITERAL: [&str; 21] = [
 
 /// The inner dtypes of the world that are nested, temporal, decimal or `Null`, beside whose
 /// values the walk does not tell the dtype of a literal without an explicit dtype.
-const INNERS_A_LITERAL_IS_NOT_TOLD_BESIDE: [&str; 28] = [
+pub(super) const INNERS_A_LITERAL_IS_NOT_TOLD_BESIDE: [&str; 28] = [
     "Array(Boolean, 2)",
     "Array(Date, 2)",
     "Array(Datetime(us), 2)",
@@ -2856,7 +2912,7 @@ const INNERS_A_LITERAL_IS_NOT_TOLD_BESIDE: [&str; 28] = [
 /// The methods of the grid of the methods that give some of the values they follow, or each of
 /// them, as they are, of whose result the walk gives the dtype of the class that the tables
 /// measured.
-const KEEP_THE_DTYPE: [&str; 15] = [
+pub(super) const KEEP_THE_DTYPE: [&str; 15] = [
     "Expr.alias",
     "Expr.approx_quantile",
     "Expr.arr.reverse",
@@ -2875,7 +2931,7 @@ const KEEP_THE_DTYPE: [&str; 15] = [
 ];
 
 /// The inner dtypes of the world whose unit, zone or precision no class says.
-const UNITS_NO_CLASS_SAYS: [&str; 14] = [
+pub(super) const UNITS_NO_CLASS_SAYS: [&str; 14] = [
     "Array(Datetime(us), 2)",
     "Array(Datetime(us, UTC), 2)",
     "Array(Decimal(10, 2), 2)",
@@ -2930,7 +2986,7 @@ fn known_of_methods_not_told() -> Vec<Known<Kind>> {
 }
 
 /// The inner dtypes of the world that are lists or arrays.
-fn inners_of_lists_and_arrays() -> Vec<String> {
+pub(super) fn inners_of_lists_and_arrays() -> Vec<String> {
     inners()
         .labels()
         .filter(|label| label.starts_with("List(") || label.starts_with("Array("))
@@ -3099,7 +3155,7 @@ fn known_of_methods() -> Vec<Known<Kind>> {
 }
 
 /// The bodies that hold a body, whose `list.eval` gives a list of lists.
-const BODIES_IN_A_BODY: [&str; 3] = [
+pub(super) const BODIES_IN_A_BODY: [&str; 3] = [
     "a body in the body",
     "a column in a body in the body",
     "a constraint in a body in the body",
@@ -3865,7 +3921,7 @@ fn known_of_bodies() -> Vec<Known<Kind>> {
 /// it is a constant: the forms that Polars evaluates once for each element, and forms near them
 /// that it evaluates once for each sub-list. A connected value, which needs a connection of its
 /// own, is left out: a test of `dageist-editor` and one of the judge of the catalogue hold it.
-fn constant_forms() -> Vec<(&'static str, (bool, Value))> {
+pub(super) fn constant_forms() -> Vec<(&'static str, (bool, Value))> {
     let lit = |value: Value| literal(value);
     let one = || integer(1);
     let null = || lit(json!({ "boolean": null }));
@@ -4365,7 +4421,7 @@ fn constants_grid() -> Verdicts<Outcome> {
 }
 
 /// The labels of the forms of [`constant_forms`] that the rule takes for constants.
-fn constant_labels() -> Vec<&'static str> {
+pub(super) fn constant_labels() -> Vec<&'static str> {
     constant_forms()
         .into_iter()
         .filter_map(|(label, (constant, _))| constant.then_some(label))
@@ -4374,7 +4430,7 @@ fn constant_labels() -> Vec<&'static str> {
 
 /// The forms near the constants that the guard of the harness holds back all the same: it takes a
 /// comparison of the element with a literal, and what a bound drops, for constants.
-const NEAR_FORMS_THE_GUARD_HOLDS: [&str; 10] = [
+pub(super) const NEAR_FORMS_THE_GUARD_HOLDS: [&str; 10] = [
     "element().len() > 0",
     "element().len() == 0",
     "element().count() >= 0",
@@ -4621,6 +4677,46 @@ fn a_function_of_the_element_is_what_polars_says() {
 #[test]
 fn every_form_of_a_body_is_what_polars_says() {
     bodies_grid().assert_agree(&known_of_bodies(), 1_000);
+}
+
+/// The grid of every form of a body after an `Array` of structs that a call makes, which has no
+/// class and whose dtype the walk carries from the call and not from a column.
+fn made_arrays_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let structs = World::get().column("Struct(x: Int64, y: String)").clone();
+    Grid::<Point>::new("list-body-made-arrays")
+        .axis(
+            body_axis("body", bodies()).leave_out(
+                "rolling over the element",
+                "the guard of the window sizes cannot count the windows of a `rolling` whose \
+                 index is the element, so no cell of it is asked of Polars; a test of \
+                 `dageist-editor` holds the rule that refuses it",
+            ),
+            |point, held| point.body = Some(held.clone()),
+        )
+        .axis(holders_of_each_body(true), |point, holder| {
+            point.holder = *holder
+        })
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(move |point| {
+            let mut point = point.clone();
+            point.inner = Some(structs.clone());
+            point.receiver = Receiver::Reshaped;
+            point.lists = Lists::Elements;
+            judged(&point, &question)
+        })
+}
+
+#[test]
+fn a_body_after_an_array_that_a_call_makes_is_what_polars_says() {
+    let known = [Known::new(
+        Kind::Unbuildable,
+        Pattern::new().is("body", "rolling"),
+        "the guard of the window sizes cannot count the windows of a `rolling` after a \
+         `reshape`, which decides the number of values, so the cell is not asked",
+    )
+    .saying("makes the windows of `rolling`")];
+    made_arrays_grid().assert_agree(&known, 100);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
-use super::bodies::{Followed, holds_a_nested_cast, is_known_in_full};
+use super::bodies::{Followed, holds_a_nested_cast, holds_the_elements_of, is_known_in_full};
 use super::categories;
 use super::conditions::{
     array_widths, arrays_of_other_widths, literal_of_all, structs_of_other_fields, unify,
@@ -232,7 +232,7 @@ impl Walker<'_> {
                 names: Vec::new(),
                 item_names: None,
                 gives_none: false,
-                in_a_list_body: self.in_a_list_body(),
+                in_a_body_of_elements: self.in_a_body_of_elements(),
             });
             return Ok(unsaid);
         };
@@ -377,9 +377,9 @@ impl Walker<'_> {
                     chosen
                 };
                 let mut verdict = match rule_forbids_a_folded_function_in_a_join_key(context) {
-                    // The element of the body of a list is in no table of a context: it is a
-                    // value of the inner dtype of the receiver, one of each element.
-                    _ if self.is_the_element_of_a_list(root, excludes) => {
+                    // The element of a body over the elements is in no table of a context: it is
+                    // a value of the inner dtype of the receiver, one of each element.
+                    _ if self.is_the_element_in_a_body(root, excludes) => {
                         Verdict::Allowed(allowed::Allowance::of_an_element(self.element_result()))
                     }
                     Err(refusal) if is_folded_into_a_literal(root, self.questions)? => {
@@ -667,7 +667,7 @@ impl Walker<'_> {
                 if !refused_by_a_rule(&verdict) && self.sorts_by_an_unnamed_key(root) {
                     verdict = Verdict::Refused(rule_refusal(Rule::ArgSortByNamesItsFirstKey));
                 }
-                // A column that the body of a list reads gives the value of the row.
+                // A column that a body over the elements reads gives the value of the row.
                 let of_a_row = self.reads_the_value_of_a_row(root, excludes);
                 if of_a_row && let Verdict::Allowed(allowance) = &verdict {
                     verdict = Verdict::Allowed(allowance.clone().of_a_scalar());
@@ -820,6 +820,7 @@ impl Walker<'_> {
                 calls.push(walked_call);
             }
         }
+        self.counted_as_the_elements(&mut cur, true);
         // Values that are one expression make the condition that expression, and
         // its predicates are dropped.
         let statements: Vec<&Expression> = expression
@@ -1002,7 +1003,7 @@ impl Walker<'_> {
         // Whether schema resolution takes the root for a scalar, and then each method, judged
         // from the operands that each call does not leave out.
         let mut scalars = vec![match expression.root() {
-            // A column that the body of a list reads is the one value of its row.
+            // A column that a body over the elements reads is the one value of its row.
             Root::Call(root) => {
                 is_a_scalar_root_at_schema_resolution(root, &root_arguments)
                     || self.reads_the_value_of_a_row(root, excludes)
@@ -1074,10 +1075,10 @@ impl Walker<'_> {
                 && method.entry_id() == "Expr.exclude"
             {
                 let selection = selected(root, &expression.methods()[..=at], self.against());
-                // In the body of a list, `first()` alone is the element, and with an `exclude`
-                // after it a column: no dtype before the `exclude` is said of it.
-                let of_the_element = self.in_a_list_body()
-                    && super::selection::is_read_as_the_element_of_a_list(root);
+                // In a body over the elements, `first()` alone is the element, and with an
+                // `exclude` after it a column: no dtype before the `exclude` is said of it.
+                let of_the_element = self.in_a_body_of_elements()
+                    && super::selection::is_read_as_the_element_of_elements(root);
                 let mut excluded =
                     self.excluded(selection, method_context, &mut cur, &mut last_end)?;
                 if of_the_element {
@@ -1129,33 +1130,37 @@ impl Walker<'_> {
                 }
                 _ => None,
             };
-            // The body of a list is walked in the scope of the elements of what it follows.
-            let elements = matches!(
-                admitted_entry(method).body_parameter(),
-                Some((_, Body::ListElements))
-            )
-            .then(|| {
-                // After a cast to a nested dtype, the class can be that of the value before it.
-                let cast = holds_a_nested_cast(expression, at);
-                self.scope_of_the_elements(Followed {
-                    class: match &cur {
-                        Cur::Value { dtype, .. } => *dtype,
-                        _ => None,
-                    },
-                    received: received.as_ref().filter(|_| !cast),
-                    carried: carried
-                        .as_ref()
-                        .filter(|_| carried_is_exact && !cast)
-                        .or(elements_dtype.as_ref()),
-                    unit,
-                    zone,
-                    decimal: decimal_of_start.filter(|_| at == excludes),
-                    width,
-                    fields,
-                    categories,
-                    holds_a_nested_cast: cast,
-                })
-            });
+            // The body of a list or an array is walked in the scope of the elements of what it
+            // follows.
+            let elements = admitted_entry(method)
+                .body_parameter()
+                .map(|(_, body)| body)
+                .filter(|body| body.is_over_elements())
+                .map(|over| {
+                    // After a cast to a nested dtype, the class can be that of the value before it.
+                    let cast = holds_a_nested_cast(expression, at);
+                    self.scope_of_the_elements(
+                        over,
+                        Followed {
+                            class: match &cur {
+                                Cur::Value { dtype, .. } => *dtype,
+                                _ => None,
+                            },
+                            received: received.as_ref().filter(|_| !cast),
+                            carried: carried
+                                .as_ref()
+                                .filter(|_| carried_is_exact && !cast)
+                                .or(elements_dtype.as_ref()),
+                            unit,
+                            zone,
+                            decimal: decimal_of_start.filter(|_| at == excludes),
+                            width,
+                            fields,
+                            categories,
+                            holds_a_nested_cast: cast,
+                        },
+                    )
+                });
             let arguments = self.arguments(method, values_end, elements.as_ref())?;
             if let Some((parameter, refusal)) = Walker::constant_body_refused(method) {
                 self.path.push(Segment::Parameter(parameter.to_owned()));
@@ -1448,6 +1453,11 @@ impl Walker<'_> {
             });
             if let Some(Dtype::Array(_, of_the_body)) = &made_of_the_body {
                 width = Some(*of_the_body);
+            } else if let Some(body) = &body
+                && body.over == Body::ArrayElements
+            {
+                // The width of the value followed is that of `arr.eval` without `as_list` alone.
+                width = width.filter(|_| body.gives == BodyGives::Arrayed && !body.as_list);
             }
             zone = self.zone_after(entry, zone, &walked_call);
             // A condition is named for its first value as that value is walked, where the walk
@@ -1530,6 +1540,7 @@ impl Walker<'_> {
                 branches_are_one = false;
             }
             cur = next;
+            self.counted_as_the_elements(&mut cur, false);
             calls.push(walked_call);
             self.path.pop();
         }
@@ -1748,9 +1759,10 @@ impl Walker<'_> {
             {
                 carried.clone().filter(is_known_in_full)
             }
-            // In the body of a list, what the element or a column holds through the calls that
-            // keep its dtype: what `list.eval` gives is a list of it.
-            _ if self.in_a_list_body() && carried_is_exact => {
+            // In a body over the elements, what the element or a column holds through the calls
+            // that keep its dtype: what `list.eval` gives is a list of it, and `arr.eval` an
+            // array.
+            _ if self.in_a_body_of_elements() && carried_is_exact => {
                 carried.clone().filter(is_known_in_full)
             }
             Root::Call(root) if expression.methods().is_empty() => match root.entry_id() {
@@ -1775,11 +1787,11 @@ impl Walker<'_> {
             _ => None,
         };
         // Every insertion point of an expression in a receiver is in that receiver.
-        // Every insertion point of an expression in the body of a list has the aggregation
+        // Every insertion point of an expression in a body over the elements has the aggregation
         // context.
         let receiver = match around_receiver {
             Some(_) => Some((context, usize::MAX)),
-            None if self.in_a_list_body() => Some((context, usize::MAX)),
+            None if self.in_a_body_of_elements() => Some((context, usize::MAX)),
             None => rolling_at.map(|last| (receiver_context, last)),
         };
         let scalar_at_schema_resolution = scalars.last() == Some(&true);
@@ -1800,7 +1812,7 @@ impl Walker<'_> {
             names: held_names,
             item_names,
             gives_none: gives_no_expression,
-            in_a_list_body: self.in_a_list_body(),
+            in_a_body_of_elements: self.in_a_body_of_elements(),
         });
         let name_at = name.clone().map(|held| {
             self.names.push(held);
@@ -2049,8 +2061,8 @@ impl Walker<'_> {
                 }
             );
         let involves_a_list = receiver_listed || self.is_given_a_list(method, arguments);
-        if is_rolling(method) && !matches!(cur, Cur::Dead) && self.in_a_list_body() {
-            let refusal = rule_refusal(Rule::RollingStandsInNoListBody);
+        if is_rolling(method) && !matches!(cur, Cur::Dead) && self.in_a_body_of_elements() {
+            let refusal = rule_refusal(Rule::RollingStandsInNoElementBody);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -2241,9 +2253,10 @@ impl Walker<'_> {
             },
             (other, _) => other,
         };
-        // A call with a body takes a `List` of every inner dtype, a `List` of no class among them,
-        // which the tables are asked of as they are of a `List` of `Int64`: the body says what it
-        // gives.
+        // A call with a body takes a `List` or an `Array`, as its namespace names, of every inner
+        // dtype, one of no class among them, which the tables are asked of as they are of one of
+        // `Int64`: the body says what it gives. Polars refuses the other of the two as it resolves
+        // the schema, so such a value stays of no class, of which the walk cannot tell.
         let mut of_no_class = false;
         let cur = match (cur, &body, carried) {
             (
@@ -2253,12 +2266,16 @@ impl Walker<'_> {
                     count,
                     taken,
                 },
-                Some(_),
-                Some(Dtype::List(_)),
-            ) => {
+                Some(body),
+                Some(followed),
+            ) if holds_the_elements_of(body.over, followed) => {
                 of_no_class = true;
                 Cur::Value {
-                    dtype: Some(Representative::List(Inner::Int64)),
+                    dtype: Some(if body.over == Body::ArrayElements {
+                        Representative::Array(Inner::Int64)
+                    } else {
+                        Representative::List(Inner::Int64)
+                    }),
                     result_length,
                     count,
                     taken,
@@ -2831,7 +2848,11 @@ impl Walker<'_> {
             .with_bins(bins)
             .with_time_zones(&time_zones)
             .following(unit)
-            .following_width(width)
+            // What an array method gives of its body has the width of what the body gives, and
+            // not that of the value followed.
+            .following_width(
+                width.filter(|_| body.is_none_or(|body| body.over != Body::ArrayElements)),
+            )
             .following_fields(fields_followed.as_ref())
             .following_categories(followed_categories.as_ref())
             .with_names(&names)
@@ -3482,8 +3503,8 @@ impl Walker<'_> {
         cur: &mut Cur,
         last_end: &mut Option<Ending>,
     ) -> Result<Excluded, EngineError> {
-        // In the body of a list, a column gives the value of the row.
-        let result_length = if self.in_a_list_body() {
+        // In a body over the elements, a column gives the value of the row.
+        let result_length = if self.in_a_body_of_elements() {
             ResultLength::Scalar
         } else {
             ResultLength::FrameLength

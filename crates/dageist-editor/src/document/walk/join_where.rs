@@ -57,9 +57,10 @@ impl Walker<'_> {
         call: &Call,
         context: Context,
     ) -> Result<Option<Refusal>, EngineError> {
-        // The context of a body of a list is its own, and a key that holds one holds its calls.
+        // The context of a body over the elements is its own, and a key that holds one holds its
+        // calls.
         let held_in = match self.context_positions.first() {
-            Some(ContextPosition::Outer(outer)) if self.in_a_list_body() => *outer,
+            Some(ContextPosition::Outer(outer)) if self.in_a_body_of_elements() => *outer,
             _ => context.outer(),
         };
         let in_a_key = matches!(held_in, Outer::JoinLeft | Outer::JoinRight);

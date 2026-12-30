@@ -95,14 +95,11 @@ impl BodyKind {
             // is evaluated over the values of its groups, which this count takes with the windows.
             Some(entry) => match entry.body_parameter()?.1 {
                 Body::ListElements => Some(Self::List),
+                Body::ArrayElements => Some(Self::Array),
                 Body::GroupValues => None,
             },
             // The calls that have no entry yet, which the text of a document may name.
-            None => match entry {
-                "Expr.arr.agg" | "Expr.arr.eval" => Some(Self::Array),
-                "Expr.cumulative_eval" => Some(Self::Cumulative),
-                _ => None,
-            },
+            None => (entry == "Expr.cumulative_eval").then_some(Self::Cumulative),
         }
     }
 

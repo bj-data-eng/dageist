@@ -793,7 +793,7 @@
     },
     {
       "name": "aggregated-body-is-no-constant",
-      "statement": "The body of `list.agg` must not be one that Polars makes constant, or may make constant by its structure, and then evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
+      "statement": "The body of `list.agg`, `arr.agg` or `arr.eval` with `as_list=True` must not be one that Polars makes constant, or may make constant by its structure, and plans to evaluate once for each element instead of each sub-list or sub-array. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
     },
     {
       "name": "angle-is-not-of-a-struct",
@@ -889,7 +889,11 @@
     },
     {
       "name": "body-gives-one-column",
-      "statement": "The body of `list.eval`, `list.agg` or `list.filter` must give one column. Read one column, or one field of a `Struct`, in it."
+      "statement": "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must give one column. Read one column, or one field of a `Struct`, in it."
+    },
+    {
+      "name": "array-eval-body-is-length-preserving",
+      "statement": "Without `as_list=True`, the body of `arr.eval` must be length-preserving by its calls, as Polars plans it: an aggregation, a literal, a filter or a slice is refused, even where it keeps the number of values. Give `as_list=True` or use `arr.agg` for such a body."
     },
     {
       "name": "bound-needs-a-dtype",
@@ -1340,8 +1344,8 @@
       "statement": "`min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`."
     },
     {
-      "name": "rolling-stands-in-no-list-body",
-      "statement": "The body of `list.eval`, `list.agg` or `list.filter` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`."
+      "name": "rolling-stands-in-no-element-body",
+      "statement": "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list or sub-array. Use a `rolling_*` method, such as `rolling_sum`."
     },
     {
       "name": "rolling-values-are-not-a-struct",

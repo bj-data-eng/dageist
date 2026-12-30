@@ -65,7 +65,7 @@ impl Walker<'_> {
             return Ok(Some(rule_refusal_because(rule, &said)));
         }
         if let Some(body) = body
-            && let Some(rule) = self.body_refused(&body, cur, context)
+            && let Some(rule) = self.body_refused(&body, cur, carried, context)
         {
             return Ok(Some(rule_refusal(rule)));
         }

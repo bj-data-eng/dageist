@@ -767,12 +767,27 @@ pub dageist_catalog::AsManyAs::ExactlyTheReceiver
 pub dageist_catalog::AsManyAs::Parameter(&'static str)
 pub dageist_catalog::AsManyAs::TheReceiver
 pub enum dageist_catalog::Body
+pub dageist_catalog::Body::ArrayElements
 pub dageist_catalog::Body::GroupValues
 pub dageist_catalog::Body::ListElements
+impl dageist_catalog::Body
+pub const fn dageist_catalog::Body::is_over_elements(self) -> bool
 pub enum dageist_catalog::BodyGives
 pub dageist_catalog::BodyGives::Aggregated
+pub dageist_catalog::BodyGives::Arrayed
 pub dageist_catalog::BodyGives::Filtered
 pub dageist_catalog::BodyGives::Listed
+pub enum dageist_catalog::CallHeight
+pub dageist_catalog::CallHeight::Column
+pub dageist_catalog::CallHeight::Combined
+pub dageist_catalog::CallHeight::CombinedWithARange
+pub dageist_catalog::CallHeight::OfTheIndices
+pub dageist_catalog::CallHeight::OfTheQuantile
+pub dageist_catalog::CallHeight::OfTheValue
+pub dageist_catalog::CallHeight::OfTheValueAndTheDefault
+pub dageist_catalog::CallHeight::Range
+pub dageist_catalog::CallHeight::Scalar
+pub dageist_catalog::CallHeight::Unknown
 pub enum dageist_catalog::Comparison
 pub dageist_catalog::Comparison::AtLeast
 pub dageist_catalog::Comparison::AtMost
@@ -902,6 +917,13 @@ pub fn dageist_catalog::GroupValues::of(entry: &dageist_catalog::Entry) -> core:
 pub enum dageist_catalog::Grouper
 pub dageist_catalog::Grouper::Index
 pub dageist_catalog::Grouper::Key
+pub enum dageist_catalog::Height
+pub dageist_catalog::Height::Column
+pub dageist_catalog::Height::Range
+pub dageist_catalog::Height::Scalar
+pub dageist_catalog::Height::Unknown
+impl dageist_catalog::Height
+pub const fn dageist_catalog::Height::zip_with(self, other: Self) -> Self
 pub enum dageist_catalog::Held
 pub dageist_catalog::Held::Credential
 pub dageist_catalog::Held::MachinePath
@@ -1129,14 +1151,18 @@ impl dageist_catalog::ArgumentValue for dageist_engine_contract::call::Value
 pub fn dageist_engine_contract::call::Value::is_null(&self) -> bool
 pub fn dageist_engine_contract::call::Value::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
 pub fn dageist_catalog::alpha_of(given: &[(dageist_catalog::Decay, f64)]) -> core::result::Result<f64, alloc::string::String>
+pub fn dageist_catalog::call_height(entry_id: &str) -> core::option::Option<dageist_catalog::CallHeight>
 pub fn dageist_catalog::columns_of_both<T>(first: impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, T)>, second: impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, T)>, suffix: &str) -> core::option::Option<alloc::vec::Vec<(alloc::string::String, T)>>
 pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire::compatibility::CompatibilityDigest
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>
+pub fn dageist_catalog::is_given_as_list(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]
 pub fn dageist_catalog::may_be_constant(body: &dageist_engine_contract::call::Expression) -> bool
 pub fn dageist_catalog::omitted_forms() -> &'static [dageist_catalog::OmittedForm]
 pub fn dageist_catalog::parses_strings_to_temporal(entry: &str) -> bool
+pub fn dageist_catalog::planned_height(expression: &dageist_engine_contract::call::Expression, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> dageist_catalog::Height
 pub fn dageist_catalog::python_repr(number: f64) -> alloc::string::String
+pub fn dageist_catalog::refuses_a_constant_body(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::validate_argument(entry: &dageist_catalog::Entry, name: &str, argument: &impl dageist_catalog::ArgumentValue, seen: impl core::ops::function::FnOnce(&'static str) -> bool) -> core::result::Result<&'static str, dageist_catalog::ArgumentError>
 pub fn dageist_catalog::validate_arguments(entry: &dageist_catalog::Entry, given: &[(&str, impl dageist_catalog::ArgumentValue)]) -> core::result::Result<(), dageist_catalog::ArgumentError>

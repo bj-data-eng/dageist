@@ -163,15 +163,13 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
 //   reads the fields of the one struct it is a body of. They wait for a kind of body over the
-//   fields of a struct, beside the one over the elements of a list that `list.eval` has.
-//   `polars.struct_with_fields` builds a dtype expression, which is no expression of a step.
+//   fields of a struct, beside the one over the elements of a list or an array that `list.eval` and
+//   `arr.eval` have. `polars.struct_with_fields` builds a dtype expression, which is no expression
+//   of a step.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
 //   inner dtype:
-//   - `arr.agg` and `eval` take a body whose `element()` is one array's elements, as the bodies of
-//     `list.eval`, `list.agg` and `list.filter` are of one list's, and wait for what each does
-//     beyond them;
 //   - `list.to_map` gives a dtype that is not a class.
 //
 // Forms of a catalogued parameter that wait:
@@ -262,8 +260,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__sub__", Reason::NeverOffered),
     LeftOut::new("Expr.__truediv__", Reason::NeverOffered),
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
-    LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
     LeftOut::new("Expr.deserialize", Reason::NeverOffered),

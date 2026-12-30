@@ -184,7 +184,10 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
 pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
     // A body is given the elements as they are, and the predicate of `list.filter`, which is a
     // `Boolean`, a test that each dtype takes.
-    if param.body() == Some(dageist_catalog::Body::ListElements) {
+    if param
+        .body()
+        .is_some_and(dageist_catalog::Body::is_over_elements)
+    {
         return Ok(
             if param.body_gives() == dageist_catalog::BodyGives::Filtered {
                 doc::then(

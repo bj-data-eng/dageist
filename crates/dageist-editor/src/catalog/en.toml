@@ -4834,6 +4834,14 @@ hint = "number of least-significant set bits before an unset bit"
 name = "bitwise_trailing_zeros"
 hint = "number of least-significant unset bits before a set bit"
 
+[entries."Expr.arr.agg"]
+name = "arr.agg"
+hint = "aggregation of the elements of each sub-array, one value where the expression gives a scalar"
+
+[entries."Expr.arr.agg".parameters.expr]
+name = "expr"
+hint = "expression on the elements of a sub-array, through element(), that is no constant"
+
 [entries."Expr.arr.all"]
 name = "arr.all"
 hint = "true if all values of each sub-array are true"
@@ -4885,6 +4893,18 @@ hint = "row-wise dot product of each sub-array with other"
 [entries."Expr.arr.dot".parameters.other]
 name = "other"
 hint = "Array expression to compute the row-wise dot product with"
+
+[entries."Expr.arr.eval"]
+name = "arr.eval"
+hint = "expression evaluated on the elements of each sub-array"
+
+[entries."Expr.arr.eval".parameters.expr]
+name = "expr"
+hint = "expression on the elements of a sub-array, through element(); without as_list, a length-preserving one"
+
+[entries."Expr.arr.eval".parameters.as_list]
+name = "as_list"
+hint = "give a List of the results instead of an Array, so that the expression may change the number of values"
 
 [entries."Expr.arr.explode"]
 name = "arr.explode"

@@ -132,13 +132,15 @@ pub enum Rule {
     /// `Boolean` may stand partway through one.
     FilterPredicateIsBoolean,
     /// `polars.element` is valid only in a body: the `aggregate_function` of `pivot`, the `expr` of
-    /// `list.eval` and `list.agg` and the `predicate` of `list.filter`. Polars refuses it
-    /// elsewhere, or panics.
+    /// `list.eval`, `list.agg`, `arr.eval` and `arr.agg` and the `predicate` of `list.filter`.
+    /// Polars refuses it elsewhere, or panics.
     ElementOnlyInABody,
-    /// The body of a call that gives the value of a scalar body for each part of a value, as
-    /// `list.agg` is, is not a constant. Polars evaluates a scalar elementwise body that reads no
-    /// column once for each element and not once for each part, and in a group or a window it then
-    /// reads memory that nothing wrote.
+    /// The body of `list.agg`, of `arr.agg` and of `arr.eval` with `as_list` is not a constant.
+    /// Polars evaluates a scalar elementwise body that reads no column once for each element and
+    /// not once for each sub-list or sub-array. For `list.agg`, in a group or a window, it then
+    /// reads memory that nothing wrote. For an array method it panics where an array is not null.
+    /// The rule also refuses a few bodies of the array methods that Polars evaluates for each
+    /// sub-array, such as `len() >= 0`, which the judge takes for constant as for a list.
     ///
     /// Two checks hold the rule. The walk, and the engine as it starts a build, judge the body as
     /// written, which gives the place of the call. That judge takes for constant what Polars may
@@ -154,32 +156,39 @@ pub enum Rule {
     /// The predicate of `list.filter` is a `Boolean`. Polars finds another dtype only at
     /// execution, on a table with rows; the rule refuses it on each table.
     ListFilterPredicateIsBoolean,
-    /// The body of a list method gives one column, as a selection of one column and a read of one
-    /// field do. Polars refuses a body that gives two columns of one name, and takes a selection
-    /// of no column by leaving out the call.
+    /// The body of a method of the `list` or the `arr` namespace gives one column, as a selection
+    /// of one column and a read of one field do. Polars refuses a body that gives two columns of
+    /// one name, and takes a selection of no column by leaving out the call.
     BodyGivesOneColumn,
-    /// Where a body of a list method reads a column of the table, it reads the value of the row, so
-    /// the value the call follows has one value for each row. A constraint of a condition reads
-    /// the column that it names. In `agg`, `having` and `over`, the walk takes an expression that
-    /// starts from a column, from a function of which an argument reads a column row by row, or
-    /// from a condition of which a predicate, a constraint or a value does, and `pl.lit` or a
-    /// connected value followed by nothing but casts, aliases and the `name` methods that rename.
-    /// It refuses an aggregation, a count of values and every other expression. This is stricter
-    /// than Polars, which keeps more values as literals. The walk also refuses two conditions
-    /// that read a column row by row: one that does so in its constraints alone, and in `over`
-    /// one whose values are one expression that reads none (#671). The walk does not count the
-    /// values of some functions, such as `coalesce` and `struct`, that are given a counted
-    /// value, and takes them for one value for each row (#673). Elsewhere Polars broadcasts one
-    /// value to the rows and refuses another count. A table with no rows takes a count of none or
-    /// of several, which the rule refuses as well. Where the data decide whether there is one
-    /// value, the step is left to Polars. This is about the outermost body: in a body in a body,
-    /// the column already has the value of the row.
+    /// Without `as_list`, the body of `arr.eval` has the planned height of a column, which
+    /// `aexpr_projection_height` in `polars-plan` derives from its calls and not from the number of
+    /// values. Polars refuses another body at schema resolution, such as a sum, a literal, a slice
+    /// or a `filter`, even where it keeps one value for each element, as `element().head(3)` for a
+    /// width of 3 does.
+    ArrayEvalBodyIsLengthPreserving,
+    /// Where a body of a method of the `list` or the `arr` namespace reads a column of the table,
+    /// it reads the value of the row, so the value the call follows has one value for each row.
+    /// A constraint of a condition reads the column that it names. In `agg`, `having` and
+    /// `over`, the walk takes an expression that starts from a column, from a function of which
+    /// an argument reads a column row by row, or from a condition of which a predicate, a
+    /// constraint or a value does, and `pl.lit` or a connected value followed by nothing but
+    /// casts, aliases and the `name` methods that rename. It refuses an aggregation, a count of
+    /// values and every other expression. This is stricter than Polars, which keeps more values
+    /// as literals. The walk also refuses two conditions that read a column row by row: one
+    /// that does so in its constraints alone, and in `over` one whose values are one expression
+    /// that reads none (#671). The walk does not count the values of some functions, such as
+    /// `coalesce` and `struct`, that are given a counted value, and takes them for one value
+    /// for each row (#673). Elsewhere Polars broadcasts one value to the rows and refuses
+    /// another count. A table with no rows takes a count of none or of several, which the rule
+    /// refuses as well. Where the data decide whether there is one value, the step is left to
+    /// Polars. This is about the outermost body: in a body in a body, the column already has
+    /// the value of the row.
     ColumnInABodyMeetsTheRows,
-    /// `rolling` stands in no body of a list method, whose values are those of one sub-list.
+    /// `rolling` stands in no body over the elements of a sub-list or sub-array.
     /// Polars refuses an index that is a column of the table where the body runs. It takes the
     /// index `""`, which is the element, and the rule refuses that too: the `rolling_*` methods
     /// give the windows of the elements.
-    RollingStandsInNoListBody,
+    RollingStandsInNoElementBody,
     /// In a body, the first expression of `arg_sort_by` ends with an `alias` or is one column of
     /// its name with no call after it. Polars takes the name of the result from that expression,
     /// and panics as the expression is built where it finds none, as for the element and a
@@ -1188,7 +1197,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 192] = [
+    pub const ALL: [Self; 193] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1217,6 +1226,7 @@ impl Rule {
         Self::BinCountTakesNumeric,
         Self::BinLabelsAreOneForEachBin,
         Self::BodyGivesOneColumn,
+        Self::ArrayEvalBodyIsLengthPreserving,
         Self::BoundNeedsADtype,
         Self::CatMethodTakesCategories,
         Self::CatToTakesCategories,
@@ -1329,7 +1339,7 @@ impl Rule {
         Self::ReshapeDimensionsAreValid,
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
-        Self::RollingStandsInNoListBody,
+        Self::RollingStandsInNoElementBody,
         Self::RollingValuesAreNotAStruct,
         Self::RowCountIsUnsigned,
         Self::RowIndexNameIsNoLineColumn,
@@ -1448,8 +1458,9 @@ impl Rule {
             Self::CatToTakesCodes => "cat-to-takes-codes",
             Self::ElementOnlyInABody => "element-only-in-a-body",
             Self::BodyGivesOneColumn => "body-gives-one-column",
+            Self::ArrayEvalBodyIsLengthPreserving => "array-eval-body-is-length-preserving",
             Self::ColumnInABodyMeetsTheRows => "column-in-a-body-meets-the-rows",
-            Self::RollingStandsInNoListBody => "rolling-stands-in-no-list-body",
+            Self::RollingStandsInNoElementBody => "rolling-stands-in-no-element-body",
             Self::ArgSortByNamesItsFirstKey => "arg-sort-by-names-its-first-key",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
             Self::FieldIndexIsInTheStruct => "field-index-is-in-the-struct",

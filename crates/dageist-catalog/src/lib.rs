@@ -45,6 +45,7 @@ mod engine_compatibility;
 mod entries;
 pub mod fill;
 mod group_values;
+mod height;
 pub mod interval;
 mod joined;
 mod kind_name;
@@ -62,11 +63,12 @@ pub use arguments::{
     validate_arguments,
 };
 pub use comparison::Comparison;
-pub use constant_body::may_be_constant;
+pub use constant_body::{is_given_as_list, may_be_constant, refuses_a_constant_body};
 pub use counting::Counting;
 pub use decay::{Decay, alpha_of, python_repr};
 pub use defaults::{DefaultValue, ParameterDefault};
 pub use group_values::{Finish, GroupValues};
+pub use height::{CallHeight, Height, call_height, planned_height};
 pub use joined::columns_of_both;
 pub use kind_name::KindName;
 pub use left_out::{LeftOut, Reason, left_out};
@@ -423,17 +425,35 @@ pub enum Body {
     /// `list.eval` is. The body also reads the columns of the table, of which it reads the value of
     /// the row.
     ListElements,
+    /// The elements of each sub-array of the `Array` that a method follows, as the `expr` of
+    /// `arr.eval` is. The body reads the columns of the table as a body over the elements of a
+    /// sub-list does.
+    ArrayElements,
 }
 
-/// What a call makes of what the body over the elements of each sub-list gives: see
+impl Body {
+    /// Whether the body is evaluated over the elements of each sub-list or sub-array of the value
+    /// that a method follows.
+    #[must_use]
+    pub const fn is_over_elements(self) -> bool {
+        matches!(self, Self::ListElements | Self::ArrayElements)
+    }
+}
+
+/// What a call makes of what the body over the elements of each sub-list or sub-array gives: see
 /// [`Parameter::body_gives`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyGives {
     /// A `List` of its values, as `list.eval` does.
     Listed,
     /// The value of a body that is a scalar, and otherwise a `List` of its values, as `list.agg`
-    /// does. Such a body must not be constant: see [`may_be_constant`].
+    /// and `arr.agg` do. Such a body must not be constant: see [`may_be_constant`].
     Aggregated,
+    /// An `Array` of its values as wide as the value the call follows, or a `List` of them where
+    /// the call's `as_list` is `True`, as `arr.eval` does. Without `as_list`, Polars takes only a
+    /// body whose [planned height](planned_height) is that of a column. With it, the body must not
+    /// be constant: see [`may_be_constant`].
+    Arrayed,
     /// The elements for which the body, a predicate, is true, as `list.filter` does.
     Filtered,
 }
@@ -858,12 +878,13 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of a body over the elements of each sub-list, of which the call makes
-    /// `gives`.
+    /// The same parameter, of a body over the elements of each sub-list or sub-array, of which the
+    /// call makes `gives`.
     const fn giving(mut self, gives: BodyGives) -> Self {
         assert!(
-            matches!(self.body, Some(Body::ListElements)),
-            "only a body over the elements of a sub-list says what its call makes of it"
+            matches!(self.body, Some(body) if body.is_over_elements()),
+            "only a body over the elements of a sub-list or a sub-array says what its call makes of \
+             it"
         );
         self.body_gives = gives;
         self
@@ -1241,7 +1262,7 @@ impl Parameter {
     }
 
     /// What the call makes of what the parameter's body gives, where it is a body over the
-    /// elements of each sub-list.
+    /// elements of each sub-list or sub-array.
     #[must_use]
     pub const fn body_gives(&self) -> BodyGives {
         self.body_gives

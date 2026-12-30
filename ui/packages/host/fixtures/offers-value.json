@@ -402,6 +402,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.arr.agg",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.arr.all",
       "verdict": {
         "kind": "refused",
@@ -517,6 +536,25 @@
     },
     {
       "entry": "Expr.arr.dot",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.arr.eval",
       "verdict": {
         "kind": "refused",
         "refusal": {

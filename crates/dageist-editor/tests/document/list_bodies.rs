@@ -351,7 +351,7 @@ fn rolling_stands_in_no_body_of_a_list() {
         );
         assert_eq!(
             refused_by(&selected(on("l", rolled, Vec::new()))),
-            rule(Rule::RollingStandsInNoListBody),
+            rule(Rule::RollingStandsInNoElementBody),
             "{index:?}"
         );
     }
@@ -1749,7 +1749,7 @@ fn the_rules_of_a_body_hold_for_list_agg_and_list_filter() {
         );
         assert_eq!(
             refused_by(&selected(after("l", vec![method(rolled.clone())]))),
-            rule(Rule::RollingStandsInNoListBody)
+            rule(Rule::RollingStandsInNoElementBody)
         );
         let first = after("l", vec![bare("Expr.first"), method(reads.clone())]);
         assert_eq!(refused_by(&selected(first.clone())), None);

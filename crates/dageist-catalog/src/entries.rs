@@ -883,6 +883,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.arr.agg"),
+        family: Family::Aggregate,
+        accepts: ARRAY,
+        parameters: &[required("expr", EXPRESSION, Shape::One)
+            .evaluated_over(Body::ArrayElements)
+            .giving(BodyGives::Aggregated)
+            .not_broadcasting()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.arr.all"),
         family: Family::Aggregate,
         accepts: ARRAY,
@@ -935,6 +946,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: ARRAY,
         parameters: &[PEER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.eval"),
+        family: Family::Conversion,
+        accepts: ARRAY,
+        parameters: &[
+            required("expr", EXPRESSION, Shape::One)
+                .evaluated_over(Body::ArrayElements)
+                .giving(BodyGives::Arrayed)
+                .not_broadcasting(),
+            boolean("as_list", "False").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

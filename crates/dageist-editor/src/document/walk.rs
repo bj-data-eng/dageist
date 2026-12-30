@@ -134,17 +134,17 @@ pub struct WalkedExpression {
     names: Vec<Option<Vec<String>>>,
     item_names: Option<Vec<String>>,
     gives_none: bool,
-    /// Whether the expression stands in the body of a list.
-    in_a_list_body: bool,
+    /// Whether the expression stands in a body over the elements of a sub-list or sub-array.
+    in_a_body_of_elements: bool,
 }
 
 impl WalkedExpression {
-    /// Whether the expression stands in the body of a list, where it is evaluated on the elements
-    /// of one sub-list: its insertion points have the aggregation context, and what it gives is a
-    /// value for each element, as no group gathers it.
+    /// Whether the expression stands in a body over the elements of a sub-list or sub-array, where
+    /// it is evaluated on the elements of one of them: its insertion points have the aggregation
+    /// context, and what it gives is a value for each element, as no group gathers it.
     #[must_use]
-    pub const fn is_in_a_list_body(&self) -> bool {
-        self.in_a_list_body
+    pub const fn is_in_a_body_of_elements(&self) -> bool {
+        self.in_a_body_of_elements
     }
 
     /// Whether the walk gives the expression no expression. This is so where its root picks no
@@ -679,7 +679,7 @@ struct Around<'a> {
     reads_no_column: bool,
     /// What the value the method follows is to `Expr.rolling`, which the method is.
     rolled: windows::Rolled,
-    /// The body of a list that the method is given, where it is given one.
+    /// The body over the elements that the method is given, where it is given one.
     body: Option<bodies::BodyGiven>,
 }
 
@@ -734,9 +734,12 @@ enum Cur {
 struct ElementScope {
     /// What the body is evaluated over.
     body: Body,
-    /// The depth of `context_positions` at the body of a list, which is evaluated in the
-    /// aggregation context, and `None` for a body that stands in a context of its own.
+    /// The depth of `context_positions` at the body of a list or an array, which is evaluated in
+    /// the aggregation context, and `None` for a body that stands in a context of its own.
     depth: Option<usize>,
+    /// The width of the `Array` whose elements the body is evaluated over, where the walk knows
+    /// it.
+    width: Option<usize>,
     /// The dtype in full of an element, where the walk knows it. The fields of an element are
     /// those of this dtype.
     dtype: Option<Dtype>,
