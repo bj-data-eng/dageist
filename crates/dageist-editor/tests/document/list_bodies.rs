@@ -1466,6 +1466,78 @@ fn the_predicate_of_list_filter_is_a_boolean() {
     );
 }
 
+/// Bodies that Polars makes constants after it rewrites a part of them: each compares a count,
+/// which `len`, `null_count` or the sum of `is_null` makes, so that no count fails.
+fn bodies_of_a_count() -> Vec<Value> {
+    let zero = || integer_literal(0);
+    let at_least_zero = |root: Value, mut methods: Vec<Value>| {
+        methods.push(of_one("Expr.ge", integer_literal(0)));
+        body(root, methods)
+    };
+    let between = |low: Value, high: Value| {
+        call(
+            "Expr.is_between",
+            json!({ "lower_bound": low, "upper_bound": high }),
+        )
+    };
+    let big = || integer_literal(5_000_000_000);
+    let one = || call("polars.lit", json!({ "value": { "integer": 1 } }));
+    let null = || {
+        body(
+            call("polars.lit", json!({ "value": { "boolean": null } })),
+            vec![],
+        )
+    };
+    let no = body(
+        call("polars.lit", json!({ "value": { "boolean": false } })),
+        vec![],
+    );
+    let small = || {
+        call(
+            "polars.lit",
+            json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } }),
+        )
+    };
+    let count = || body(element(), vec![bare("Expr.len")]);
+    vec![
+        at_least_zero(element(), vec![bare("Expr.is_null"), bare("Expr.sum")]),
+        at_least_zero(one(), vec![bare("Expr.is_null"), bare("Expr.sum")]),
+        at_least_zero(
+            element(),
+            vec![
+                bare("Expr.is_null"),
+                call("Expr.alias", json!({ "name": { "string": "x" } })),
+                bare("Expr.sum"),
+            ],
+        ),
+        at_least_zero(
+            element(),
+            vec![of_one("Expr.eq_missing", null()), bare("Expr.sum")],
+        ),
+        at_least_zero(
+            element(),
+            vec![bare("Expr.len"), bare("Expr.not_"), bare("Expr.not_")],
+        ),
+        at_least_zero(
+            element(),
+            vec![
+                bare("Expr.len"),
+                call("Expr.sort_by", json!({ "by": many(vec![]) })),
+            ],
+        ),
+        at_least_zero(element(), vec![bare("Expr.drop_nulls"), bare("Expr.len")]),
+        at_least_zero(element(), vec![bare("Expr.sort"), bare("Expr.len")]),
+        body(element(), vec![bare("Expr.len"), of_one("Expr.ge", no)]),
+        body(element(), vec![bare("Expr.len"), between(zero(), big())]),
+        body(
+            element(),
+            vec![bare("Expr.null_count"), between(zero(), big())],
+        ),
+        body(small(), vec![between(count(), integer_literal(1000))]),
+        body(small(), vec![between(integer_literal(-1000), count())]),
+    ]
+}
+
 #[test]
 fn a_constant_body_of_list_agg_is_refused_in_every_context_and_at_every_depth() {
     let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
@@ -1521,7 +1593,7 @@ fn a_constant_body_of_list_agg_is_refused_in_every_context_and_at_every_depth() 
             vec![],
         ),
     ];
-    for held in constants {
+    for held in constants.into_iter().chain(bodies_of_a_count()) {
         let item = after("l", vec![aggregated_elements(held.clone())]);
         for walk in [selected(item.clone()), aggregated(item)] {
             assert_eq!(

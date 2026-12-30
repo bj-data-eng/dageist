@@ -3918,6 +3918,14 @@ fn constant_forms() -> Vec<(&'static str, (bool, Value))> {
             ],
         )
     };
+    let counted = |held: Value| then_of(held, vec![with("Expr.ge", integer(0))]);
+    let small_zero = || Written::Integer(0).expression(Some("Int8"));
+    let open_between = |low: Value, high: Value| {
+        call(
+            "Expr.is_between",
+            json!({ "lower_bound": low, "upper_bound": high, "closed": { "choice": "none" } }),
+        )
+    };
     let constant = |held: Value| (true, held);
     let near = |held: Value| (false, held);
     vec![
@@ -4008,6 +4016,103 @@ fn constant_forms() -> Vec<(&'static str, (bool, Value))> {
         (
             "when(lit(True)).then(1).otherwise(1)",
             constant(condition(lit(json!({ "boolean": true })), one(), one())),
+        ),
+        (
+            "element().is_null().sum() >= 0",
+            constant(counted(elements(vec![
+                method("Expr.is_null"),
+                method("Expr.sum"),
+            ]))),
+        ),
+        (
+            "lit(1).is_null().sum() >= 0",
+            constant(counted(then_of(
+                one(),
+                vec![method("Expr.is_null"), method("Expr.sum")],
+            ))),
+        ),
+        (
+            "element().is_null().alias(x).sum() >= 0",
+            constant(counted(elements(vec![
+                method("Expr.is_null"),
+                call("Expr.alias", json!({ "name": { "string": "x" } })),
+                method("Expr.sum"),
+            ]))),
+        ),
+        (
+            "element().eq_missing(lit(None)).sum() >= 0",
+            constant(counted(elements(vec![
+                with("Expr.eq_missing", null()),
+                method("Expr.sum"),
+            ]))),
+        ),
+        (
+            "element().len().not_().not_() >= 0",
+            constant(counted(elements(vec![
+                method("Expr.len"),
+                method("Expr.not_"),
+                method("Expr.not_"),
+            ]))),
+        ),
+        (
+            "element().len().sort_by([]) >= 0",
+            constant(counted(elements(vec![
+                method("Expr.len"),
+                call("Expr.sort_by", json!({ "by": many(vec![]) })),
+            ]))),
+        ),
+        (
+            "element().drop_nulls().len() >= 0",
+            constant(counted(elements(vec![
+                method("Expr.drop_nulls"),
+                method("Expr.len"),
+            ]))),
+        ),
+        (
+            "element().sort().len() >= 0",
+            constant(counted(elements(vec![
+                method("Expr.sort"),
+                method("Expr.len"),
+            ]))),
+        ),
+        (
+            "element().sum() / element().len() >= 0",
+            constant(counted(then_of(sum(), vec![with("Expr.truediv", count())]))),
+        ),
+        (
+            "element().len() >= False",
+            constant(then_of(
+                count(),
+                vec![with("Expr.ge", lit(json!({ "boolean": false })))],
+            )),
+        ),
+        (
+            "element().len().is_between(0, 5_000_000_000)",
+            constant(then_of(
+                count(),
+                vec![between(integer(0), integer(5_000_000_000))],
+            )),
+        ),
+        (
+            "element().null_count().is_between(0, 5_000_000_000)",
+            constant(elements(vec![
+                method("Expr.null_count"),
+                between(integer(0), integer(5_000_000_000)),
+            ])),
+        ),
+        (
+            "lit(0, Int8).is_between(element().len(), 1000)",
+            constant(then_of(
+                small_zero(),
+                vec![open_between(count(), integer(1000))],
+            )),
+        ),
+        (
+            "lit(0, Int8).is_between(-1000, element().len())",
+            constant(then_of(
+                small_zero(),
+                vec![between(integer(-1000), count())],
+            )),
         ),
         ("element()", near(elements(Vec::new()))),
         ("len()", near(length())),
@@ -4234,9 +4339,33 @@ const NEAR_FORMS_THE_GUARD_HOLDS: [&str; 10] = [
     "col(n).sum().lower_bound()",
 ];
 
+/// The forms that Polars makes constants where it simplifies the body twice, as where a call
+/// follows `list.agg` and in a group, and not where `list.agg` ends the expression of a `select`,
+/// as in the cells of this grid.
+const FORMS_FOLDED_WHERE_A_CALL_FOLLOWS: [&str; 10] = [
+    "element().is_null().sum() >= 0",
+    "lit(1).is_null().sum() >= 0",
+    "element().is_null().alias(x).sum() >= 0",
+    "element().len().not_().not_() >= 0",
+    "element().len().sort_by([]) >= 0",
+    "element().len() >= False",
+    "element().len().is_between(0, 5_000_000_000)",
+    "element().null_count().is_between(0, 5_000_000_000)",
+    "lit(0, Int8).is_between(element().len(), 1000)",
+    "lit(0, Int8).is_between(-1000, element().len())",
+];
+
 /// The forms that the rule takes for constants and that Polars evaluates once for each sub-list
 /// in a `select`, each with the inner dtypes for which it does.
-const FORMS_OF_EACH_SUB_LIST: [(&str, &[&str]); 3] = [
+const FORMS_OF_EACH_SUB_LIST: [(&str, &[&str]); 5] = [
+    (
+        "element().sum() / element().len() >= 0",
+        &["Int64", "Int8", "UInt64"],
+    ),
+    (
+        "element().eq_missing(lit(None)).sum() >= 0",
+        &["Int64", "Int8", "UInt64"],
+    ),
     ("lit(1).sort()", &["Int64", "Int8", "UInt64"]),
     ("element().first().eq_missing(200)", &["Int64", "UInt64"]),
     ("element().sum().ne_missing(-1)", &["Int64", "Int8"]),
@@ -4257,13 +4386,21 @@ fn known_of_the_constant_bodies_of_a_select() -> Vec<Known<Kind>> {
         .iter()
         .map(|(form, _)| *form)
         .collect();
-    let of_each_element = constant_labels()
-        .into_iter()
-        .filter(|label| !of_each_sub_list.contains(label));
-    let mut known = vec![refused(
-        Pattern::new().one_of("form", of_each_element),
-        CONSTANT_IN_A_SELECT,
-    )];
+    let of_each_element = constant_labels().into_iter().filter(|label| {
+        !of_each_sub_list.contains(label) && !FORMS_FOLDED_WHERE_A_CALL_FOLLOWS.contains(label)
+    });
+    let mut known = vec![
+        refused(
+            Pattern::new().one_of("form", of_each_element),
+            CONSTANT_IN_A_SELECT,
+        ),
+        refused(
+            Pattern::new().one_of("form", FORMS_FOLDED_WHERE_A_CALL_FOLLOWS),
+            "Polars makes this body a constant where it simplifies the body twice, as where a \
+             call follows `list.agg` and in a group, and not where `list.agg` ends the expression \
+             of a `select`, as here; the rule refuses it wherever it stands: stricter by design",
+        ),
+    ];
     for (form, inners) in FORMS_OF_EACH_SUB_LIST {
         known.push(refused(
             Pattern::new()

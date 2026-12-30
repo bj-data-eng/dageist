@@ -688,32 +688,24 @@ fn a_literal_is_held_by_its_value_and_its_explicit_dtype() {
 
 #[test]
 fn a_call_that_is_taken_out_leaves_the_value_it_follows() {
-    let zero = || lit(Value::Integer(0));
-    let none = |entry| then(count(), entry, vec![("others", Value::List(Vec::new()))]);
-    let one_of = |n| then(count(), "Expr.gather_every", vec![("n", Value::Integer(n))]);
-    judged(
-        true,
-        vec![
-            (
-                "len().and_([]) >= 0",
-                with(none("Expr.and_"), "Expr.ge", zero()),
-            ),
-            (
-                "len().or_([]) >= 0",
-                with(none("Expr.or_"), "Expr.ge", zero()),
-            ),
-            (
-                "len().gather_every(1) >= 0",
-                with(one_of(1), "Expr.ge", zero()),
-            ),
-        ],
-    );
+    // `eq_missing` reads the sum for a literal that each dtype holds, and keeps it where the
+    // literal stays one.
+    let five = || lit(Value::Integer(5));
+    let none = |entry| then(five(), entry, vec![("others", Value::List(Vec::new()))]);
+    let one_of = |n| then(five(), "Expr.gather_every", vec![("n", Value::Integer(n))]);
+    let compared = |other| with(sum(), "Expr.eq_missing", other);
     judged(
         false,
-        vec![(
-            "len().gather_every(2) >= 0",
-            with(one_of(2), "Expr.ge", zero()),
-        )],
+        vec![
+            ("sum().eq_missing(5.and_([]))", compared(none("Expr.and_"))),
+            ("sum().eq_missing(5.or_([]))", compared(none("Expr.or_"))),
+            ("sum().eq_missing(5.gather_every(1))", compared(one_of(1))),
+        ],
+    );
+    // The judge cannot tell what these give, so it takes them for a null.
+    judged(
+        true,
+        vec![("sum().eq_missing(5.gather_every(2))", compared(one_of(2)))],
     );
 }
 
@@ -736,6 +728,133 @@ fn a_selection_in_a_constraint_takes_what_it_stands_in() {
     );
     let condition = then(condition, "When.then", vec![("statement", held(sum()))]);
     judged(true, vec![("when(n=exclude(..)).then(sum())", condition)]);
+}
+
+#[test]
+fn a_scalar_that_holds_a_source_of_a_count_may_be_a_count_whatever_follows_the_source() {
+    let zero = || lit(Value::Integer(0));
+    let is_null = || method(element(), "Expr.is_null");
+    let at_least_zero = |count| with(count, "Expr.ge", zero());
+    let not_twice = method(method(count(), "Expr.not_"), "Expr.not_");
+    let sorted_by_nothing = then(
+        count(),
+        "Expr.sort_by",
+        vec![("by", Value::List(Vec::new()))],
+    );
+    let missing = then(element(), "Expr.eq_missing", vec![("other", held(null()))]);
+    let big = || lit(Value::Integer(5_000_000_000));
+    judged(
+        true,
+        vec![
+            (
+                "element().is_null().sum() >= 0",
+                at_least_zero(method(is_null(), "Expr.sum")),
+            ),
+            (
+                "element().is_not_null().sum() >= 0",
+                at_least_zero(method(method(element(), "Expr.is_not_null"), "Expr.sum")),
+            ),
+            (
+                "lit(1).is_null().sum() >= 0",
+                at_least_zero(method(method(one(), "Expr.is_null"), "Expr.sum")),
+            ),
+            (
+                "element().is_null().alias(a).sum() >= 0",
+                at_least_zero(method(method(is_null(), "Expr.alias"), "Expr.sum")),
+            ),
+            (
+                "element().eq_missing(null).sum() >= 0",
+                at_least_zero(method(missing, "Expr.sum")),
+            ),
+            (
+                "element().sort().len() >= 0",
+                at_least_zero(method(method(element(), "Expr.sort"), "Expr.len")),
+            ),
+            (
+                "element().drop_nulls().len() >= 0",
+                at_least_zero(method(method(element(), "Expr.drop_nulls"), "Expr.len")),
+            ),
+            ("len().not_().not_() >= 0", at_least_zero(not_twice)),
+            ("len().sort_by([]) >= 0", at_least_zero(sorted_by_nothing)),
+            (
+                "len().abs() >= 0",
+                at_least_zero(method(count(), "Expr.abs")),
+            ),
+            (
+                "(sum() / len()) >= 0",
+                at_least_zero(with(sum(), "Expr.truediv", count())),
+            ),
+            (
+                "coalesce(len(), 1) >= 0",
+                at_least_zero(function("polars.coalesce", vec![count(), one()])),
+            ),
+            (
+                "len() >= False",
+                with(count(), "Expr.ge", lit(Value::Boolean(Some(false)))),
+            ),
+            (
+                "len() < False",
+                with(count(), "Expr.lt", lit(Value::Boolean(Some(false)))),
+            ),
+            (
+                "len().is_between(0, 5_000_000_000)",
+                between(count(), zero(), big()),
+            ),
+            (
+                "null_count().is_between(0, 5_000_000_000)",
+                between(nulls(), zero(), big()),
+            ),
+            (
+                "len().is_between(-1, 5)",
+                between(count(), lit(Value::Integer(-1)), lit(Value::Integer(5))),
+            ),
+            (
+                "lit(0).is_between(len(), 1000)",
+                between(zero(), count(), lit(Value::Integer(1000))),
+            ),
+            (
+                "lit(0).is_between(-1000, len())",
+                between(zero(), lit(Value::Integer(-1000)), count()),
+            ),
+            (
+                "element().max().is_between(len(), 5_000_000_000)",
+                between(method(element(), "Expr.max"), count(), big()),
+            ),
+        ],
+    );
+    judged(
+        false,
+        vec![
+            // A count of one value for each element is compared with each.
+            ("element().is_null() >= 0", at_least_zero(is_null())),
+            (
+                "element().is_null() == False",
+                with(is_null(), "Expr.eq", lit(Value::Boolean(Some(false)))),
+            ),
+            (
+                "element().is_null().any() == True",
+                with(
+                    method(is_null(), "Expr.any"),
+                    "Expr.eq",
+                    lit(Value::Boolean(Some(true))),
+                ),
+            ),
+            ("len() > 0", with(count(), "Expr.gt", zero())),
+            ("len() >= sum()", with(count(), "Expr.ge", sum())),
+            (
+                "len().is_between(0, 2**32 - 1)",
+                between(count(), zero(), lit(Value::Integer(4_294_967_295))),
+            ),
+            (
+                "len().is_between(0, len())",
+                between(count(), zero(), count()),
+            ),
+            (
+                "element().max().is_between(0, len())",
+                between(method(element(), "Expr.max"), zero(), count()),
+            ),
+        ],
+    );
 }
 
 #[test]

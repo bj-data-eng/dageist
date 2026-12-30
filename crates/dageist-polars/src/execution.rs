@@ -1816,7 +1816,7 @@ mod tests {
                 Vec::new(),
             )
         };
-        // Alone, and in a body in the body.
+        // Each in a select: the first is one alone, the second a body in a body.
         let nested = expression(
             "polars.element",
             Vec::new(),
@@ -1825,7 +1825,49 @@ mod tests {
                 aggregated(one()),
             ],
         );
-        for body in [one(), nested] {
+        // Bodies that Polars makes constants after it rewrites a part of them: the sum of
+        // `is_null`, `not_` of `not_` and a bound of `is_between` out of the range of a count.
+        let zero = || {
+            expression(
+                "polars.lit",
+                vec![NamedArgument::new("value", Value::Integer(0))],
+                Vec::new(),
+            )
+        };
+        let at_least_zero = |methods: Vec<Call>| {
+            let mut methods = methods;
+            methods.push(Call::from_parts(
+                "Expr.ge",
+                vec![NamedArgument::new("other", zero())],
+            ));
+            expression("polars.element", Vec::new(), methods)
+        };
+        let bare = |name: &'static str| Call::from_parts(name, Vec::new());
+        let null_sum = at_least_zero(vec![bare("Expr.is_null"), bare("Expr.sum")]);
+        let negated_twice =
+            at_least_zero(vec![bare("Expr.len"), bare("Expr.not_"), bare("Expr.not_")]);
+        let between = expression(
+            "polars.element",
+            Vec::new(),
+            vec![
+                bare("Expr.len"),
+                Call::from_parts(
+                    "Expr.is_between",
+                    vec![
+                        NamedArgument::new("lower_bound", zero()),
+                        NamedArgument::new(
+                            "upper_bound",
+                            expression(
+                                "polars.lit",
+                                vec![NamedArgument::new("value", Value::Integer(5_000_000_000))],
+                                Vec::new(),
+                            ),
+                        ),
+                    ],
+                ),
+            ],
+        );
+        for body in [one(), nested, null_sum, negated_twice, between] {
             let call = Call::from_parts(
                 "LazyFrame.select",
                 vec![NamedArgument::new(

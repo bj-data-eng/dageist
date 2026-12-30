@@ -15,17 +15,43 @@
 //!   that takes any number of expressions, which is left with the others;
 //! - `lower_bound` and `upper_bound` are literals, and drop what they follow;
 //! - a comparison of a scalar with a null literal, `eq_missing` and `ne_missing` of a scalar with a
-//!   literal that some dtype does not hold, and a comparison of a count of `len` or `null_count`
-//!   that no count can fail are literals.
+//!   literal that some dtype does not hold, a comparison of a count that no count can fail and an
+//!   `is_between` of a count are literals.
+//!
+//! # Counts
+//!
+//! The judge asks where a count can come from, and not through which calls it passes. Polars
+//! decides the comparison of a count after it rewrites what stands between: `not_` of `not_`,
+//! `sort_by` of no expression and a cast to the dtype that the value has are taken out, and the
+//! sum of `is_null` becomes `null_count`. So a scalar that holds one of the [`COUNT_SOURCES`] at
+//! any depth may be a count, whatever follows the source.
+//!
+//! - An ordered comparison, `eq` or `ne` of such a scalar with a literal is decided by the sign of
+//!   the literal.
+//! - `is_between` with such an operand is a literal, unless the value that it follows varies and
+//!   each bound varies or is an integer literal that a count holds, from 0 to 2^32 - 1.
 //!
 //! Where the judge cannot tell whether a part leaves a column or varies, it takes the body for
 //! constant. So it also takes some bodies that Polars evaluates for each part, such as
-//! `lit(1).sort()` and a comparison of a sum with a connected value.
+//! `lit(1).sort()`, a comparison of a sum with a connected value and `sum() / len()` compared
+//! with 0.
 
 use dageist_engine_contract::{Call, Dtype, Expression, Root, Value};
 
 use crate::allowed::is_a_pattern;
 use crate::{AGGREGATIONS, Comparison, Kind, entry};
+
+/// The calls that a count can come from. Polars decides a comparison of the counts that `len` and
+/// `null_count` make, and it makes `null_count` of the sum of `is_null` or `is_not_null`. It makes
+/// those two of `eq_missing` and `ne_missing` with a null.
+const COUNT_SOURCES: [&str; 6] = [
+    "Expr.eq_missing",
+    "Expr.is_not_null",
+    "Expr.is_null",
+    "Expr.len",
+    "Expr.ne_missing",
+    "Expr.null_count",
+];
 
 /// Whether Polars may evaluate `body` once for each element of the parts, and not once for each
 /// part: see the [module](self).
@@ -42,7 +68,7 @@ struct Seen<'a> {
     /// Whether it gives one value for each element of the part, so that a comparison of it is not
     /// one of a scalar.
     per_element: bool,
-    /// Whether it is a count that `len` or `null_count` made.
+    /// Whether it holds one of the [`COUNT_SOURCES`] at any depth, so that it may be a count.
     count: bool,
     /// The literal that it is, where it is no more than one and calls that rename it.
     literal: Option<Literal<'a>>,
@@ -98,13 +124,35 @@ impl Literal<'_> {
         }
     }
 
-    /// The literal against 0, for the comparisons of a count: a value that is no number is below
-    /// it, so that the comparison is taken for one that Polars may decide.
+    /// Whether it is an integer that a count holds, from 0 to 2^32 - 1.
+    fn is_held_by_a_count(self) -> bool {
+        let integer = self.dtype.is_none_or(|dtype| {
+            matches!(
+                dtype,
+                Dtype::Int8
+                    | Dtype::Int16
+                    | Dtype::Int32
+                    | Dtype::Int64
+                    | Dtype::Int128
+                    | Dtype::UInt8
+                    | Dtype::UInt16
+                    | Dtype::UInt32
+                    | Dtype::UInt64
+                    | Dtype::UInt128
+            )
+        });
+        matches!(self.value, Value::Integer(value) if u32::try_from(*value).is_ok()) && integer
+    }
+
+    /// The literal against 0, for the comparisons of a count: `False` is 0 and `True` is above it,
+    /// as Polars casts a Boolean to a count. Another value that is no number is below it, so that
+    /// the comparison is taken for one that Polars may decide.
     fn sign(self) -> std::cmp::Ordering {
         use std::cmp::Ordering;
         match self.value {
             Value::Integer(value) => value.cmp(&0),
             Value::Float(value) => value.partial_cmp(&0.0).unwrap_or(Ordering::Less),
+            Value::Boolean(Some(value)) => value.cmp(&false),
             _ => Ordering::Less,
         }
     }
@@ -265,7 +313,7 @@ impl<'a> Seen<'a> {
         Self {
             varies,
             per_element: element,
-            count: false,
+            count: holds_a_count_source(call),
             literal: (call.entry_id() == "polars.lit")
                 .then(|| literal_of(call))
                 .flatten(),
@@ -273,6 +321,15 @@ impl<'a> Seen<'a> {
     }
 
     fn after(self, method: &'a Call) -> Self {
+        let count = self.count || holds_a_count_source(method);
+        Self {
+            count,
+            ..self.after_call(method)
+        }
+    }
+
+    /// What `method` gives of `self`, apart from whether it may be a count.
+    fn after_call(self, method: &'a Call) -> Self {
         let id = method.entry_id();
         if is_taken_out(method) {
             return self;
@@ -291,7 +348,6 @@ impl<'a> Seen<'a> {
         }
         if id == "Expr.struct.field" {
             return Self {
-                count: false,
                 literal: None,
                 ..self
             };
@@ -302,7 +358,6 @@ impl<'a> Seen<'a> {
         if AGGREGATIONS.contains(&id) {
             return Self {
                 varies: self.varies || id != "Expr.implode",
-                count: matches!(id, "Expr.len" | "Expr.null_count"),
                 ..Self::default()
             };
         }
@@ -329,7 +384,14 @@ impl<'a> Seen<'a> {
                         })
                 }
             });
-            return if folded {
+            // The bounds of `is_between` are its operands.
+            let may_decide_a_count = id == "Expr.is_between"
+                && (self.count || given.iter().any(|(_, bound)| bound.count))
+                && !(self.varies
+                    && given.iter().all(|(_, bound)| {
+                        bound.varies || bound.literal.is_some_and(Literal::is_held_by_a_count)
+                    }));
+            return if folded || may_decide_a_count {
                 Self::default()
             } else {
                 Self {
@@ -344,6 +406,8 @@ impl<'a> Seen<'a> {
             "Expr.add"
                 | "Expr.and_"
                 | "Expr.floordiv"
+                | "Expr.is_not_null"
+                | "Expr.is_null"
                 | "Expr.mod"
                 | "Expr.mul"
                 | "Expr.not_"
@@ -390,9 +454,12 @@ const fn swapped(comparison: Comparison) -> Comparison {
 }
 
 /// Whether Polars decides `count comparison literal` whatever the count is, which is no negative
-/// number.
+/// number and is one value and not one for each element.
 fn decides_a_count(comparison: Comparison, count: Seen<'_>, literal: Seen<'_>) -> bool {
-    let Some(literal) = literal.literal.filter(|_| count.count) else {
+    let Some(literal) = literal
+        .literal
+        .filter(|_| count.count && !count.per_element)
+    else {
         return false;
     };
     let sign = literal.sign();
@@ -421,6 +488,19 @@ fn any_call(expression: &Expression, test: &dyn Fn(&Call, bool) -> bool) -> bool
         Root::Input(_) | Root::Hole => false,
     };
     root || expression.methods().iter().any(|call| holds(call, false))
+}
+
+/// Whether `call`, or a call that one of its arguments holds at any depth, is one of the
+/// [`COUNT_SOURCES`].
+fn holds_a_count_source(call: &Call) -> bool {
+    let is_a_source = |call: &Call| COUNT_SOURCES.contains(&call.entry_id());
+    is_a_source(call)
+        || call.arguments().iter().any(|argument| {
+            let mut held = Vec::new();
+            expressions(argument.value(), &mut held);
+            held.into_iter()
+                .any(|expression| any_call(expression, &|call, _| is_a_source(call)))
+        })
 }
 
 /// Whether `expression` reads a column of the table, at any depth, which keeps Polars from
