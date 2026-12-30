@@ -1583,3 +1583,18 @@ fn a_body_in_a_body_that_reads_a_column_gives_the_one_value_of_the_row_to_the_ou
     let walk = selected(after("l", vec![aggregated_elements(held)]));
     assert_eq!(given(&walk), list(Dtype::Int64));
 }
+
+#[test]
+fn a_predicate_of_list_filter_of_a_counted_number_of_elements_is_refused() {
+    // Polars refuses the predicate on each sub-list that holds another number of elements than it
+    // does, as `filter` outside a body does of a predicate of another length than the column.
+    let kept = body(
+        element(),
+        vec![
+            call("Expr.head", json!({ "n": integer_literal(2) })),
+            bare("Expr.is_not_null"),
+        ],
+    );
+    let walk = selected(after("l", vec![filtered(kept)]));
+    assert_eq!(refused_by(&walk), rule(Rule::ValuesMeetInCount));
+}
