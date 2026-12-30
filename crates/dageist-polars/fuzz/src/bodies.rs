@@ -4,10 +4,10 @@
 //!
 //! # The rule
 //!
-//! A body runs once for each sub-list or for each element, and the guards do not know which, so
-//! each run is counted as the larger. One evaluation of the call that holds a body runs it at most
-//! as [`BodyKind`] says, of the most values that a column or a list of its receiver holds, and the
-//! runs of a body in a body multiply.
+//! A body runs once for each sub-list or sub-array, or for each element, and the guards do not know
+//! which, so each run is counted as the larger. One evaluation of the call that holds a body runs
+//! it at most as [`BodyKind`] says, of the most values that a column or a list of its receiver
+//! holds, and the runs of a body in a body multiply.
 //!
 //! That most is that of the tables and connected lists, which the guards count already, times the
 //! growth of the receiver: what the calls in it make a column or a list longer by, all multiplied,
@@ -95,14 +95,11 @@ impl BodyKind {
             // is evaluated over the values of its groups, which this count takes with the windows.
             Some(entry) => match entry.body_parameter()?.1 {
                 Body::ListElements => Some(Self::List),
+                Body::ArrayElements => Some(Self::Array),
                 Body::GroupValues => None,
             },
             // The calls that have no entry yet, which the text of a document may name.
-            None => match entry {
-                "Expr.arr.agg" | "Expr.arr.eval" => Some(Self::Array),
-                "Expr.cumulative_eval" => Some(Self::Cumulative),
-                _ => None,
-            },
+            None => (entry == "Expr.cumulative_eval").then_some(Self::Cumulative),
         }
     }
 
@@ -150,8 +147,8 @@ pub(crate) struct Placed<'a> {
     /// `None` where a receiver around it holds what the guards cannot count, or where it stands in
     /// a body of an expression that reads fields of a struct that they do not read.
     pub(crate) runs: Option<Runs>,
-    /// The column of lists whose elements `element()` stands for, in the body that it stands in
-    /// directly, where that body follows one column by its name.
+    /// The column of lists or arrays whose elements `element()` stands for, in the body that it
+    /// stands in directly, where that body follows one column by its name.
     element: Option<&'a str>,
 }
 
@@ -170,9 +167,9 @@ impl<'a> Placed<'a> {
     }
 }
 
-/// The column of lists that `element()` stands for in the body of a list method of an expression
-/// of `root` after the methods `before`: the one column that the root reads by its name, where
-/// each method keeps some of its values.
+/// The column of lists or arrays that `element()` stands for in the body of a method of the
+/// elements in an expression of `root` after the methods `before`: the one column that the root
+/// reads by its name, where each method keeps some of its values.
 fn column_of_lists<'a>(root: &'a Value, before: &[Value]) -> Option<&'a str> {
     let arguments = root.get("arguments")?;
     let kept = before.iter().all(|method| {
@@ -276,7 +273,7 @@ impl<'a: 't, 't> Walk<'a, 't> {
                         in_a_body: true,
                         runs,
                         element: column_of_lists(root, &methods[..at])
-                            .filter(|_| kind == BodyKind::List),
+                            .filter(|_| matches!(kind, BodyKind::List | BodyKind::Array)),
                         ..around
                     };
                     self.value(arguments, inside)

@@ -1,12 +1,14 @@
-//! The constant bodies of `list.agg`, which Polars is not asked of in a group or a window.
+//! The constant bodies of `list.agg`, `arr.agg` and `arr.eval`, which Polars is not asked of in a
+//! group or a window.
 //!
 //! Polars evaluates a scalar elementwise body that reads no column, such as `lit(1)`, once for
-//! each element and not once for each row. In a group whose lists are all empty or null, the
-//! values then come from memory that nothing wrote, and `lit(1).implode()` there ends the process.
-//! So a document is held back where a group or a window evaluates a `list.agg` of such a body:
-//! in the aggregates and the predicates of a grouping, in an expression that has `over` or
+//! each element and not once for each row. For `list.agg`, in a group whose lists are all empty or
+//! null, the values then come from memory that nothing wrote, and `lit(1).implode()` there ends the
+//! process. For `arr.agg` and `arr.eval`, Polars panics on the body where an array is not null. So
+//! a document is held back where a group or a window evaluates one of these methods with such a
+//! body: in the aggregates and the predicates of a grouping, in an expression that has `over` or
 //! `Expr.rolling`, in the aggregate of a `pivot` and in another body, whose sub-lists or
-//! sub-arrays Polars evaluates as groups.
+//! sub-arrays Polars evaluates as groups. The guard holds `arr.eval` whatever its `as_list` is.
 //!
 //! # What the guard takes as constant
 //!
@@ -46,8 +48,8 @@ use crate::bodies::{self, BodyKind};
 use crate::range_size;
 use crate::sample::fragments;
 
-/// The method whose body the guard reads.
-const METHOD: &str = "Expr.list.agg";
+/// The methods whose bodies the guard reads.
+const METHODS: [&str; 3] = ["Expr.arr.agg", "Expr.arr.eval", "Expr.list.agg"];
 
 /// The entry whose aggregate a group evaluates.
 const PIVOT: &str = "LazyFrame.pivot";
@@ -272,7 +274,7 @@ fn varies(expression: &Value) -> bool {
     known
 }
 
-/// Whether the call of [`METHOD`] given `arguments` has a body that can be constant.
+/// Whether the call of one of [`METHODS`] given `arguments` has a body that can be constant.
 fn can_be_constant(arguments: &Value) -> bool {
     !vary(arguments).contains(&true)
 }
@@ -293,7 +295,9 @@ fn scan(value: &Value, grouped: bool) -> bool {
                 scan(root, grouped)
                     || methods.iter().any(|method| {
                         let entry = entry_of(method);
-                        (grouped && entry == METHOD && can_be_constant(arguments_of(method)))
+                        (grouped
+                            && METHODS.contains(&entry)
+                            && can_be_constant(arguments_of(method)))
                             || scan(method, grouped || BodyKind::of(entry).is_some())
                     })
             } else if let (Some(call), Some(methods)) = (
@@ -317,15 +321,18 @@ fn scan(value: &Value, grouped: bool) -> bool {
     }
 }
 
-/// Whether `text` may name `list.agg`, which a string that cannot be read is held back for: it
-/// holds its name, or a backslash followed by `u`, with which the document reader decodes the name
-/// of an entry that this scan cannot.
+/// Whether `text` may name one of [`METHODS`], which a string that cannot be read is held back
+/// for: it holds a name, or a backslash followed by `u`, with which the document reader decodes the
+/// name of an entry that this scan cannot.
 fn may_name_it(text: &str) -> bool {
-    text.contains("list.agg") || text.contains("\\u")
+    METHODS
+        .iter()
+        .any(|method| text.contains(method.trim_start_matches("Expr.")))
+        || text.contains("\\u")
 }
 
-/// Whether a group or a window evaluates a constant body of `list.agg` in the document `text`. It
-/// asks no Polars.
+/// Whether a group or a window evaluates a constant body of one of [`METHODS`] in the document
+/// `text`. It asks no Polars.
 #[must_use]
 pub fn is_in_a_group(text: &str) -> bool {
     let (read, unread) = fragments(text);

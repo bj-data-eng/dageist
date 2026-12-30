@@ -51,6 +51,8 @@ describe('the declared gaps', () => {
         'action when choose',
         'action when set',
         'action when unwrap',
+        'entry Expr.arr.agg',
+        'entry Expr.arr.eval',
         'entry Expr.list.agg',
         'entry Expr.list.eval',
         'entry Expr.list.filter',

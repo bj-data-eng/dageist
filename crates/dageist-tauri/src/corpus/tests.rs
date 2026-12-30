@@ -623,7 +623,11 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "aggregated-body-is-no-constant",
-        "no document the corpus plans gives the body of `list.agg` anything but `element()`; the grids of the bodies hold each cell of it to Polars",
+        "no document the corpus plans gives the body of `list.agg`, `arr.agg` or `arr.eval` anything but `element()`; the grids of the bodies hold each cell of it to Polars",
+    ),
+    (
+        "array-eval-body-is-length-preserving",
+        "no document the corpus plans gives the body of `arr.eval` anything but `element()`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "list-filter-predicate-is-boolean",
@@ -631,19 +635,19 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "arg-sort-by-names-its-first-key",
-        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
+        "no document the corpus plans gives the body of a method of the `list` or the `arr` namespace anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "body-gives-one-column",
-        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
+        "no document the corpus plans gives the body of a method of the `list` or the `arr` namespace anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "column-in-a-body-meets-the-rows",
-        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
+        "no document the corpus plans gives the body of a method of the `list` or the `arr` namespace anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
-        "rolling-stands-in-no-list-body",
-        "no document the corpus plans gives the body of a list method anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
+        "rolling-stands-in-no-element-body",
+        "no document the corpus plans gives the body of a method of the `list` or the `arr` namespace anything but `element()`, or `element().is_not_null()` for `list.filter`; the grids of the bodies hold each cell of it to Polars",
     ),
     (
         "name-keep-needs-a-column",

@@ -56,8 +56,8 @@
 //!   values that the tables hold in the column;
 //! - `polars.len()`, read as the elements of the tables;
 //! - `polars.element`, followed by nothing or by those calls, in the body of a `list.eval`,
-//!   `list.agg` or `list.filter` that follows one column by its name or a subset of it, read as the
-//!   elements of the lists that the tables hold in the column;
+//!   `list.agg`, `list.filter`, `arr.eval` or `arr.agg` that follows one column by its name or a
+//!   subset of it, read as the elements of the lists or arrays that the tables hold in the column;
 //! - `polars.date`, `polars.datetime` and `polars.time` whose parts are numeric literals without an
 //!   explicit dtype;
 //! - as a `num_samples` alone, an integer literal without a dtype cast to integer dtypes.

@@ -26,7 +26,7 @@
 //! - `bodies` says where each call stands among the bodies of lists and arrays and how often it
 //!   runs there, which the guards of a size multiply by.
 //! - [`constant_body`] says whether a group or a window evaluates a constant body of `list.agg`,
-//!   which reads memory that nothing wrote.
+//!   `arr.agg` or `arr.eval`, which reads memory that nothing wrote.
 //! - [`range_size`] reads the size of a range for each row before Polars is asked of a case that
 //!   holds one, which makes every list it is told to.
 //! - [`repeat_size`] reads the size of the lists of `repeat_by` before Polars is asked of a case

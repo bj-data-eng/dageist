@@ -1305,9 +1305,9 @@ pub(super) fn differs_from_the_receiver_in_number(
     })
 }
 
-/// The expressions a call is given as its operands. The body of a list is no operand: it is
-/// evaluated over the elements of each sub-list, and a reader that asks what a call reads of the
-/// table asks [`reads_a_column_in_its_body`] beside them.
+/// The expressions a call is given as its operands. A body over the elements is no operand: it is
+/// evaluated over the elements of each sub-list or sub-array, and a reader that asks what a call
+/// reads of the table asks [`reads_a_column_in_its_body`] beside them.
 pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     fn collect<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
         match value {
@@ -1325,7 +1325,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     for given in call.arguments() {
         let is_a_body = entry
             .and_then(|entry| entry.parameter(given.parameter()))
-            .is_some_and(|parameter| parameter.body() == Some(Body::ListElements));
+            .is_some_and(|parameter| parameter.body().is_some_and(Body::is_over_elements));
         if !is_a_body {
             collect(given.value(), &mut found);
         }
@@ -1333,7 +1333,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
-/// Whether `call` is given a body of a list that reads a column of the table.
+/// Whether `call` is given a body over the elements that reads a column of the table.
 pub(super) fn reads_a_column_in_its_body(call: &Call) -> bool {
     body_of(call).is_some_and(reads_a_column_of_the_table)
 }

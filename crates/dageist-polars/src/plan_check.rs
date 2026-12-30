@@ -4,7 +4,8 @@
 //! Polars takes its elementwise path for a body that is elementwise, unless the body is a scalar
 //! that reads a column of the table. On that path `list.agg` gives the value of a scalar body for
 //! each element and not for each sub-list, so the rows are wrong, and in a group or a window they
-//! come from memory that nothing wrote.
+//! come from memory that nothing wrote. `arr.agg` and `arr.eval` panic on such a body where an
+//! array is not null.
 //!
 //! Polars rewrites a body in two places that this check reads. It converts the step to its plan,
 //! where it simplifies the body and coerces its dtypes. Then it optimizes the plan, where the pass
@@ -41,7 +42,7 @@ use crate::execution::own_plan;
 
 test_util_pub! {
     /// Whether the plan of `frame`, converted, or optimized for the streaming engine or for the
-    /// in-memory engine, holds at any depth a call of the variant `variant` whose body Polars
+    /// in-memory engine, holds at any depth a call of one of the variants `variants` whose body Polars
     /// evaluates once for each element: a scalar that is elementwise and reads no column of the
     /// table. No row is read.
     ///
@@ -50,13 +51,13 @@ test_util_pub! {
     /// When Polars cannot convert or optimize the plan of `frame`.
     fn evaluates_a_body_for_each_element(
         frame: &LazyFrame,
-        variant: EvalVariant,
+        variants: &[EvalVariant],
     ) -> PolarsResult<bool> {
-        if converted_plan_evaluates_a_body_for_each_element(frame, variant)? {
+        if converted_plan_evaluates_a_body_for_each_element(frame, variants)? {
             return Ok(true);
         }
         for streaming in [true, false] {
-            if holds(&optimized(frame, streaming)?, variant) {
+            if holds(&optimized(frame, streaming)?, variants) {
                 return Ok(true);
             }
         }
@@ -73,9 +74,9 @@ test_util_pub! {
     /// When Polars cannot convert `frame` to its plan.
     fn converted_plan_evaluates_a_body_for_each_element(
         frame: &LazyFrame,
-        variant: EvalVariant,
+        variants: &[EvalVariant],
     ) -> PolarsResult<bool> {
-        Ok(holds(&own_plan(frame.clone()).to_alp()?, variant))
+        Ok(holds(&own_plan(frame.clone()).to_alp()?, variants))
     }
 }
 
@@ -92,9 +93,9 @@ fn optimized(frame: &LazyFrame, streaming: bool) -> PolarsResult<IRPlan> {
         .to_alp_optimized()
 }
 
-/// Whether `plan` holds at any depth a call of `variant` whose body Polars evaluates once for each
-/// element.
-fn holds(plan: &IRPlan, variant: EvalVariant) -> bool {
+/// Whether `plan` holds at any depth a call of one of `variants` whose body Polars evaluates once
+/// for each element.
+fn holds(plan: &IRPlan, variants: &[EvalVariant]) -> bool {
     let mut nodes = vec![plan.lp_top];
     let mut expressions: Vec<Node> = Vec::new();
     while let Some(node) = nodes.pop() {
@@ -112,7 +113,7 @@ fn holds(plan: &IRPlan, variant: EvalVariant) -> bool {
             ..
         } = expression
         {
-            if *of == variant
+            if variants.contains(of)
                 && columns.is_empty()
                 && is_elementwise_rec(*evaluation, &plan.expr_arena)
                 && is_scalar_ae(*evaluation, &plan.expr_arena)
@@ -130,8 +131,8 @@ fn holds(plan: &IRPlan, variant: EvalVariant) -> bool {
 mod tests {
     use super::*;
     use polars::prelude::{
-        DataFrame, Expr, IntoLazy, JoinArgs, JoinType, ParquetWriter, PlRefPath, ScanArgsParquet,
-        Series, col, element, len, lit,
+        DataFrame, DataType, Expr, IntoLazy, JoinArgs, JoinType, ParquetWriter, PlRefPath,
+        ScanArgsParquet, Series, col, element, len, lit,
     };
     use polars::prelude::{NamedFrom, SortMultipleOptions, SortOptions, WindowMapping};
 
@@ -156,7 +157,7 @@ mod tests {
     }
 
     fn held(frame: &LazyFrame) -> bool {
-        evaluates_a_body_for_each_element(frame, EvalVariant::ListAgg).expect("a plan")
+        evaluates_a_body_for_each_element(frame, &[EvalVariant::ListAgg]).expect("a plan")
     }
 
     #[test]
@@ -213,6 +214,56 @@ mod tests {
         }
     }
 
+    /// Two rows of `v`, an `Array` of `Int64` of width 2, and of the column `a`.
+    fn arrays() -> LazyFrame {
+        table().select([
+            col("l")
+                .cast(DataType::Array(Box::new(DataType::Int64), 2))
+                .alias("v"),
+            col("a"),
+        ])
+    }
+
+    const ARRAY_VARIANTS: [EvalVariant; 3] = [
+        EvalVariant::ArrayAgg,
+        EvalVariant::Array { as_list: false },
+        EvalVariant::Array { as_list: true },
+    ];
+
+    #[test]
+    fn a_scalar_body_of_an_array_method_is_found_and_one_of_the_elements_is_not() {
+        let held = |frame: &LazyFrame| {
+            evaluates_a_body_for_each_element(frame, &ARRAY_VARIANTS).expect("a plan")
+        };
+        let sorted = lit(1).sort_by([element().sum()], SortMultipleOptions::default());
+        for body in [lit(1), sorted] {
+            for constant in [
+                col("v").arr().agg(body.clone()),
+                col("v").arr().eval(body.clone(), true),
+            ] {
+                let frames = [
+                    arrays().select([constant.clone()]),
+                    arrays().group_by([col("a")]).agg([constant.clone()]),
+                    arrays().select([constant.clone().over([col("a")]).expect("a window")]),
+                ];
+                for frame in frames {
+                    assert!(held(&frame), "{constant:?}");
+                }
+            }
+        }
+        for body in [element(), element().sum(), lit(1) + col("a")] {
+            for given in [
+                col("v").arr().agg(body.clone()),
+                col("v").arr().eval(body.clone(), true),
+            ] {
+                assert!(!held(&arrays().select([given.clone()])), "{given:?}");
+            }
+        }
+        // A body that Polars takes for a column, without `as_list`.
+        let taken = arrays().select([col("v").arr().eval(element() + lit(1), false)]);
+        assert!(!held(&taken));
+    }
+
     #[test]
     fn a_body_that_polars_evaluates_for_each_list_is_not_found() {
         let bodies = [
@@ -228,7 +279,7 @@ mod tests {
         // The variant is the one asked for.
         let listed = table().select([col("l").list().eval(lit(1))]);
         assert!(!held(&listed));
-        assert!(evaluates_a_body_for_each_element(&listed, EvalVariant::List).expect("a plan"));
+        assert!(evaluates_a_body_for_each_element(&listed, &[EvalVariant::List]).expect("a plan"));
     }
 
     /// A key of one value only orders a value, and Polars takes it out as it optimizes the plan:
@@ -260,8 +311,11 @@ mod tests {
             ];
             for (place, frame) in frames {
                 assert!(
-                    !converted_plan_evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
-                        .expect("a converted plan"),
+                    !converted_plan_evaluates_a_body_for_each_element(
+                        &frame,
+                        &[EvalVariant::ListAgg]
+                    )
+                    .expect("a converted plan"),
                     "{name} in {place}"
                 );
                 assert!(held(&frame), "{name} in {place}");
@@ -282,13 +336,13 @@ mod tests {
             .expect("a window");
         let frame = table().select([window]);
         assert!(
-            !converted_plan_evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
+            !converted_plan_evaluates_a_body_for_each_element(&frame, &[EvalVariant::ListAgg])
                 .expect("a converted plan")
         );
         for (streaming, found) in [(true, false), (false, true)] {
             let plan = optimized(&frame, streaming).expect("an optimized plan");
             assert_eq!(
-                holds(&plan, EvalVariant::ListAgg),
+                holds(&plan, &[EvalVariant::ListAgg]),
                 found,
                 "streaming {streaming}"
             );

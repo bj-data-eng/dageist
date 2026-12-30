@@ -12,11 +12,13 @@
 
 use polars::prelude::{
     Categories, DataType, Expr, FrozenCategories, LazyFrame, NonExistent, PolarsError,
-    PolarsResult, TimeZone, as_struct, col, concat_list, lit,
+    PolarsResult, TimeZone, as_struct, col, concat_list, element, lit,
 };
 
 use crate::catalog::{Argument, Arguments, Build};
-use dageist_catalog::{Applies, Dtypes, Entry, Kind, Role, Shape, ValueType, Variadic, entries};
+use dageist_catalog::{
+    Applies, Body, Dtypes, Entry, Kind, Role, Shape, ValueType, Variadic, entries,
+};
 
 use super::build::{builder_for, expression_arg, many, sample};
 
@@ -193,6 +195,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         .filter(|parameter| parameter.is_needed())
         .map(|parameter| {
             let value = match parameter.kind() {
+                // `arr.eval` without `as_list` takes a body of the height of a column, which a
+                // column of the table, one value in a body, is not: the elements are one.
+                Kind::Expression(_) if parameter.body() == Some(Body::ArrayElements) => {
+                    expression_arg(element())
+                }
                 // `by` of `dt.offset_by` is a duration string; anything else is compared with,
                 // or taken from, a column of the table.
                 Kind::Expression(&[Dtypes::String]) => expression_arg(lit("1d")),

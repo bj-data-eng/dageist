@@ -1,6 +1,7 @@
-//! The grids of this file hold the two checks of a constant body of `Expr.list.agg` against the
-//! plans of a step. Each body is built into a `select` of `list.agg` followed by a call, where
-//! Polars simplifies the body twice, as it does in a group. The check of the engine then says
+//! The grids of this file hold the two checks of a constant body of `Expr.list.agg`,
+//! `Expr.arr.agg` and `Expr.arr.eval` with `as_list` against the plans of a step. Each body is
+//! built into a `select` of the call followed by another, where Polars simplifies the body twice,
+//! as it does in a group. The check of the engine then says
 //! whether the plan that Polars converts the step to, or that plan optimized, evaluates a body
 //! once for each element. No plan is executed, so no body is evaluated and no grid holds a cell
 //! back.
@@ -21,14 +22,15 @@
 //! - each catalogued method of an expression between the elements, a count and a comparison;
 //! - each catalogued method after a literal and after an aggregation, with arguments that
 //!   aggregate, count the rows or are literals;
-//! - the place: the body of the `list.agg` of the step, and of a `list.agg` in a body.
+//! - the place: the body of the call of the step, and of the same call in a body;
+//! - the entry: each method whose body the rule of a constant body judges.
 //!
 //! A test beside the grids also counts the rows of a few bodies in a plain `select`, which holds
 //! the check to what Polars evaluates.
 //!
 //! What the axes leave out is named on each.
 
-use dageist_catalog::{Applies, Entry, may_be_constant};
+use dageist_catalog::{Applies, Entry, may_be_constant, refuses_a_constant_body};
 use dageist_editor::document::{Document, Step};
 use dageist_engine_contract::{Expression, Root, TimeZonePolicy, Value as CallValue};
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern, Verdicts};
@@ -43,10 +45,14 @@ use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::lazy::dsl::EvalVariant;
-use polars::prelude::Engine;
+use polars::prelude::{DataFrame, Engine};
 use serde_json::{Value, json};
 
+use super::array_bodies::{Arrays, table_of as table_of_arrays};
 use super::list_bodies::{Lists, col_root, table_of};
+
+/// The width of the arrays of these grids: that of [`Arrays::Elements`].
+const WIDTH: usize = 3;
 
 /// What the check of the plan and the judge say of a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -123,8 +129,56 @@ impl grid::Outcome for Outcome {
     }
 }
 
-/// Whether the judge refuses a body of a `list.agg` in `expression`, at any depth, as the walk and
-/// the engine ask it of each.
+/// The method that holds a body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Holding {
+    #[default]
+    ListAgg,
+    ArrAgg,
+    ArrEvalAsList,
+}
+
+impl Holding {
+    const ALL: [(&'static str, Self); 3] = [
+        ("list.agg", Self::ListAgg),
+        ("arr.agg", Self::ArrAgg),
+        ("arr.eval as_list", Self::ArrEvalAsList),
+    ];
+
+    /// The call of the method on the body `held`.
+    fn of(self, held: Value) -> Value {
+        match self {
+            Self::ListAgg => call("Expr.list.agg", json!({ "expr": held })),
+            Self::ArrAgg => call("Expr.arr.agg", json!({ "expr": held })),
+            Self::ArrEvalAsList => call(
+                "Expr.arr.eval",
+                json!({ "expr": held, "as_list": { "boolean": true } }),
+            ),
+        }
+    }
+
+    /// The table of the helpers and the column `l` of the values of `inner` that the method takes.
+    fn table(self, inner: &Column) -> DataFrame {
+        match self {
+            Self::ListAgg => table_of(inner, Lists::Elements),
+            Self::ArrAgg | Self::ArrEvalAsList => table_of_arrays(inner, Arrays::Elements),
+        }
+    }
+}
+
+fn entries() -> Choices<Holding> {
+    Choices::of("entry", Holding::ALL)
+}
+
+/// The variants of the bodies that the engine checks in a plan.
+const CHECKED: [EvalVariant; 3] = [
+    EvalVariant::ListAgg,
+    EvalVariant::ArrayAgg,
+    EvalVariant::Array { as_list: true },
+];
+
+/// Whether the judge refuses a body of one of these methods in `expression`, at any depth, as the
+/// walk and the engine ask it of each.
 fn the_judge_refuses(expression: &Expression) -> bool {
     let root = match expression.root() {
         Root::Call(call) => Some(call),
@@ -135,8 +189,7 @@ fn the_judge_refuses(expression: &Expression) -> bool {
             let mut held = Vec::new();
             expressions(argument.value(), &mut held);
             held.into_iter().any(|body| {
-                call.entry_id() == "Expr.list.agg" && may_be_constant(body)
-                    || the_judge_refuses(body)
+                refuses_a_constant_body(call) && may_be_constant(body) || the_judge_refuses(body)
             })
         })
     })
@@ -170,36 +223,42 @@ fn elements(methods: Vec<Value>) -> Value {
     expression_from(element(), methods)
 }
 
-fn agg(held: Value) -> Value {
-    call("Expr.list.agg", json!({ "expr": held }))
-}
-
 /// Where a body stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Place {
-    /// The body of the `list.agg` of the step.
+    /// The body of the method of the step.
     #[default]
     Alone,
-    /// The body of a `list.agg` over the elements imploded, in the body of the one of the step.
+    /// The body of the same method over the elements imploded, in the body of the one of the
+    /// step.
     InABody,
 }
 
 impl Place {
     const ALL: [(&'static str, Self); 2] = [("alone", Self::Alone), ("in a body", Self::InABody)];
 
-    fn of(self, held: Value) -> Value {
+    fn of(self, holding: Holding, held: Value) -> Value {
         match self {
             Self::Alone => held,
-            Self::InABody => elements(vec![call("Expr.implode", json!({})), agg(held)]),
+            Self::InABody => {
+                let mut methods = vec![call("Expr.implode", json!({}))];
+                if holding != Holding::ListAgg {
+                    let width = json!({ "integer": WIDTH });
+                    methods.push(call("Expr.list.to_array", json!({ "width": width })));
+                }
+                methods.push(holding.of(held));
+                elements(methods)
+            }
         }
     }
 }
 
-/// What the plan and the judge say of the body `held` after a list of the values of `inner`.
-fn judged(inner: &Column, held: Value) -> Outcome {
+/// What the plan and the judge say of the body `held` after a list or an array of the values of
+/// `inner`, as `holding` takes it.
+fn judged(holding: Holding, inner: &Column, held: Value) -> Outcome {
     let expression = expression_from(
         col_root("l"),
-        vec![agg(held), call("Expr.is_null", json!({}))],
+        vec![holding.of(held), call("Expr.is_null", json!({}))],
     );
     let text = doc::document(vec![doc::step(
         "s",
@@ -211,17 +270,17 @@ fn judged(inner: &Column, held: Value) -> Outcome {
     };
     let step = &document.steps()[0];
     let constant = selected(step).is_some_and(the_judge_refuses);
-    let table = table_of(inner, Lists::Elements);
+    let table = holding.table(inner);
     let connected = |_: &str| None;
     let asked = panics::watch(|| {
         let frame = ask::plan_of_step(step, &table, Connected::tables(&connected))?;
-        let by_element = evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
+        let by_element = evaluates_a_body_for_each_element(&frame, &CHECKED)
             .map_err(|error| error.to_string())?;
         // Whether the converted plan, or only an optimized one, holds a body that the judge
         // allows.
         let converted = by_element
             && !constant
-            && converted_plan_evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
+            && converted_plan_evaluates_a_body_for_each_element(&frame, &CHECKED)
                 .map_err(|error| error.to_string())?;
         Ok::<_, String>((by_element, converted))
     });
@@ -258,6 +317,7 @@ struct Point {
     literal: Literal2,
     form: Option<Form>,
     place: Place,
+    holding: Holding,
 }
 
 /// The value and the dtype word of a literal.
@@ -368,10 +428,11 @@ fn point_judged(point: &Point) -> Outcome {
         let form = point.form?;
         let value = point.value.as_ref()?;
         let literal = point.literal.expression().ok()?;
-        Some((inner, point.place.of(form.body(value, &literal))))
+        let body = point.place.of(point.holding, form.body(value, &literal));
+        Some((inner, body))
     };
     match cell() {
-        Some((inner, body)) => judged(inner, body),
+        Some((inner, body)) => judged(point.holding, inner, body),
         None => Outcome(Kind::Refused, String::new()),
     }
 }
@@ -381,6 +442,7 @@ fn point_judged(point: &Point) -> Outcome {
 fn literals_grid() -> Verdicts<Outcome> {
     let first = elements(vec![call("Expr.first", json!({}))]);
     Grid::<Point>::new("list-body-plan-literals")
+        .axis(entries(), |point, holding| point.holding = *holding)
         .axis(inners(), |point, inner| point.inner = Some(inner.clone()))
         .axis(literals::every_value(), |point, value| {
             point.literal.value = Some(value.clone());
@@ -494,6 +556,7 @@ fn values_grid() -> Verdicts<Outcome> {
         (label != "Int64").then(|| "a count has the same dtype over each inner dtype".to_owned())
     });
     Grid::<Point>::new("list-body-plan-values")
+        .axis(entries(), |point, holding| point.holding = *holding)
         .axis(integers, |point, inner| point.inner = Some(inner.clone()))
         .axis(
             Choices::of("compared", compared_values()),
@@ -544,6 +607,7 @@ struct BetweenPoint {
     other: Option<Value>,
     position: usize,
     closed: &'static str,
+    holding: Holding,
 }
 
 /// `is_between` of each pair of literals, with the value as the receiver and as each bound.
@@ -553,6 +617,7 @@ fn between_grid() -> Verdicts<Outcome> {
         .map(|name| (name.to_owned(), elements(vec![call(name, json!({}))])))
         .chain([("element".to_owned(), elements(Vec::new()))]);
     Grid::<BetweenPoint>::new("list-body-plan-between")
+        .axis(entries(), |point, holding| point.holding = *holding)
         .axis(inners(), |point, inner| point.inner = Some(inner.clone()))
         .axis(Choices::of("value", values), |point, value| {
             point.value = Some(value.clone());
@@ -599,7 +664,7 @@ fn between_grid() -> Verdicts<Outcome> {
                 Some((inner, then(receiver, vec![bounded])))
             };
             given(match cell() {
-                Some((inner, body)) => judged(inner, body),
+                Some((inner, body)) => judged(point.holding, inner, body),
                 None => Outcome(Kind::Refused, String::new()),
             })
         })
@@ -685,12 +750,13 @@ struct MethodPoint {
     filler: Option<Column>,
     at: &'static str,
     place: Place,
+    holding: Holding,
 }
 
 /// Each catalogued method of an expression where it can stand between the elements and a
 /// comparison and between a count and a comparison, over lists of `Int64`.
 fn methods_grid() -> Verdicts<Outcome> {
-    let entries = axes::entries("method", Applies::Expression)
+    let methods = axes::entries("method", Applies::Expression)
         .keep_unless(|_, entry| axes::call_of(entry, None).err());
     let fillers = World::get()
         .columns("arguments of")
@@ -704,7 +770,8 @@ fn methods_grid() -> Verdicts<Outcome> {
         });
     let inner = World::get().column("Int64");
     Grid::<MethodPoint>::new("list-body-plan-methods")
-        .axis(entries, |point, entry| point.method = Some(entry))
+        .axis(entries(), |point, holding| point.holding = *holding)
+        .axis(methods, |point, entry| point.method = Some(entry))
         .axis(fillers, |point, filler| point.filler = Some(filler.clone()))
         .axis(
             Choices::of("at", METHOD_PLACES.map(|place| (place, place))),
@@ -722,10 +789,10 @@ fn methods_grid() -> Verdicts<Outcome> {
                 if entry.id().as_str() == "Expr.over" {
                     made["arguments"]["partition_by"] = many(vec![elements(Vec::new())]);
                 }
-                Some(point.place.of(with_method(point.at, &made)))
+                Some(point.place.of(point.holding, with_method(point.at, &made)))
             };
             given(match body() {
-                Some(held) => judged(inner, held),
+                Some(held) => judged(point.holding, inner, held),
                 None => Outcome(Kind::Refused, String::new()),
             })
         })
@@ -774,6 +841,7 @@ struct ReceiverPoint {
     receiver: Option<Value>,
     argument: Option<Value>,
     place: Place,
+    holding: Holding,
 }
 
 /// Each catalogued method of an expression after a literal and after an aggregation, its
@@ -782,6 +850,7 @@ struct ReceiverPoint {
 fn receivers_grid() -> Verdicts<Outcome> {
     let inner = World::get().column("Int64");
     Grid::<ReceiverPoint>::new("list-body-plan-receivers")
+        .axis(entries(), |point, holding| point.holding = *holding)
         .axis(axes::expression_parameters("parameter"), |point, param| {
             point.parameter = Some(*param);
         })
@@ -815,10 +884,10 @@ fn receivers_grid() -> Verdicts<Outcome> {
                         };
                     }
                 }
-                Some(point.place.of(then(receiver, vec![made])))
+                Some(point.place.of(point.holding, then(receiver, vec![made])))
             };
             given(match body() {
-                Some(held) => judged(inner, held),
+                Some(held) => judged(point.holding, inner, held),
                 None => Outcome(Kind::Refused, String::new()),
             })
         })
@@ -841,6 +910,7 @@ struct UsualPoint {
     aggregation: &'static str,
     comparison: &'static str,
     given_the_word: bool,
+    holding: Holding,
 }
 
 /// A usual body: an aggregation compared with a literal of the class of the element.
@@ -853,6 +923,7 @@ fn usual_grid() -> Verdicts<Outcome> {
             .then(|| "the harness writes no literal of this class".to_owned())
     });
     Grid::<UsualPoint>::new("list-body-plan-usual")
+        .axis(entries(), |point, holding| point.holding = *holding)
         .axis(inners, |point, inner| point.inner = Some(inner.clone()))
         .axis(
             Choices::of("aggregation", USUAL.map(|name| (name, name))),
@@ -885,7 +956,7 @@ fn usual_grid() -> Verdicts<Outcome> {
                 Some((inner, body))
             };
             let Outcome(kind, said) = match cell() {
-                Some((inner, body)) => judged(inner, body),
+                Some((inner, body)) => judged(point.holding, inner, body),
                 None => Outcome(Kind::Refused, String::new()),
             };
             let kind = if kind == Kind::Stricter {
@@ -1030,7 +1101,10 @@ fn the_check_of_a_plan_says_what_polars_evaluates_in_a_select() {
     for held in bodies {
         let expression = expression_from(
             col_root("l"),
-            vec![agg(held.clone()), call("Expr.is_null", json!({}))],
+            vec![
+                Holding::ListAgg.of(held.clone()),
+                call("Expr.is_null", json!({})),
+            ],
         );
         let text = doc::document(vec![doc::step(
             "s",
@@ -1040,7 +1114,7 @@ fn the_check_of_a_plan_says_what_polars_evaluates_in_a_select() {
         let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         let step = &document.steps()[0];
         let frame = ask::plan_of_step(step, &table, Connected::tables(&connected)).expect("a plan");
-        let by_element = evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
+        let by_element = evaluates_a_body_for_each_element(&frame, &[EvalVariant::ListAgg])
             .expect("a checked plan");
         let rows = ask::collect_on(
             Engine::Auto,

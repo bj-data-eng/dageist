@@ -156,9 +156,14 @@ rules apply to lists and arrays:
 | `flat-number-is-no-list` | A numeric literal without an explicit dtype where a list or an array is needed |
 | `array-cut-is-of-a-constant`, `array-cut-keeps-its-dtype` | The offset and length of `arr.head`, `arr.tail` and `arr.slice` with `as_array` |
 | `array-place-is-in-the-width`, `place-is-not-a-struct` | The index that `get` reads |
-| `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-list-body`, `arg-sort-by-names-its-first-key` | `element()` and the bodies of `list.eval`, `list.agg` and `list.filter` |
-| `aggregated-body-is-no-constant` | A body of `list.agg` that Polars evaluates once for each element. The [judge of the catalogue](../../../../crates/dageist-catalog/src/constant_body.rs) reads the body as written, for the walk and the engine. The [check of the plan](../../../../crates/dageist-polars/src/plan_check.rs) of each built step, converted and optimized, carries the memory safety |
+| `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-element-body`, `arg-sort-by-names-its-first-key` | `element()` and the bodies of `list.eval`, `list.agg`, `list.filter`, `arr.eval` and `arr.agg` |
+| `array-eval-body-is-length-preserving` | A body of `arr.eval` without `as_list` whose [planned height](../../../../crates/dageist-catalog/src/height.rs) is not that of a column |
+| `aggregated-body-is-no-constant` | A body of `list.agg`, of `arr.agg` or of `arr.eval` with `as_list` that Polars evaluates once for each element. The [judge of the catalogue](../../../../crates/dageist-catalog/src/constant_body.rs) reads the body as written, for the walk and the engine. The [check of the plan](../../../../crates/dageist-polars/src/plan_check.rs) of each built step, converted and optimized, carries the memory safety |
 | `list-filter-predicate-is-boolean` | The predicate of `list.filter` |
+
+A count of values beside the elements of a sub-array is the elements where it is the width of the
+`Array`, or where the walk does not know it at the root of an expression, as for a connected list.
+`values-meet-in-count` refuses a written count that differs from a known width.
 
 The data decide some failures. Examples are an index out of bounds, a step of zero and a width
 that the lists do not have. A `Known` line of the grid holds each one, with a control that runs

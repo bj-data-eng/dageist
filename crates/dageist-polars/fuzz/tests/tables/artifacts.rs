@@ -207,7 +207,7 @@ fn description(release: &Release) -> String {
         "`-` for the parameter and the argument, every parameter is at its default. Otherwise",
         "the parameter is given a column `b` of the argument dtype, or, where Polars takes one",
         "value only (`shift`'s `n` and `fill_value`), the number 1 of that dtype, and the others are at",
-        "their defaults. A body, such as the `expr` of `list.eval`, is `element()` in every",
+        "their defaults. A body, such as the `expr` of `list.eval` or `arr.eval`, is `element()` in every",
         "combination of every table, and has no lines of its own. The `predicate` of `list.filter`",
         "is `element().is_not_null()`. `over` is given `partition_by`",
         "unless that or `order_by` is the parameter, each of which it takes alone, and",

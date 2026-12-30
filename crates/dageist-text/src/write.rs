@@ -476,7 +476,7 @@ fn is_name(name: &str) -> bool {
 /// item is not written as a list itself and Python takes the item alone, which it does not take of
 /// integers, as `reshape`'s `dimensions`, or of `new_columns`.
 fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result<Expr, WriteError> {
-    if parameter.body() == Some(Body::ListElements)
+    if parameter.body().is_some_and(Body::is_over_elements)
         && let Value::Expression(body) = given
     {
         return written(body, location);

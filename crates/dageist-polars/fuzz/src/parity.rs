@@ -297,8 +297,8 @@ const RESTARTED: &str = "the worker was started again for the cell";
 #[must_use]
 pub fn second_judge(case: &Case, depth: Depth, crashed: bool) -> Second {
     // The worker is a second way to ask Polars of a case, so each guard stands here too: no run
-    // asks for the worker, and this is a net. A constant body of `list.agg` in a group or a
-    // window reads memory that nothing wrote.
+    // asks for the worker, and this is a net. A constant body of `list.agg`, `arr.agg` or
+    // `arr.eval` in a group or a window reads memory that nothing wrote or panics.
     if crate::constant_body::is_in_a_group(&case.document.write()) {
         return Second::without(crate::doc::CONSTANT_BODY_NOT_ASKED);
     }

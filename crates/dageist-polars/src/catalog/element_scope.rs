@@ -1,7 +1,7 @@
 //! The scope of a body, an expression that a call evaluates over the elements of a value: what
 //! Polars resolves a part of the body against, so that its dtype is known.
 
-use dageist_catalog::{Entry, GroupValues};
+use dageist_catalog::{Body, Entry, GroupValues};
 use dageist_engine_contract::{Call, Value};
 use polars::prelude::{
     DataFrame, DataType, Expr, Field, IntoLazy, Literal, Scalar, Schema, SchemaRef, col,
@@ -12,8 +12,8 @@ pub struct ElementScope {
     /// The dtypes of the values that `element()` stands for, one for each column of values that
     /// the body is evaluated over.
     values: Vec<DataType>,
-    /// The table of which the body reads columns, as the body of `list.eval` does. `None` where it
-    /// reads none, as the aggregate of a `pivot` does not.
+    /// The table of which the body reads columns, as a body over the elements of a sub-list or
+    /// sub-array does. `None` where it reads none, as the aggregate of a `pivot` does not.
     table: Option<SchemaRef>,
 }
 
@@ -53,16 +53,18 @@ impl ElementScope {
         })
     }
 
-    /// The scope of the body of `list.eval` after a value of one of the dtypes `receivers`, which
-    /// stands on a table of the schema `table`: the elements have the inner dtype of each `List`
-    /// among them, and the body reads the columns of `table` too. A receiver that is no `List`,
-    /// which Polars refuses, gives no element.
+    /// The scope of a body over `body`, the elements of each sub-list or sub-array, after a value
+    /// of one of the dtypes `receivers`, which stands on a table of the schema `table`: the
+    /// elements have the inner dtype of each `List` among them, or of each `Array`, and the body
+    /// reads the columns of `table` too. A receiver of another dtype, which Polars refuses, gives
+    /// no element.
     #[must_use]
-    pub fn of_the_lists(receivers: &[DataType], table: SchemaRef) -> Self {
+    pub fn of_the_elements(body: Body, receivers: &[DataType], table: SchemaRef) -> Self {
         let values = receivers
             .iter()
-            .filter_map(|dtype| match dtype {
-                DataType::List(inner) => Some((**inner).clone()),
+            .filter_map(|dtype| match (body, dtype) {
+                (Body::ListElements, DataType::List(inner))
+                | (Body::ArrayElements, DataType::Array(inner, _)) => Some((**inner).clone()),
                 _ => None,
             })
             .collect();

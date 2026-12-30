@@ -106,7 +106,8 @@ impl Walker<'_> {
     /// of a condition that `call` is a method of end the predicate: the condition
     /// is all the expression is.
     ///
-    /// `elements` is the scope of the body of a list, where `call` is given one.
+    /// `elements` is the scope of the body over the elements of a sub-list or sub-array, where
+    /// `call` is given one.
     pub(super) fn arguments(
         &mut self,
         call: &Call,
@@ -158,14 +159,14 @@ impl Walker<'_> {
             let outside = body.map(|body| {
                 let scope = match body {
                     Body::GroupValues => Some(self.scope_of_a_pivot_aggregate()),
-                    Body::ListElements => elements.cloned(),
+                    Body::ListElements | Body::ArrayElements => elements.cloned(),
                 };
                 std::mem::replace(&mut self.element, scope)
             });
-            // What surrounds the call is no part of the body of a list: it is no window of the
-            // table, and its context is its own.
+            // What surrounds the call is no part of a body over the elements: it is no window of
+            // the table, and its context is its own.
             let (window, rolling) = (self.in_a_window, self.receiver_of_rolling);
-            if body == Some(Body::ListElements) {
+            if body.is_some_and(Body::is_over_elements) {
                 self.in_a_window = false;
                 self.receiver_of_rolling = None;
             }
@@ -295,17 +296,17 @@ impl Walker<'_> {
             self.context_positions.first(),
             Some(ContextPosition::Outer(Outer::Aggregate | Outer::Having))
         );
-        // Polars leaves no key out of what `*` or a pattern selects in the body of a list.
-        let in_a_list_body = self.in_a_list_body();
+        // Polars leaves no key out of what `*` or a pattern selects in a body over the elements.
+        let in_a_body_of_elements = self.in_a_body_of_elements();
         Against {
             schema: self.read_against(),
-            keys: if aggregates && !in_a_list_body {
+            keys: if aggregates && !in_a_body_of_elements {
                 self.group_keys.as_deref()
             } else {
                 Some(&[])
             },
             in_a_body: self.element.is_some(),
-            in_a_list_body,
+            in_a_body_of_elements,
             in_a_pivot: self.in_a_pivot_aggregate(),
             patterns: &self.patterns,
         }
@@ -374,6 +375,7 @@ impl Walker<'_> {
             _ => None,
         };
         ElementScope {
+            width: None,
             body: Body::GroupValues,
             class: dtype.as_ref().and_then(Representative::of),
             dtype,

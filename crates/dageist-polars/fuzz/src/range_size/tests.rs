@@ -1,7 +1,7 @@
 //! What the guard holds and what it lets through. No test here asks Polars for a range.
 
 use polars::prelude::{
-    DataFrame, DataType, IntoColumn, IntoSeries, NamedFrom, Series, TimeUnit, df,
+    DataFrame, DataType, IntoColumn, IntoLazy, IntoSeries, NamedFrom, Series, TimeUnit, col, df,
 };
 use serde_json::{Value, json};
 
@@ -1142,6 +1142,34 @@ fn a_bound_of_the_element_is_read_as_the_elements_of_the_lists_that_a_body_follo
         then(column("l"), [call("Expr.reverse", json!({}))]),
         [1, 3]
     ));
+}
+
+#[test]
+fn a_bound_of_the_element_is_read_as_the_elements_of_the_arrays_that_a_body_follows() {
+    let arrays = |values: [i64; 2]| {
+        let held = values.map(|value| Series::new("".into(), [value]));
+        let lists = df!("l" => held).expect("a table");
+        lists
+            .lazy()
+            .select([col("l").cast(DataType::Array(Box::new(DataType::Int64), 1))])
+            .collect()
+            .expect("arrays of width 1")
+    };
+    for entry in ["Expr.arr.agg", "Expr.arr.eval"] {
+        let body = range(
+            "polars.int_ranges",
+            json!({ "start": integer_literal(0), "end": element() }),
+        );
+        let items = vec![evaluating(column("l"), entry, body)];
+        assert!(
+            !past_what_is_asked(&selecting(items.clone()), &[&arrays([1, 3])], &[]),
+            "{entry}"
+        );
+        assert!(
+            past_what_is_asked(&selecting(items), &[&arrays([1, 200_000])], &[]),
+            "{entry}"
+        );
+    }
 }
 
 #[test]

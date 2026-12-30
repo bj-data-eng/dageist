@@ -263,8 +263,8 @@ pub const MOST_ROWS_IN_WINDOWS: u128 = 100_000;
 pub const WINDOW_NOT_ASKED: &str = "Polars makes the windows of `rolling` and `group_by_dynamic` and reserves memory for them before it refuses anything, and on groups it checks no period of `Expr.rolling`, so a document whose windows can be more than 10,000 in a group, hold more than 100,000 rows together, wrap, have no end or have a size the guard cannot read is no cell to run";
 
 /// The words of why a case is not asked: a group or a window evaluates a constant body of
-/// `list.agg`.
-pub const CONSTANT_BODY_NOT_ASKED: &str = "Polars evaluates a constant body of `list.agg` once for each element and, in a group or a window, reads memory that nothing wrote or ends the process, so a document where a group or a window evaluates one is no cell to run";
+/// `list.agg`, `arr.agg` or `arr.eval`.
+pub const CONSTANT_BODY_NOT_ASKED: &str = "Polars evaluates a constant body of `list.agg`, `arr.agg` or `arr.eval` once for each element and, in a group or a window, reads memory that nothing wrote, panics or ends the process, so a document where a group or a window evaluates one is no cell to run";
 
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;

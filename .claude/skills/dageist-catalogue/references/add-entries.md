@@ -20,6 +20,10 @@ A parameter that must be a scalar is an example. Each of these parameters
 must declare this with `not_broadcasting`. The test lists each parameter that it
 cannot measure, with the reason.
 
+A new method or function of an expression also needs its planned height in
+[height.rs](../../../../crates/dageist-catalog/src/height.rs): how many values Polars plans for the
+call beside those it is evaluated on. The grid `array-body-heights` holds it to Polars.
+
 Wherever the generator of the tables builds a call, it gives the pattern of the
 harness to each parameter of the [pattern
 kind](patterns.md#the-pattern-kind). This pattern has a

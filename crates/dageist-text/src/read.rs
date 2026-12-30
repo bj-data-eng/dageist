@@ -1116,7 +1116,7 @@ fn read_bound(
     // Python takes a list of plain values given where another list or a list of indices is taken
     // as one list literal, `pl.lit` of it, and not as one expression for each value of the list.
     // Python refuses a literal written alone as a body.
-    if parameter.body() == Some(Body::ListElements)
+    if parameter.body().is_some_and(Body::is_over_elements)
         && matches!(
             &written.kind,
             ExprKind::Literal(Literal {

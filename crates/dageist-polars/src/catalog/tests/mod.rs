@@ -2,6 +2,7 @@
 
 mod accepts;
 mod arguments;
+mod array_bodies;
 mod asof;
 mod binary;
 mod binning;

@@ -1713,15 +1713,24 @@ fn a_body_is_written_as_an_expression_and_a_literal_alone_is_refused_there() {
         "lf.with_columns(pl.col(\"l\").list.agg(pl.element().sum()))\n",
         "lf.with_columns(pl.col(\"l\").list.agg(pl.col(\"n\")))\n",
         "lf.with_columns(pl.col(\"l\").list.filter(pl.element().gt(1)))\n",
+        "lf.with_columns(pl.col(\"v\").arr.eval(pl.element().add(1)))\n",
+        "lf.with_columns(pl.col(\"v\").arr.eval(pl.element().sum(), as_list=True))\n",
+        "lf.with_columns(pl.col(\"v\").arr.agg(pl.element().sum()))\n",
     ] {
         let document = read(text, TimeZonePolicy::Validate).expect("read");
         assert_eq!(write(&document).expect("written"), text);
     }
     // Python Polars refuses a literal written alone as a body, of each method that takes one.
-    for (method, column) in [("eval", 39), ("agg", 38), ("filter", 41)] {
+    for (method, column) in [
+        ("list.eval", 39),
+        ("list.agg", 38),
+        ("list.filter", 41),
+        ("arr.eval", 38),
+        ("arr.agg", 37),
+    ] {
         for (written, width) in [("1", 1), ("1.5", 3), ("True", 4)] {
             refused(
-                &format!("lf.with_columns(pl.col(\"l\").list.{method}({written}))"),
+                &format!("lf.with_columns(pl.col(\"l\").{method}({written}))"),
                 (1, column, column + width),
                 |problem| matches!(problem, Problem::LiteralForABody),
                 "pl.lit(...)",

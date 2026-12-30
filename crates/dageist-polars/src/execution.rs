@@ -6,6 +6,7 @@ use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{JOIN_WHERE, durations, join_where_suffix, patterns};
 use dageist_catalog::{
     Body, BodyGives, EXPR_ROLLING, Entry, Finish, GroupValues, Kind, Parameter, may_be_constant,
+    refuses_a_constant_body,
 };
 use dageist_engine_contract::polars::{DurationUse, QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
@@ -401,7 +402,7 @@ fn run_step_with_schema(
         probe: trace.then(|| DataFrame::empty_with_schema(schema).lazy()),
         blind: trace && step.unjudged,
         element: None,
-        in_a_list_body: false,
+        in_a_body_of_elements: false,
         given: Vec::new(),
         base: base.clone(),
         path: Vec::new(),
@@ -431,12 +432,13 @@ fn run_step_with_schema(
     let mut result = read_schema(&mut frame)
         .map(|schema| (frame, schema))
         .map_err(|error| builder.polars_refusal(error));
-    // The plan of a step that holds a `list.agg` is checked before anything evaluates it: see
-    // [`evaluates_a_body_for_each_element`], which carries the memory safety of the rule.
+    // The plan of a step that holds a `list.agg`, an `arr.agg` or an `arr.eval` is checked before
+    // anything evaluates it: see [`evaluates_a_body_for_each_element`], which carries the memory
+    // safety of the rule.
     if let Ok((built, _)) = &result {
-        let bodies = aggregated_bodies(step);
+        let bodies = checked_bodies(step);
         if !bodies.is_empty() {
-            match evaluates_a_body_for_each_element(built, EvalVariant::ListAgg) {
+            match evaluates_a_body_for_each_element(built, &CHECKED_VARIANTS) {
                 Ok(false) => {}
                 Ok(true) => {
                     // The plan does not say which call of the step the body is of.
@@ -474,9 +476,19 @@ fn run_step_with_schema(
     })
 }
 
-/// The path from a step to each body that a call of it gives the value of where the body is a
-/// scalar, as `list.agg` does, at any depth.
-fn aggregated_bodies(step: &AllowedStep<'_>) -> Vec<Vec<Segment>> {
+/// The calls of Polars whose bodies the plan of a step is checked for: those of `list.agg`, of
+/// `arr.agg` and of `arr.eval`, without `as_list` too, in case Polars makes a body a constant
+/// after it takes it for a column.
+const CHECKED_VARIANTS: [EvalVariant; 4] = [
+    EvalVariant::ListAgg,
+    EvalVariant::ArrayAgg,
+    EvalVariant::Array { as_list: false },
+    EvalVariant::Array { as_list: true },
+];
+
+/// The path from a step to each body whose plan is checked, at any depth: those of `list.agg`,
+/// `arr.agg` and `arr.eval`.
+fn checked_bodies(step: &AllowedStep<'_>) -> Vec<Vec<Segment>> {
     let mut found = Vec::new();
     let mut path = Vec::new();
     bodies_of_a_call(step.call, &mut path, &mut found);
@@ -494,7 +506,12 @@ fn bodies_of_a_call(call: &Call, path: &mut Vec<Segment>, found: &mut Vec<Vec<Se
         path.push(Segment::Parameter(argument.parameter().to_owned()));
         if entry
             .and_then(|entry| entry.parameter(argument.parameter()))
-            .is_some_and(|parameter| parameter.body_gives() == BodyGives::Aggregated)
+            .is_some_and(|parameter| {
+                matches!(
+                    parameter.body_gives(),
+                    BodyGives::Aggregated | BodyGives::Arrayed
+                )
+            })
         {
             found.push(path.clone());
         }
@@ -612,9 +629,9 @@ struct Builder<'a> {
     /// The scope of `element()` while a body is built, and `None` outside one, or where the dtypes
     /// are not wanted.
     element: Option<ElementScope>,
-    /// Whether the expression being built is a part of the body of a list, whether or not the
-    /// dtypes are wanted.
-    in_a_list_body: bool,
+    /// Whether the expression being built is a part of a body over the elements, whether or not
+    /// the dtypes are wanted.
+    in_a_body_of_elements: bool,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, Dtype)>,
@@ -728,8 +745,9 @@ impl Builder<'_> {
         let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
-        // The body of `list.eval` is a scope of its own, in which `element` stands in any context.
-        if entry.id().as_str() == "polars.element" && self.in_a_list_body {
+        // A body over the elements is a scope of its own, in which `element` stands in any
+        // context.
+        if entry.id().as_str() == "polars.element" && self.in_a_body_of_elements {
             return Ok(());
         }
         match allowed::rule_forbids(entry, context) {
@@ -1065,7 +1083,7 @@ impl Builder<'_> {
     }
 
     /// The scope of a body over `body` that the call `call` of `entry` is given: of the values of
-    /// the groups it makes, or of the elements of the lists it follows, whose dtypes are
+    /// the groups it makes, or of the elements of the lists or arrays it follows, whose dtypes are
     /// `receivers`. `None` where the dtypes are not wanted or are not known.
     fn scope_of_a_body(
         &self,
@@ -1077,7 +1095,9 @@ impl Builder<'_> {
         let table = self.probe.as_ref()?.clone().collect_schema().ok()?;
         match body {
             Body::GroupValues => ElementScope::of_the_groups(entry, call, &table),
-            Body::ListElements => Some(ElementScope::of_the_lists(receivers, table)),
+            Body::ListElements | Body::ArrayElements => {
+                Some(ElementScope::of_the_elements(body, receivers, table))
+            }
         }
     }
 
@@ -1099,7 +1119,8 @@ impl Builder<'_> {
             // refused before it is built, at its place: the walk refuses it first, and may not
             // walk every call. The check of the plan below holds what this judge cannot follow.
             let parameter = entry.parameter(argument.parameter());
-            if parameter.is_some_and(|parameter| parameter.body_gives() == BodyGives::Aggregated)
+            if parameter.is_some_and(|parameter| parameter.body().is_some())
+                && refuses_a_constant_body(call)
                 && asks_the_judge()
                 && matches!(argument.value(), Value::Expression(body) if may_be_constant(body))
             {
@@ -1149,12 +1170,12 @@ impl Builder<'_> {
             let outside = body.map(|body| {
                 let scope = self.scope_of_a_body(body, entry, call, receivers);
                 let in_a_list =
-                    std::mem::replace(&mut self.in_a_list_body, body == Body::ListElements);
+                    std::mem::replace(&mut self.in_a_body_of_elements, body.is_over_elements());
                 (std::mem::replace(&mut self.element, scope), in_a_list)
             });
             let built = self.argument(argument.value());
             if let Some((scope, in_a_list)) = outside {
-                (self.element, self.in_a_list_body) = (scope, in_a_list);
+                (self.element, self.in_a_body_of_elements) = (scope, in_a_list);
             }
             if let Some(own) = own {
                 self.probe = own;
@@ -1528,8 +1549,8 @@ impl Builder<'_> {
                 if let Some(dtypes) = self.element.as_ref().and_then(|scope| scope.resolved(expr)) {
                     return dtypes;
                 }
-                // On the table alone, a part of the body of `list.eval` would read other values.
-                if self.in_a_list_body {
+                // On the table alone, a part of a body over the elements would read other values.
+                if self.in_a_body_of_elements {
                     return Vec::new();
                 }
                 let mut frame = probe.clone().select([expr.clone()]);
@@ -1555,8 +1576,8 @@ impl Builder<'_> {
             Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(Outer::Aggregate | Outer::Having)
         );
-        // A part of the body of `list.eval` is not evaluated on the groups.
-        let in_a_group = in_a_group && !self.in_a_list_body;
+        // A part of a body over the elements is not evaluated on the groups.
+        let in_a_group = in_a_group && !self.in_a_body_of_elements;
         let (Some(grouping), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)
         else {
@@ -1611,9 +1632,9 @@ impl Builder<'_> {
     /// The dtype `state` has, when the dtypes are wanted.
     fn resolve(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let probe = self.probe.as_ref()?;
-        // In the body of `list.eval`, an expression from `element()` is resolved in the scope as
+        // In a body over the elements, an expression from `element()` is resolved in the scope as
         // every other part is.
-        if from_element && !self.in_a_list_body {
+        if from_element && !self.in_a_body_of_elements {
             return Some(NativeResolution::NoContext);
         }
         let expr = match state {
@@ -1638,7 +1659,7 @@ impl Builder<'_> {
         }
         // What Polars refuses in the body it refuses at the call that holds it, so no part of the
         // body is refused here, and none is asked on the table alone.
-        if self.in_a_list_body {
+        if self.in_a_body_of_elements {
             return Some(NativeResolution::NoContext);
         }
         let mut frame = probe.clone().select([expr]);
@@ -2024,6 +2045,12 @@ mod tests {
     /// The outcome of resolving the schema of the one step that makes `call` and `methods`, past
     /// the judge of the written body: the check of the plan alone answers. No body is evaluated.
     fn resolved_past_the_judge(call: &Call, methods: &[Call]) -> String {
+        resolved(call, methods, true)
+    }
+
+    /// The outcome of resolving the schema of the one step that makes `call` and `methods` on a
+    /// table of the lists `l`, the moments `t`, the keys `k` and the arrays `v`.
+    fn resolved(call: &Call, methods: &[Call], past_the_judge: bool) -> String {
         let engine = InProcessEngine::new();
         let column = |name: &str, values: [Series; 2]| Series::new(name.into(), values).into();
         let lists = || {
@@ -2043,13 +2070,23 @@ mod tests {
                 column("l", lists()),
                 column("t", moments),
                 Series::new("k".into(), [1_i64, 2]).into(),
+                Series::new(
+                    "v".into(),
+                    [
+                        Series::new("".into(), [1_i64, 2]),
+                        Series::new("".into(), [3_i64, 4]),
+                    ],
+                )
+                .cast(&DataType::Array(Box::new(DataType::Int64), 2))
+                .expect("arrays of width 2")
+                .into(),
             ],
         )
         .unwrap();
         let source = engine.frame_from_lazy(source.lazy());
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         let id = StepId::new("selected").unwrap();
-        PAST_THE_JUDGE.set(true);
+        PAST_THE_JUDGE.set(past_the_judge);
         let execution = execute_native(
             &engine,
             &request,
@@ -2114,6 +2151,65 @@ mod tests {
             "LazyFrame.select",
             vec![("exprs", Value::List(vec![expression]))],
         )
+    }
+
+    /// The call of `entry`, an array method, with `body` and with `as_list` where it is given,
+    /// after the column `v`, selected.
+    fn array_call(entry: &str, body: Value, as_list: Option<bool>) -> Call {
+        let mut arguments = vec![("expr", body)];
+        if let Some(as_list) = as_list {
+            arguments.push(("as_list", Value::Boolean(Some(as_list))));
+        }
+        let column = vec![("name", Value::Columns(vec!["v".to_owned()]))];
+        select_of(expression_of(
+            "polars.col",
+            column,
+            vec![call_of(entry, arguments)],
+        ))
+    }
+
+    #[test]
+    fn a_constant_body_of_an_array_method_is_refused_by_the_judge_and_by_the_plan() {
+        let one = || literal_of(Value::Integer(1), None);
+        // Polars takes the key of one value out as it optimizes the plan.
+        let sorted = || {
+            let by = expression_of(
+                "polars.element",
+                Vec::new(),
+                vec![call_of("Expr.sum", Vec::new())],
+            );
+            expression_of(
+                "polars.lit",
+                vec![("value", Value::Integer(1))],
+                vec![call_of("Expr.sort_by", vec![("by", Value::List(vec![by]))])],
+            )
+        };
+        for past_the_judge in [false, true] {
+            for body in [one(), sorted()] {
+                for call in [
+                    array_call("Expr.arr.agg", body.clone(), None),
+                    array_call("Expr.arr.eval", body.clone(), Some(true)),
+                ] {
+                    let outcome = resolved(&call, &[], past_the_judge);
+                    assert!(
+                        outcome.contains("NotAllowed")
+                            && outcome.contains("AggregatedBodyIsNoConstant"),
+                        "{past_the_judge}: {outcome}"
+                    );
+                }
+            }
+        }
+        // A body of the elements is taken, and one that `arr.eval` without `as_list` takes for a
+        // column is neither judged nor found.
+        let element = || expression_of("polars.element", Vec::new(), Vec::new());
+        for call in [
+            array_call("Expr.arr.agg", element(), None),
+            array_call("Expr.arr.eval", element(), Some(true)),
+            array_call("Expr.arr.eval", element(), None),
+        ] {
+            let outcome = resolved(&call, &[], false);
+            assert!(!outcome.contains("NotAllowed"), "{outcome}");
+        }
     }
 
     #[test]

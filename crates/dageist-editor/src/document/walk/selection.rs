@@ -203,9 +203,9 @@ pub(super) struct Against<'a> {
     /// Whether the expression stands in a body, where Polars reads `first()` and `nth(0)` as
     /// `element()`.
     pub(super) in_a_body: bool,
-    /// Whether the innermost body around the expression is one of the elements of a list, where
+    /// Whether the innermost body around the expression is one over the elements, where
     /// `col("")` is the element too, and the element is no column that names what reads it.
-    pub(super) in_a_list_body: bool,
+    pub(super) in_a_body_of_elements: bool,
     /// Whether the expression stands in the aggregate of a pivot, which reads no column.
     pub(super) in_a_pivot: bool,
     pub(super) patterns: &'a Patterns,
@@ -423,12 +423,12 @@ pub(super) fn without(base: Picked, call: &Call, against: Against<'_>) -> Picked
 
 /// What the selection of the root `root` and the `excludes` that follow it takes of the table.
 pub(super) fn selected(root: &Call, excludes: &[Call], against: Against<'_>) -> Option<Picked> {
-    // In the body of a list, an `exclude` after `first()` or `nth(0)` leaves out names of the
+    // In a body over the elements, an `exclude` after `first()` or `nth(0)` leaves out names of the
     // column of the table that they pick, which it then reads in place of the element.
-    let read = if against.in_a_list_body && !excludes.is_empty() {
+    let read = if against.in_a_body_of_elements && !excludes.is_empty() {
         Against {
             in_a_body: false,
-            in_a_list_body: false,
+            in_a_body_of_elements: false,
             ..against
         }
     } else {
@@ -451,9 +451,9 @@ fn is_read_as_the_element(root: &Call) -> bool {
     }
 }
 
-/// Whether Polars reads the root `root` as `element()` in the body of a list: `first()`,
+/// Whether Polars reads the root `root` as `element()` in a body over the elements: `first()`,
 /// `nth(0)` and `col("")`.
-pub(super) fn is_read_as_the_element_of_a_list(root: &Call) -> bool {
+pub(super) fn is_read_as_the_element_of_elements(root: &Call) -> bool {
     is_read_as_the_element(root)
         || root.entry_id() == "polars.col"
             && matches!(names_given(root).as_slice(), [Some(name)] if name.is_empty())
@@ -465,7 +465,7 @@ pub(super) fn is_read_as_the_element_of_a_list(root: &Call) -> bool {
 /// `last` and `nth` there, and `all` and `exclude`.
 pub(super) fn picked(root: &Call, against: Against<'_>) -> Option<Picked> {
     if against.in_a_body && is_read_as_the_element(root)
-        || against.in_a_list_body && is_read_as_the_element_of_a_list(root)
+        || against.in_a_body_of_elements && is_read_as_the_element_of_elements(root)
     {
         return Some(Picked::Element);
     }
@@ -614,7 +614,7 @@ mod tests {
             schema,
             keys: Some(&[]),
             in_a_body: false,
-            in_a_list_body: false,
+            in_a_body_of_elements: false,
             in_a_pivot: false,
             patterns,
         }
@@ -623,7 +623,7 @@ mod tests {
     fn in_a_pivot<'a>(schema: &'a Schema, patterns: &'a Patterns) -> Against<'a> {
         Against {
             in_a_body: true,
-            in_a_list_body: false,
+            in_a_body_of_elements: false,
             in_a_pivot: true,
             ..against(Some(schema), patterns)
         }

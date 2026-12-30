@@ -16,6 +16,7 @@ dageist_polars::declare_polars_allocator!();
 
 use dageist_test_support::process as support;
 
+mod array_bodies;
 mod bin_methods;
 mod binning;
 mod business_days;

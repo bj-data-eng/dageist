@@ -368,9 +368,14 @@ fn known_of_arguments() -> Vec<Known<Kind>> {
         .saying("window expression with non-elementwise"),
         Known::new(
             Kind::WalkRefusesOnly,
-            of_no_rows(
-                Pattern::new().one_of("parameter", ["Expr.list.agg(expr)", "Expr.list.eval(expr)"]),
-            )
+            of_no_rows(Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.arr.agg(expr)",
+                    "Expr.list.agg(expr)",
+                    "Expr.list.eval(expr)",
+                ],
+            ))
             .is("engine", "streaming")
             .one_of(
                 "form",
@@ -380,8 +385,8 @@ fn known_of_arguments() -> Vec<Known<Kind>> {
                     "a condition with no otherwise",
                 ],
             ),
-            "the body reads a column after the first value of a list, which the walk judges as \
-             in an `agg`; Polars' streaming engine takes it on a table of no rows",
+            "the body reads a column after the first value of a list or an array, which the walk \
+             judges as in an `agg`; Polars' streaming engine takes it on a table of no rows",
         )
         .saying("rule column-in-a-body-meets-the-rows"),
         Known::new(
@@ -394,10 +399,17 @@ fn known_of_arguments() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new()
-                .is("parameter", "Expr.list.agg(expr)")
+                .one_of(
+                    "parameter",
+                    [
+                        "Expr.arr.agg(expr)",
+                        "Expr.arr.eval(expr)",
+                        "Expr.list.agg(expr)",
+                    ],
+                )
                 .is("form", "a literal"),
-            "the harness holds the cell back: a constant body of `list.agg` is not asked of \
-             Polars in a group, which the receiver of `rolling` is",
+            "the harness holds the cell back: a constant body of `list.agg`, `arr.agg` or \
+             `arr.eval` is not asked of Polars in a group, which the receiver of `rolling` is",
         )
         .saying("once for each element"),
         Known::new(
