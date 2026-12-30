@@ -87,7 +87,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['substrings', 20],
       ['rolling', 26],
       ['compare', 28],
-      ['conversion', 28],
+      ['conversion', 29],
       ['temporal', 45],
       ['rows', 57],
       ['aggregate', 60],
@@ -245,11 +245,11 @@ describe('the calls the engine offers at the root of an expression', () => {
       ['functions', 51],
     ]);
     const root = families.find((family) => family.key === 'functions')?.offers ?? [];
-    // `element` is allowed only in a `pivot` aggregate, by a rule the engine holds.
+    // `element` is allowed only in a body, such as a `pivot` aggregate, by a rule the engine holds.
     const element = root.find((offer) => offer.name === 'element');
     expect(element?.stoppedBy).toBe('engine');
     expect(element?.reason).toBe(
-      '`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.',
+      '`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere.',
     );
     expect(root.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
@@ -293,7 +293,7 @@ describe('the calls the engine offers at the root of an expression', () => {
     expect(named('element')).toMatchObject({
       stoppedBy: 'engine',
       reason:
-        '`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.',
+        '`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere.',
     });
     expect(named('coalesce')).toMatchObject({ stoppedBy: null, reason: null });
     expect(named('when')).toMatchObject({ stoppedBy: null, reason: null });

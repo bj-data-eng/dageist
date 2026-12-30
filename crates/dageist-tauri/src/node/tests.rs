@@ -730,9 +730,9 @@ fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() 
         json!({
             "kind": "notAllowed",
             "refusal": {
-                "source": { "by": "rule", "rule": "element-only-in-pivot-aggregate" },
-                "reason": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
-                "statement": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
+                "source": { "by": "rule", "rule": "element-only-in-a-body" },
+                "reason": "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere.",
+                "statement": "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere.",
                 "detail": null,
                 "polars": null
             }

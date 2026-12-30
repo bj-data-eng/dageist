@@ -405,6 +405,22 @@ impl ValueType {
     ];
 }
 
+/// What a body is evaluated over. A body is an expression that a call evaluates over parts of a
+/// value, in a scope of its own, in which `element()` stands for one part. A parameter whose
+/// expression or expressions are bodies says so with [`Parameter::body`], whatever its shape is.
+/// The readers of the fact, such as the walk and the text form, take one expression: a parameter
+/// that is given several bodies needs them to read each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Body {
+    /// The values of each group, as the `aggregate_function` of `pivot` is. The call makes the
+    /// groups, and the body reads no column of the table.
+    GroupValues,
+    /// The elements of each sub-list of the `List` that a method follows, as the `expr` of
+    /// `list.eval` is. The body also reads the columns of the table, of which it reads the value of
+    /// the row.
+    ListElements,
+}
+
 /// What a parameter holds. The set of kinds is closed. Each kind but `Held`, which is not drawn,
 /// has one drawing and one way to edit it. A parameter that fits no kind is a design question. It
 /// is not a reason for a new kind.
@@ -770,6 +786,7 @@ pub struct Parameter {
     scalar_form: Option<ScalarForm>,
     decay: Option<Decay>,
     grouper: Option<Grouper>,
+    body: Option<Body>,
 }
 
 impl Parameter {
@@ -808,7 +825,18 @@ impl Parameter {
             scalar_form: None,
             decay: None,
             grouper: None,
+            body: None,
         }
+    }
+
+    /// The same parameter, whose expression or expressions are each a body over `body`.
+    const fn evaluated_over(mut self, body: Body) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Expression(_)),
+            "only an expression is a body: no reader takes a name with a body"
+        );
+        self.body = Some(body);
+        self
     }
 
     /// The same parameter, of which a step always gives at least one, though Python takes none:
@@ -1175,6 +1203,13 @@ impl Parameter {
         self.grouper
     }
 
+    /// What the parameter's expressions are bodies over, where each of them is a body: an
+    /// expression that stands in a scope of its own.
+    #[must_use]
+    pub const fn body(&self) -> Option<Body> {
+        self.body
+    }
+
     /// The role of the parameter beside the receiver.
     #[must_use]
     pub const fn role(&self) -> Role {
@@ -1456,6 +1491,23 @@ impl Entry {
     #[must_use]
     pub const fn parameters(&self) -> &'static [Parameter] {
         self.parameters
+    }
+
+    /// The parameter named `name`, where the entry has one of that name.
+    #[must_use]
+    pub fn parameter(&self, name: &str) -> Option<&'static Parameter> {
+        self.parameters
+            .iter()
+            .find(|parameter| parameter.name() == name)
+    }
+
+    /// The parameter whose expressions are bodies, and what they are evaluated over, where the
+    /// entry has one.
+    #[must_use]
+    pub fn body_parameter(&self) -> Option<(&'static Parameter, Body)> {
+        self.parameters
+            .iter()
+            .find_map(|parameter| Some((parameter, parameter.body()?)))
     }
 
     /// The parameters whose expressions are the keys of the grouping that a step of this entry

@@ -5118,6 +5118,18 @@ drop = "drop"
 name = "list.drop_nulls"
 hint = "each sub-list with its null values dropped"
 
+[entries."Expr.list.eval"]
+name = "list.eval"
+hint = "expression evaluated on each sub-list"
+
+[entries."Expr.list.eval".parameters.expr]
+name = "expr"
+hint = "expression on the elements of a sub-list, through element()"
+
+[entries."Expr.list.eval".parameters.parallel]
+name = "parallel"
+hint = "no effect in Polars"
+
 [entries."Expr.explode"]
 name = "explode"
 hint = "a row for each element of a List or Array"

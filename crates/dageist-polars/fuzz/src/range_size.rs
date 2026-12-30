@@ -55,6 +55,9 @@
 //! - `polars.col` of exactly one name, followed by nothing or by those calls, which is read as the
 //!   values that the tables hold in the column;
 //! - `polars.len()`, read as the elements of the tables;
+//! - `polars.element`, followed by nothing or by those calls, in the body of a `list.eval` that
+//!   follows one column by its name or a subset of it, read as the elements of the lists that the
+//!   tables hold in the column;
 //! - `polars.date`, `polars.datetime` and `polars.time` whose parts are numeric literals without an
 //!   explicit dtype;
 //! - as a `num_samples` alone, an integer literal without a dtype cast to integer dtypes.
@@ -581,6 +584,8 @@ pub(crate) struct Tables<'a> {
     pub(crate) elements: u128,
     /// The most columns a table holds, and at least 1.
     pub(crate) columns: u128,
+    /// The column of lists whose elements `element()` stands for, in a body that follows one.
+    pub(crate) element: Option<&'a str>,
 }
 
 fn elements_of(series: &Series) -> usize {
@@ -619,6 +624,7 @@ impl<'a> Tables<'a> {
             frames,
             elements: elements as u128,
             columns: columns as u128,
+            element: None,
         }
     }
 
@@ -649,6 +655,32 @@ impl<'a> Tables<'a> {
         read
     }
 
+    /// What the lists and the arrays of the columns of the name `name` hold, value by value,
+    /// which is unread where a column of the name holds neither.
+    fn elements_of_lists(&self, name: &str) -> Operand {
+        let mut read = Operand::default();
+        let mut found = false;
+        for table in self.frames {
+            let Ok(column) = table.column(name) else {
+                continue;
+            };
+            let lists = column.as_materialized_series();
+            if !matches!(lists.dtype(), DataType::List(_) | DataType::Array(..)) {
+                read.unread = true;
+            }
+            for value in lists.iter() {
+                if let polars::prelude::AnyValue::List(inner)
+                | polars::prelude::AnyValue::Array(inner, _) = value
+                {
+                    read.add(read_series(&inner));
+                }
+            }
+            found = true;
+        }
+        read.unread |= !found;
+        read
+    }
+
     /// What the argument `argument` is, or `None` where it is none of the forms the guard reads.
     pub(crate) fn read(&self, argument: &Value) -> Option<Operand> {
         let expression = argument.get("expression")?;
@@ -667,6 +699,7 @@ impl<'a> Tables<'a> {
                 let name = arguments["name"]["columns"][0].as_str().unwrap_or_default();
                 Some(self.column(name))
             }
+            "polars.element" if subset => self.element.map(|name| self.elements_of_lists(name)),
             "polars.len" if methods.is_empty() => {
                 let mut read = Operand::number(0);
                 read.add(Operand::number(self.elements as i128));

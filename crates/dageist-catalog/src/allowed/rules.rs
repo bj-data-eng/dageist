@@ -69,8 +69,20 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ElementDtypeIsMeasured => {
             "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
         }
-        Rule::ElementOnlyInPivotAggregate => {
-            "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere."
+        Rule::ElementOnlyInABody => {
+            "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
+        }
+        Rule::BodyGivesOneColumn => {
+            "The body of `list.eval` must give one column. Read one column, or one field of a `Struct`, in it."
+        }
+        Rule::ColumnInABodyMeetsTheRows => {
+            "A body that reads a column needs one value for each row from the value it follows. In `agg`, `having` and `over`, give that as an expression that starts from a column, from a function that reads a column row by row or from a condition of which a value does, or as `pl.lit` or a connected value followed by nothing but casts, aliases and renaming `name` methods: an aggregation and a count of values are refused there. Elsewhere, a count of values is refused unless the most it can give is one. Aggregate or count after the call, or read no column in the body."
+        }
+        Rule::RollingStandsInNoListBody => {
+            "The body of `list.eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list. Use a `rolling_*` method, such as `rolling_sum`."
+        }
+        Rule::ArgSortByNamesItsFirstKey => {
+            "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and the element has none. Give that expression an `alias`."
         }
         // Python refuses none, several, or one out of range before Polars is asked, and computes
         // `alpha` from the one given.
@@ -1134,7 +1146,7 @@ pub fn clause_quotes_polars(rule: Rule) -> bool {
 #[must_use]
 pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
     match rule {
-        Rule::ElementOnlyInPivotAggregate => entry == "polars.element",
+        Rule::ElementOnlyInABody => entry == "polars.element",
         Rule::PivotAggregateGivesOneValue => context == Context::step(Outer::PivotAggregate),
         Rule::HavingGivesOneValue => context == Context::step(Outer::Having),
         Rule::JoinKeyNamesAreNotRepeated => context.is_join_key(),
@@ -1165,6 +1177,10 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ColumnPlaceIsInTheTable
         | Rule::OneOrZeroFitsTheDtype
         | Rule::PivotAggregateReadsNoColumn
+        | Rule::BodyGivesOneColumn
+        | Rule::ColumnInABodyMeetsTheRows
+        | Rule::RollingStandsInNoListBody
+        | Rule::ArgSortByNamesItsFirstKey
         | Rule::OverlappingIsNotLeftmost
         | Rule::ReplacementListMeetsThePatterns
         | Rule::ReplacementListsHoldNoNull
@@ -1343,8 +1359,10 @@ pub fn governing(entry: &str, context: Context) -> Vec<Rule> {
 /// follows it, if one does.
 #[must_use]
 pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
+    // A body of `list.eval` is a scope and no context: whoever stands in one does not ask this of
+    // `element()`.
     if entry == "polars.element" && context.outer() != Outer::PivotAggregate {
-        return Some(Rule::ElementOnlyInPivotAggregate);
+        return Some(Rule::ElementOnlyInABody);
     }
     (is_made_with_an_alias(entry) && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight))
         .then_some(Rule::AliasIsNoJoinKey)
@@ -3203,7 +3221,11 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         Rule::HavingCastsToBoolean => is_a_having_predicate(context),
         Rule::PivotAggregateGivesOneValue
         | Rule::HavingGivesOneValue
-        | Rule::ElementOnlyInPivotAggregate
+        | Rule::ElementOnlyInABody
+        | Rule::BodyGivesOneColumn
+        | Rule::ColumnInABodyMeetsTheRows
+        | Rule::RollingStandsInNoListBody
+        | Rule::ArgSortByNamesItsFirstKey
         | Rule::AliasIsNoJoinKey
         | Rule::NameKeepNeedsAColumn
         | Rule::ColumnPlaceIsInTheTable

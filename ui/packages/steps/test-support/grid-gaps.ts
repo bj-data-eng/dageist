@@ -309,10 +309,11 @@ export function findGaps(
       const methods = new Set(
         methodFamilies(using, view)
           .flatMap((family) => family.offers)
-          .flatMap((row) => (row.stoppedBy !== 'engine' ? [row.id] : [])),
+          .flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );
-      // A function the editor declares as the root of no expression has a row that is disabled
-      // with the editor's reason, which is no way to pick it.
+      // A method the editor declares it does not draw, and a function it declares as the root of
+      // no expression, has a row that is disabled with the editor's reason, which is no way to
+      // pick it.
       const functions = new Set(
         rootOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );

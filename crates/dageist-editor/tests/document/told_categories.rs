@@ -94,7 +94,7 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 3] = [
 /// give every column and every choice, so that some give what each refuses. A refused call gives
 /// no value for statement 2, and statement 1 is held of its walk. A form of a document that the
 /// walk refuses is not listed here: it fails the test.
-const REFUSALS: [&str; 54] = [
+const REFUSALS: [&str; 55] = [
     "Polars at rows",
     "Polars at schema",
     "angle-is-not-of-a-struct",
@@ -108,9 +108,10 @@ const REFUSALS: [&str; 54] = [
     "cat-to-takes-categories",
     "cat-to-takes-codes",
     "categories-are-the-same",
+    "column-in-a-body-meets-the-rows",
     "duration-is-valid",
     "element-dtype-is-implemented",
-    "element-only-in-pivot-aggregate",
+    "element-only-in-a-body",
     "enum-fill-takes-no-string-literal",
     "enum-literal-is-a-category",
     "ewm-decay-is-valid",

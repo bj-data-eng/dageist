@@ -1104,6 +1104,31 @@ fn int_ranges(end: i64) -> Value {
 }
 
 #[test]
+fn a_bound_of_the_element_is_read_as_the_elements_of_the_lists_that_a_body_follows() {
+    let lists = |values: [i64; 2]| {
+        let held = values.map(|value| Series::new("".into(), [value]));
+        df!("l" => held).expect("a table")
+    };
+    let held = |receiver, values| {
+        let items = vec![over_the_elements(
+            receiver,
+            range(
+                "polars.int_ranges",
+                json!({ "start": integer_literal(0), "end": element() }),
+            ),
+        )];
+        past_what_is_asked(&selecting(items), &[&lists(values)], &[])
+    };
+    assert!(!held(column("l"), [1, 3]));
+    assert!(held(column("l"), [1, 200_000]));
+    // What a call makes of the lists is no column's values.
+    assert!(held(
+        then(column("l"), [call("Expr.reverse", json!({}))]),
+        [1, 3]
+    ));
+}
+
+#[test]
 fn a_range_for_each_row_in_a_body_is_counted_over_its_runs() {
     // Five evaluations of the outer call, each with at most five elements: 25 times 4,000 values
     // are 100,000.

@@ -122,7 +122,7 @@ describe('the offers at a context position', () => {
 
   it('offer every entry of the catalogue that is an expression, and no step', () => {
     const entries = decodeOffers(offersValue).entries;
-    expect(entries).toHaveLength(461);
+    expect(entries).toHaveLength(462);
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
   });
 
@@ -157,7 +157,7 @@ describe('the offers at a context position', () => {
     );
     expect(element?.verdict).toMatchObject({
       kind: 'refused',
-      refusal: { source: { by: 'rule', rule: 'element-only-in-pivot-aggregate' } },
+      refusal: { source: { by: 'rule', rule: 'element-only-in-a-body' } },
     });
   });
 

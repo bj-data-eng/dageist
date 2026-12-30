@@ -168,8 +168,8 @@ pub(crate) fn split() -> Value {
 }
 
 /// The root `polars.element` of an expression, as an expression argument.
-#[cfg(test)]
-pub(crate) fn element() -> Value {
+#[must_use]
+pub fn element() -> Value {
     expression_from(call("polars.element", json!({})), Vec::new())
 }
 

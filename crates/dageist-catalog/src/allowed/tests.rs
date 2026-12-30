@@ -303,15 +303,16 @@ fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
                     .iter()
                     .any(|parameter| matches!(parameter.kind(), Kind::Expression(_))))
     }) {
-        let expressions = entry
-            .parameters()
-            .iter()
-            .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
-            .count();
+        // A body is no operand, and has no lines of its own.
+        let operand = |parameter: &&crate::Parameter| {
+            parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))
+        };
+        let expressions = entry.parameters().iter().filter(operand).count();
         let must_be_given = entry
             .parameters()
             .iter()
-            .any(|p| p.is_needed() && matches!(p.kind(), Kind::Expression(_)));
+            .filter(operand)
+            .any(|parameter| parameter.is_needed());
         let n = measured_classes(entry.id().as_str()).len();
         // A function that coerces its expressions has a line for its first alone and one for each
         // pair of dtypes, the first as the receiver and the second as the argument.
@@ -895,7 +896,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ArrayPlaceIsInTheWidth => Some(Rule::ArrayCutKeepsItsDtype),
         Rule::ArrayCutKeepsItsDtype => Some(Rule::ArraysMeetAtOneWidth),
         Rule::ArraysMeetAtOneWidth => Some(Rule::ArrayWidthIsALiteral),
-        Rule::ArrayWidthIsALiteral => Some(Rule::AsofByColumnIsNotNestedAlone),
+        Rule::ArrayWidthIsALiteral => Some(Rule::ArgSortByNamesItsFirstKey),
+        Rule::ArgSortByNamesItsFirstKey => Some(Rule::AsofByColumnIsNotNestedAlone),
         Rule::AsofByColumnIsNotNestedAlone => Some(Rule::AsofByColumnsShareADtype),
         Rule::AsofByColumnsShareADtype => Some(Rule::AsofByIsNotEmpty),
         Rule::AsofByIsNotEmpty => Some(Rule::AsofByNamesArePairedOnce),
@@ -910,11 +912,13 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::BinBreaksAreValid => Some(Rule::BinCountIsWithinBounds),
         Rule::BinCountIsWithinBounds => Some(Rule::BinCountTakesNumeric),
         Rule::BinCountTakesNumeric => Some(Rule::BinLabelsAreOneForEachBin),
-        Rule::BinLabelsAreOneForEachBin => Some(Rule::BoundNeedsADtype),
+        Rule::BinLabelsAreOneForEachBin => Some(Rule::BodyGivesOneColumn),
+        Rule::BodyGivesOneColumn => Some(Rule::BoundNeedsADtype),
         Rule::BoundNeedsADtype => Some(Rule::CatMethodTakesCategories),
         Rule::CatMethodTakesCategories => Some(Rule::CatToTakesCategories),
         Rule::CatToTakesCategories => Some(Rule::CatToTakesCodes),
-        Rule::CatToTakesCodes => Some(Rule::ColumnPlaceIsInTheTable),
+        Rule::CatToTakesCodes => Some(Rule::ColumnInABodyMeetsTheRows),
+        Rule::ColumnInABodyMeetsTheRows => Some(Rule::ColumnPlaceIsInTheTable),
         Rule::ColumnPlaceIsInTheTable => Some(Rule::CommentPrefixIsNotEmpty),
         Rule::CommentPrefixIsNotEmpty => Some(Rule::CompressionLevelFitsTheCompression),
         Rule::CompressionLevelFitsTheCompression => Some(Rule::ConcatArrMeetsOneDtype),
@@ -934,8 +938,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::DecimalScaleIsInRange => Some(Rule::DurationIsValid),
         Rule::DurationIsValid => Some(Rule::ElementDtypeIsImplemented),
         Rule::ElementDtypeIsImplemented => Some(Rule::ElementDtypeIsMeasured),
-        Rule::ElementDtypeIsMeasured => Some(Rule::ElementOnlyInPivotAggregate),
-        Rule::ElementOnlyInPivotAggregate => Some(Rule::EwmDecayIsValid),
+        Rule::ElementDtypeIsMeasured => Some(Rule::ElementOnlyInABody),
+        Rule::ElementOnlyInABody => Some(Rule::EwmDecayIsValid),
         Rule::EwmDecayIsValid => Some(Rule::ExcludeFollowsASelection),
         Rule::ExcludeFollowsASelection => Some(Rule::ExplodeTakesAColumn),
         Rule::ExplodeTakesAColumn => Some(Rule::ExplodeTakesListsAndArrays),
@@ -1020,7 +1024,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ReplacementValuesMatchInNumber => Some(Rule::ReshapeDimensionsAreValid),
         Rule::ReshapeDimensionsAreValid => Some(Rule::RollingKeyMatchesTheValues),
         Rule::RollingKeyMatchesTheValues => Some(Rule::RollingMinSamplesFitsTheWindow),
-        Rule::RollingMinSamplesFitsTheWindow => Some(Rule::RollingValuesAreNotAStruct),
+        Rule::RollingMinSamplesFitsTheWindow => Some(Rule::RollingStandsInNoListBody),
+        Rule::RollingStandsInNoListBody => Some(Rule::RollingValuesAreNotAStruct),
         Rule::RollingValuesAreNotAStruct => Some(Rule::RowCountIsUnsigned),
         Rule::RowCountIsUnsigned => Some(Rule::RowIndexNameIsNoLineColumn),
         Rule::RowIndexNameIsNoLineColumn => Some(Rule::RowIndexNameIsNoSchemaColumn),

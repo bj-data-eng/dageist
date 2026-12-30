@@ -108,11 +108,14 @@ impl Walker<'_> {
         index_of(self.step, entry).map(|(_, name)| name.to_owned())
     }
 
-    /// The context the walk is in: that of the named positions, but inside the receiver of an
-    /// `Expr.rolling` that of the aggregation of a grouping with keys, as Polars evaluates the
-    /// receiver for each window, with the nested positions that the receiver holds.
+    /// The context the walk is in: that of the named positions, but inside the body of a list and
+    /// inside the receiver of an `Expr.rolling` that of the aggregation of a grouping with keys, as
+    /// Polars evaluates the one for each sub-list and the other for each window, with the nested
+    /// positions that each holds.
     pub(super) fn context_here(&self) -> Option<Context> {
-        let Some(depth) = self.receiver_of_rolling else {
+        // The body of a list is evaluated as an aggregate is, on the elements of one sub-list.
+        let in_a_body = self.element.as_ref().and_then(|scope| scope.depth);
+        let Some(depth) = self.receiver_of_rolling.max(in_a_body) else {
             return Context::from_context_positions(&self.context_positions);
         };
         let mut positions = vec![ContextPosition::Outer(Outer::Aggregate)];
@@ -271,7 +274,7 @@ impl Walker<'_> {
         }
         let mut before = self.clone();
         before.no_length_refuses = true;
-        before.arguments(self.step, false)?;
+        before.arguments(self.step, false, None)?;
         self.untold_keys = places
             .into_iter()
             .map(|(_, key)| key)

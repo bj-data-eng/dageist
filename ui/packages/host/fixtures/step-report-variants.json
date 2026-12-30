@@ -355,7 +355,7 @@
           "refusal": {
             "source": {
               "by": "rule",
-              "rule": "element-only-in-pivot-aggregate"
+              "rule": "element-only-in-a-body"
             },
             "reason": "the reason",
             "statement": null,
@@ -584,7 +584,7 @@
           "refusal": {
             "source": {
               "by": "rule",
-              "rule": "element-only-in-pivot-aggregate"
+              "rule": "element-only-in-a-body"
             },
             "reason": "the statement: the detail",
             "statement": "the statement",

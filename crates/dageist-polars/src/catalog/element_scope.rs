@@ -3,11 +3,19 @@
 
 use dageist_catalog::{Entry, GroupValues};
 use dageist_engine_contract::{Call, Value};
-use polars::prelude::{DataFrame, DataType, Expr, Field, IntoLazy, Schema, col};
+use polars::prelude::{
+    DataFrame, DataType, Expr, Field, IntoLazy, Literal, Scalar, Schema, SchemaRef, col,
+};
 
-/// The dtypes of the values that `element()` stands for in a body, one for each column of values
-/// that the body is evaluated over.
-pub struct ElementScope(Vec<DataType>);
+/// What `element()` stands for in a body, and what else a part of the body reads.
+pub struct ElementScope {
+    /// The dtypes of the values that `element()` stands for, one for each column of values that
+    /// the body is evaluated over.
+    values: Vec<DataType>,
+    /// The table of which the body reads columns, as the body of `list.eval` does. `None` where it
+    /// reads none, as the aggregate of a `pivot` does not.
+    table: Option<SchemaRef>,
+}
 
 impl ElementScope {
     /// The scope of the body that the call `call` of `entry` evaluates over the values of its
@@ -39,7 +47,29 @@ impl ElementScope {
             })
             .map(|(_, dtype)| dtype.clone())
             .collect();
-        Some(Self(dtypes))
+        Some(Self {
+            values: dtypes,
+            table: None,
+        })
+    }
+
+    /// The scope of the body of `list.eval` after a value of one of the dtypes `receivers`, which
+    /// stands on a table of the schema `table`: the elements have the inner dtype of each `List`
+    /// among them, and the body reads the columns of `table` too. A receiver that is no `List`,
+    /// which Polars refuses, gives no element.
+    #[must_use]
+    pub fn of_the_lists(receivers: &[DataType], table: SchemaRef) -> Self {
+        let values = receivers
+            .iter()
+            .filter_map(|dtype| match dtype {
+                DataType::List(inner) => Some((**inner).clone()),
+                _ => None,
+            })
+            .collect();
+        Self {
+            values,
+            table: Some(table),
+        }
     }
 
     /// The dtypes Polars resolves `part` of the body to over the values of the scope: one where
@@ -62,20 +92,29 @@ impl ElementScope {
     pub fn dtypes_of(&self, prefix: &Expr) -> Vec<Option<DataType>> {
         // A pivot evaluates the aggregate against the values of a group, as a list of them is
         // evaluated: what it gives is a list of the dtype it has.
-        self.0
+        self.values
             .iter()
             .map(|dtype| {
-                let schema: Schema = [Field::new("values".into(), dtype.clone())]
-                    .into_iter()
-                    .collect();
-                let mut frame =
-                    DataFrame::empty_with_schema(&schema)
-                        .lazy()
-                        .select([col("values")
-                            .implode(true)
-                            .list()
-                            .eval(prefix.clone())
-                            .alias("given")]);
+                let (frame, lists) = match &self.table {
+                    // The elements come of a literal list, which adds no column to the table that
+                    // the body reads.
+                    Some(table) => (
+                        DataFrame::empty_with_schema(table),
+                        Scalar::null(DataType::List(Box::new(dtype.clone()))).lit(),
+                    ),
+                    None => {
+                        let schema: Schema = [Field::new("values".into(), dtype.clone())]
+                            .into_iter()
+                            .collect();
+                        (
+                            DataFrame::empty_with_schema(&schema),
+                            col("values").implode(true),
+                        )
+                    }
+                };
+                let mut frame = frame
+                    .lazy()
+                    .select([lists.list().eval(prefix.clone()).alias("given")]);
                 match frame.collect_schema().ok()?.get("given")? {
                     DataType::List(inner) => Some((**inner).clone()),
                     _ => None,

@@ -53,7 +53,8 @@ fn arguments(
     let mut given: Vec<(&'static str, Argument)> = patterns(entry);
     given.extend(required_values(entry));
     for parameter in entry.parameters() {
-        if !matches!(parameter.kind(), Kind::Expression(_)) {
+        // A body is given with the required values.
+        if parameter.body().is_some() || !matches!(parameter.kind(), Kind::Expression(_)) {
             continue;
         }
         let value = if parameter.name() == name {
@@ -334,11 +335,9 @@ fn the_catalogue_says_for_each_expression_parameter_whether_polars_broadcasts_a_
         // value per row cannot state it.
         .filter(|entry| !gives_a_count(entry))
     {
-        for parameter in entry
-            .parameters()
-            .iter()
-            .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
-        {
+        for parameter in entry.parameters().iter().filter(|parameter| {
+            parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))
+        }) {
             let id = entry.id().as_str();
             let name = parameter.name();
             match found(entry, name) {
@@ -392,11 +391,9 @@ fn a_method_given_a_literal_beside_a_column_receiver_gives_what_the_tables_say()
         .filter(|entry| entry.applies() == Applies::Expression)
         .filter(|entry| !gives_a_count(entry))
     {
-        for parameter in entry
-            .parameters()
-            .iter()
-            .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
-        {
+        for parameter in entry.parameters().iter().filter(|parameter| {
+            parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))
+        }) {
             let Some((receiver, operand, _)) = found(entry, parameter.name()) else {
                 continue;
             };

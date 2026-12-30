@@ -134,6 +134,28 @@ pub struct Allowance {
 }
 
 impl Allowance {
+    /// What the element of the body of a list is: `result` for each element, which is one value
+    /// per row of the elements. No table is asked of it, for the element stands in no context
+    /// that the tables are measured in.
+    pub(crate) const fn of_an_element(result: Option<ResultDtype>) -> Self {
+        Self {
+            result,
+            result_length: ResultLength::FrameLength,
+            ending: Ending::Allowed,
+            fields: None,
+            columns: None,
+            width: None,
+        }
+    }
+
+    /// The same allowance that gives a scalar, as a column does in the body of a list, where it is
+    /// the value of the row.
+    #[must_use]
+    pub(crate) const fn of_a_scalar(mut self) -> Self {
+        self.result_length = ResultLength::Scalar;
+        self
+    }
+
     /// The same allowance with no dtype for the result, where the argument that
     /// was judged adapts to what it follows and the tables, measured with typed
     /// columns, cannot say what the call gives.

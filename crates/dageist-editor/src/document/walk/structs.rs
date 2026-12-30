@@ -57,6 +57,20 @@ fn gives_the_dtype_it_follows(entry: &str) -> bool {
     )
 }
 
+/// The dtype that `method` casts to, where it is a cast that names one.
+pub(super) fn cast_dtype(method: &Call) -> Option<&Dtype> {
+    match (method.entry_id(), method.argument("dtype")) {
+        ("Expr.cast", Some(Value::Dtype(dtype))) => Some(dtype.as_dtype()),
+        _ => None,
+    }
+}
+
+/// Whether the dtype that [`carried_after`] gives of `method` is made of the dtype it follows,
+/// and so is as exact as that one.
+pub(super) fn keeps_the_dtype_in_full(method: &Call) -> bool {
+    method.entry_id() == "Expr.implode" || gives_the_dtype_it_follows(method.entry_id())
+}
+
 /// The dtype in full of what `method` gives after a value of the dtype `followed`, where the walk
 /// carries it: a `List` of what `implode` follows, what a call that gives some of the values
 /// follows, and otherwise what the walk says the call gives.

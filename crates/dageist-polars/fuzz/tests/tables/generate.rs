@@ -96,12 +96,15 @@ pub(super) fn generate() -> Generated {
 // ---------------------------------------------------------------------------
 // Arguments
 
-/// The parameters of `entry` that hold an expression.
+/// The parameters of `entry` that hold an operand: an expression that is no body. No line of a
+/// table says what a body gives, which is given `element()` in each combination.
 fn expression_parameters(entry: &'static Entry) -> Vec<&'static Parameter> {
     entry
         .parameters()
         .iter()
-        .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
+        .filter(|parameter| {
+            parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))
+        })
         .collect()
 }
 

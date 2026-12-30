@@ -74,7 +74,7 @@ fn named_by_growth() -> Vec<(&'static str, Value)> {
 
 /// The entries that make no column and no list longer than what they read holds, by why. The
 /// growth of their arguments is counted with their own.
-const NOTHING_LONGER: [(&str, &[&str]); 5] = [
+const NOTHING_LONGER: [(&str, &[&str]); 6] = [
     (
         "gives as many values, in each list too, as it and its arguments hold",
         &[
@@ -160,6 +160,10 @@ const NOTHING_LONGER: [(&str, &[&str]); 5] = [
         "puts the values of a group, a window or the column in one list, no more than the column \
          holds",
         &["Expr.implode", "Expr.rolling"],
+    ),
+    (
+        "gives of each sub-list what its body gives of it, which the calls in the body make",
+        &["Expr.list.eval"],
     ),
     (
         "gives strings or binaries, whose characters and bytes are no values",

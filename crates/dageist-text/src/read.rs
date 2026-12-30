@@ -3,7 +3,8 @@
 use std::str::FromStr;
 
 use dageist_catalog::{
-    Applies, Entry, EntryKind, Kind, LaterForm, ListItems, Parameter, Shape, ValueType, Variadic,
+    Applies, Body, Entry, EntryKind, Kind, LaterForm, ListItems, Parameter, Shape, ValueType,
+    Variadic,
 };
 use dageist_editor::allowed::Literal as EditorLiteral;
 use dageist_editor::document::{
@@ -1114,6 +1115,21 @@ fn read_bound(
 ) -> Result<Bound, ReadError> {
     // Python takes a list of plain values given where another list or a list of indices is taken
     // as one list literal, `pl.lit` of it, and not as one expression for each value of the list.
+    // Python refuses a literal written alone as a body.
+    if parameter.body() == Some(Body::ListElements)
+        && matches!(
+            &written.kind,
+            ExprKind::Literal(Literal {
+                value: LiteralValue::Integer(_)
+                    | LiteralValue::Float(_)
+                    | LiteralValue::True
+                    | LiteralValue::False,
+                ..
+            })
+        )
+    {
+        return Err(ReadError::new(written.span, Problem::LiteralForABody));
+    }
     let list_literal_expression = takes_a_list_literal(entry, parameter)
         .then(|| list_literal(entry, written))
         .flatten();

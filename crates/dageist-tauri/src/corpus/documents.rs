@@ -6,7 +6,7 @@ use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, ContextPosition, Nested, Outer, Representative};
 use dageist_editor::allowed::InsertionPoint;
 use dageist_editor::document::{Document, Step};
-use dageist_editor::document::{checked_call, column_expression, column_root};
+use dageist_editor::document::{checked_call, checked_expression, column_expression, column_root};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, StepId, Value};
@@ -37,6 +37,14 @@ pub(super) fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
 /// The expression that reads the column `name`, as an argument.
 pub(super) fn column(name: &str) -> Value {
     Value::Expression(column_expression(name).expect("a column"))
+}
+
+/// The body of a call that takes each element as it is, as an argument.
+pub(super) fn element() -> Value {
+    Value::Expression(
+        checked_expression(Root::Call(call("polars.element", Vec::new())), Vec::new())
+            .expect("the element"),
+    )
 }
 
 /// An expression still to be picked, as an argument.

@@ -131,8 +131,41 @@ pub enum Rule {
     /// refuses an expression that ends in anything else, but a method whose result is not a
     /// `Boolean` may stand partway through one.
     FilterPredicateIsBoolean,
-    /// `polars.element` is valid only in a pivot's aggregate.
-    ElementOnlyInPivotAggregate,
+    /// `polars.element` is valid only in a body: the `aggregate_function` of `pivot` and the `expr`
+    /// of `list.eval`. Polars refuses it elsewhere, or panics.
+    ElementOnlyInABody,
+    /// The body of `list.eval` gives one column, as a selection of one column and a read of one
+    /// field do. Polars refuses a body that gives two columns of one name, and takes a selection
+    /// of no column by leaving out the call.
+    BodyGivesOneColumn,
+    /// Where a body of `list.eval` reads a column of the table, it reads the value of the row, so
+    /// the value the call follows has one value for each row. A constraint of a condition reads
+    /// the column that it names. In `agg`, `having` and `over`, the walk takes an expression that
+    /// starts from a column, from a function of which an argument reads a column row by row, or
+    /// from a condition of which a predicate, a constraint or a value does, and `pl.lit` or a
+    /// connected value followed by nothing but casts, aliases and the `name` methods that rename.
+    /// It refuses an aggregation, a count of values and every other expression. This is stricter
+    /// than Polars, which keeps more values as literals. The walk also refuses two conditions
+    /// that read a column row by row: one that does so in its constraints alone, and in `over`
+    /// one whose values are one expression that reads none (#671). The walk does not count the
+    /// values of some functions, such as `coalesce` and `struct`, that are given a counted
+    /// value, and takes them for one value for each row (#673). Elsewhere Polars broadcasts one
+    /// value to the rows and refuses another count. A table with no rows takes a count of none or
+    /// of several, which the rule refuses as well. Where the data decide whether there is one
+    /// value, the step is left to Polars. This is about the outermost body: in a body in a body,
+    /// the column already has the value of the row.
+    ColumnInABodyMeetsTheRows,
+    /// `rolling` stands in no body of `list.eval`, whose values are those of one sub-list.
+    /// Polars refuses an index that is a column of the table where the body runs. It takes the
+    /// index `""`, which is the element, and the rule refuses that too: the `rolling_*` methods
+    /// give the windows of the elements.
+    RollingStandsInNoListBody,
+    /// In a body, the first expression of `arg_sort_by` ends with an `alias` or is one column of
+    /// its name with no call after it. Polars takes the name of the result from that expression,
+    /// and panics as the expression is built where it finds none, as for the element and a
+    /// selection by index. The rule is stricter than Polars, which also takes a name from other
+    /// expressions, such as a literal, a column with a call after it and some arguments.
+    ArgSortByNamesItsFirstKey,
     /// An exponentially weighted method over the rows is given exactly one of `com`, `span`,
     /// `half_life` and `alpha`, in its range: Python refuses zero given, more than one and a value
     /// outside the range of the parameter given before Polars is asked, whatever the values.
@@ -1135,7 +1168,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 186] = [
+    pub const ALL: [Self; 190] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1146,6 +1179,7 @@ impl Rule {
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::ArrayWidthIsALiteral,
+        Self::ArgSortByNamesItsFirstKey,
         Self::AsofByColumnIsNotNestedAlone,
         Self::AsofByColumnsShareADtype,
         Self::AsofByIsNotEmpty,
@@ -1161,10 +1195,12 @@ impl Rule {
         Self::BinCountIsWithinBounds,
         Self::BinCountTakesNumeric,
         Self::BinLabelsAreOneForEachBin,
+        Self::BodyGivesOneColumn,
         Self::BoundNeedsADtype,
         Self::CatMethodTakesCategories,
         Self::CatToTakesCategories,
         Self::CatToTakesCodes,
+        Self::ColumnInABodyMeetsTheRows,
         Self::ColumnPlaceIsInTheTable,
         Self::CommentPrefixIsNotEmpty,
         Self::CompressionLevelFitsTheCompression,
@@ -1185,7 +1221,7 @@ impl Rule {
         Self::DurationIsValid,
         Self::ElementDtypeIsImplemented,
         Self::ElementDtypeIsMeasured,
-        Self::ElementOnlyInPivotAggregate,
+        Self::ElementOnlyInABody,
         Self::EwmDecayIsValid,
         Self::ExcludeFollowsASelection,
         Self::ExplodeTakesAColumn,
@@ -1271,6 +1307,7 @@ impl Rule {
         Self::ReshapeDimensionsAreValid,
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
+        Self::RollingStandsInNoListBody,
         Self::RollingValuesAreNotAStruct,
         Self::RowCountIsUnsigned,
         Self::RowIndexNameIsNoLineColumn,
@@ -1385,7 +1422,11 @@ impl Rule {
             Self::CatMethodTakesCategories => "cat-method-takes-categories",
             Self::CatToTakesCategories => "cat-to-takes-categories",
             Self::CatToTakesCodes => "cat-to-takes-codes",
-            Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
+            Self::ElementOnlyInABody => "element-only-in-a-body",
+            Self::BodyGivesOneColumn => "body-gives-one-column",
+            Self::ColumnInABodyMeetsTheRows => "column-in-a-body-meets-the-rows",
+            Self::RollingStandsInNoListBody => "rolling-stands-in-no-list-body",
+            Self::ArgSortByNamesItsFirstKey => "arg-sort-by-names-its-first-key",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
             Self::FieldIndexIsInTheStruct => "field-index-is-in-the-struct",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",

@@ -18,6 +18,7 @@ pub dageist_text::Problem::IntegerOutOfRange(alloc::string::String)
 pub dageist_text::Problem::LeftOut
 pub dageist_text::Problem::LeftOut::id: &'static str
 pub dageist_text::Problem::LeftOut::reason: dageist_catalog::left_out::Reason
+pub dageist_text::Problem::LiteralForABody
 pub dageist_text::Problem::MethodOfALiteral
 pub dageist_text::Problem::MisplacedStepName
 pub dageist_text::Problem::NoneForAnExpression

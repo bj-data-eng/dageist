@@ -1,6 +1,6 @@
 //! Writing a step document in the text form, which reads back as the same document.
 
-use dageist_catalog::{Entry, Kind, Parameter, Shape, ValueType, Variadic};
+use dageist_catalog::{Body, Entry, Kind, Parameter, Shape, ValueType, Variadic};
 use dageist_editor::document::{Document, Reader, Start, Writer};
 use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Trailer, print};
@@ -471,10 +471,16 @@ fn is_name(name: &str) -> bool {
         && !KEYWORDS.contains(&name)
 }
 
-/// The argument for `parameter`: a list of one for a parameter of many is its item, where the
+/// The argument for `parameter`: a body is written as an expression, never as a literal alone,
+/// which Python refuses of it. A list of one for a parameter of many is its item, where the
 /// item is not written as a list itself and Python takes the item alone, which it does not take of
 /// integers, as `reshape`'s `dimensions`, or of `new_columns`.
 fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result<Expr, WriteError> {
+    if parameter.body() == Some(Body::ListElements)
+        && let Value::Expression(body) = given
+    {
+        return written(body, location);
+    }
     if parameter.shape() == Shape::Many
         && parameter.variadic().is_none()
         && parameter.kind() != Kind::Value(ValueType::Integer)
@@ -545,6 +551,11 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
     if let Some(value) = literal_without_dtype(expression) {
         return Ok(python(value));
     }
+    written(expression, location)
+}
+
+/// The root of an expression and its methods.
+fn written(expression: &Expression, location: &Location) -> Result<Expr, WriteError> {
     let head = match expression.root() {
         Root::Hole => Expr::new(ExprKind::Ellipsis),
         Root::Input(name) => free(name, &under(location, Segment::Root))?,
