@@ -135,15 +135,21 @@ pub enum Rule {
     /// `list.eval` and `list.agg` and the `predicate` of `list.filter`. Polars refuses it
     /// elsewhere, or panics.
     ElementOnlyInABody,
-    /// A body whose value is what the call gives where the body is a scalar, as that of
+    /// The body of a call that gives the value of a scalar body for each part of a value, as
     /// `list.agg` is, is not a constant. Polars evaluates a scalar elementwise body that reads no
     /// column once for each element and not once for each part, and in a group or a window it then
-    /// reads memory that nothing wrote. The rule reads the structure of the body alone, and takes
-    /// for constant also what Polars rewrites to a literal: a part beside a selector that leaves no
-    /// column, `lower_bound`, `upper_bound`, and a comparison of a scalar with a null, of a count
-    /// that no count can fail and, for `eq_missing` and `ne_missing`, with a literal that some
-    /// dtype does not hold. It is stricter than Polars where the structure does not tell, as for
-    /// `lit(1).sort()` and a comparison of an aggregation with a connected value.
+    /// reads memory that nothing wrote.
+    ///
+    /// Two checks hold the rule. The walk, and the engine as it starts a build, judge the body as
+    /// written, which gives the place of the call. That judge takes for constant what Polars may
+    /// rewrite to a literal: a part beside a selector that leaves no column, `lower_bound`,
+    /// `upper_bound`, a comparison of a scalar with a null or with a literal that Polars does not
+    /// hold as written, a comparison of a count that no count can fail, an `is_between` of a
+    /// count or after a value that does not vary, and `eq_missing` and `ne_missing` with a literal
+    /// that some dtype does not hold. It is stricter than Polars where the structure does not
+    /// tell, as for `lit(1).sort()` and a comparison of an aggregation with a connected value. It
+    /// cannot follow each rewrite, so the engine also checks the plan of each built step, as
+    /// Polars converts it and as Polars optimizes it, which carries the memory safety.
     AggregatedBodyIsNoConstant,
     /// The predicate of `list.filter` is a `Boolean`. Polars finds another dtype only at
     /// execution, on a table with rows; the rule refuses it on each table.

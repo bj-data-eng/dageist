@@ -902,14 +902,29 @@ fn usual_grid() -> Verdicts<Outcome> {
         })
 }
 
+/// The line of the literals of a `Date` at the edges of `Int32`, on which Polars panics as it
+/// converts the step.
+fn known_of_dates_out_of_range() -> Known<Kind> {
+    Known::new(
+        Kind::Panicked,
+        Pattern::new().is("dtype", "Date").one_of(
+            "value",
+            ["-2147483648", "-2147483648.0", "2147483647", "2147483647.0"],
+        ),
+        "Polars panics where a date literal is out of the range of `Date`, when it makes the \
+         value as an operand of the call (#292)",
+    )
+    .saying("out-of-range date")
+}
+
 #[test]
 fn no_literal_makes_a_body_by_element_that_the_judge_allows() {
-    literals_grid().assert_agree(&[], 100_000);
+    literals_grid().assert_agree(&[known_of_dates_out_of_range()], 100_000);
 }
 
 #[test]
 fn no_value_compared_with_a_literal_is_by_element_where_the_judge_allows_it() {
-    values_grid().assert_agree(&[], 100_000);
+    values_grid().assert_agree(&[known_of_dates_out_of_range()], 100_000);
 }
 
 #[test]
@@ -919,7 +934,16 @@ fn no_is_between_is_by_element_where_the_judge_allows_it() {
 
 #[test]
 fn no_method_before_a_comparison_is_by_element_where_the_judge_allows_it() {
-    methods_grid().assert_agree(&[], 1_000);
+    let known = [Known::new(
+        Kind::Panicked,
+        Pattern::new()
+            .is("method", "Expr.is_in")
+            .is("at", "element.len >= lit(0).M"),
+        "Polars panics as it converts `is_in` of a literal without an explicit dtype by another, \
+         which it cannot make a `Series` of (a Polars bug candidate, #292)",
+    )
+    .saying("constructing a Series")];
+    methods_grid().assert_agree(&known, 1_000);
 }
 
 #[test]
@@ -939,7 +963,25 @@ fn no_method_after_a_value_that_reads_no_element_is_by_element_where_the_judge_a
 
 #[test]
 fn a_usual_body_that_the_judge_refuses_alone_has_a_line_of_its_cause() {
-    usual_grid().assert_agree(&[], 500);
+    let known = [Known::new(
+        Kind::StricterOfAUsualBody,
+        Pattern::new().is("aggregation", "Expr.len").one_of(
+            "inner dtype",
+            [
+                "Binary",
+                "Categorical",
+                "Categorical named",
+                "Enum",
+                "Enum reversed",
+                "String",
+            ],
+        ),
+        "the literal of the class of the element is a string, which the judge takes for one that \
+         may be below a count, so that Polars may decide the comparison; Polars keeps it: stricter \
+         by design",
+    )
+    .saying("the judge refuses it")];
+    usual_grid().assert_agree(&known, 500);
 }
 
 /// The bodies whose rows are counted: each in a plain `select`, followed by a call, on a table of

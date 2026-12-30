@@ -157,7 +157,7 @@ rules apply to lists and arrays:
 | `array-cut-is-of-a-constant`, `array-cut-keeps-its-dtype` | The offset and length of `arr.head`, `arr.tail` and `arr.slice` with `as_array` |
 | `array-place-is-in-the-width`, `place-is-not-a-struct` | The index that `get` reads |
 | `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-list-body`, `arg-sort-by-names-its-first-key` | `element()` and the bodies of `list.eval`, `list.agg` and `list.filter` |
-| `aggregated-body-is-no-constant` | A body of `list.agg` that Polars evaluates once for each element, which the [judge of the catalogue](../../../../crates/dageist-catalog/src/constant_body.rs) finds for the walk and the engine |
+| `aggregated-body-is-no-constant` | A body of `list.agg` that Polars evaluates once for each element. The [judge of the catalogue](../../../../crates/dageist-catalog/src/constant_body.rs) reads the body as written, for the walk and the engine. The [check of the plan](../../../../crates/dageist-polars/src/plan_check.rs) of each built step, converted and optimized, carries the memory safety |
 | `list-filter-predicate-is-boolean` | The predicate of `list.filter` |
 
 The data decide some failures. Examples are an index out of bounds, a step of zero and a width

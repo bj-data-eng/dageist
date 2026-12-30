@@ -1538,6 +1538,70 @@ fn bodies_of_a_count() -> Vec<Value> {
     ]
 }
 
+/// Bodies that Polars makes constants of a literal that it does not hold as it is written, and of
+/// an `is_between` whose bound it cannot reach, which drops the other with what it reads.
+fn bodies_of_a_literal_held_otherwise() -> Vec<Value> {
+    let typed = |value: Value, dtype: &str| {
+        body(
+            call(
+                "polars.lit",
+                json!({ "value": value, "dtype": { "dtype": dtype } }),
+            ),
+            vec![],
+        )
+    };
+    let small = call(
+        "polars.lit",
+        json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } }),
+    );
+    let largest = || body(element(), vec![bare("Expr.max")]);
+    let above_int128 = json!({ "string": "170141183460469231731687303715884105728" });
+    vec![
+        body(
+            small,
+            vec![call(
+                "Expr.is_between",
+                json!({ "lower_bound": largest(), "upper_bound": integer_literal(-200) }),
+            )],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.len"),
+                of_one("Expr.ge", typed(json!({ "float": 0.5 }), "Int64")),
+            ],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.max"),
+                of_one("Expr.ge", typed(json!({ "integer": 2_932_896 }), "Date")),
+            ],
+        ),
+        body(
+            element(),
+            vec![
+                bare("Expr.max"),
+                of_one("Expr.eq", typed(above_int128, "UInt128")),
+            ],
+        ),
+    ]
+}
+
+/// A literal sorted by a key of one value, which Polars takes out as it optimizes the plan.
+fn bodies_of_a_key_taken_out() -> Vec<Value> {
+    let sorted = |key: Value| {
+        body(
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+            vec![call("Expr.sort_by", json!({ "by": many(vec![key]) }))],
+        )
+    };
+    vec![
+        sorted(body(element(), vec![bare("Expr.sum")])),
+        sorted(body(call("polars.len", json!({})), vec![])),
+    ]
+}
+
 #[test]
 fn a_constant_body_of_list_agg_is_refused_in_every_context_and_at_every_depth() {
     let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
@@ -1593,7 +1657,12 @@ fn a_constant_body_of_list_agg_is_refused_in_every_context_and_at_every_depth() 
             vec![],
         ),
     ];
-    for held in constants.into_iter().chain(bodies_of_a_count()) {
+    for held in constants
+        .into_iter()
+        .chain(bodies_of_a_count())
+        .chain(bodies_of_a_literal_held_otherwise())
+        .chain(bodies_of_a_key_taken_out())
+    {
         let item = after("l", vec![aggregated_elements(held.clone())]);
         for walk in [selected(item.clone()), aggregated(item)] {
             assert_eq!(

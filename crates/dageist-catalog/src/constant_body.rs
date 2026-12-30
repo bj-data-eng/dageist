@@ -15,8 +15,17 @@
 //!   that takes any number of expressions, which is left with the others;
 //! - `lower_bound` and `upper_bound` are literals, and drop what they follow;
 //! - a comparison of a scalar with a null literal, `eq_missing` and `ne_missing` of a scalar with a
-//!   literal that some dtype does not hold, a comparison of a count that no count can fail and an
-//!   `is_between` of a count are literals.
+//!   literal that some dtype does not hold, a comparison of a count that no count can fail, an
+//!   `is_between` of a count and an `is_between` after a value that does not vary are literals.
+//!
+//! The judge knows a literal only where Polars holds it as it is written: a float with an integer
+//! dtype is truncated, and an integer that its dtype does not hold, or a temporal value past the
+//! range of nanoseconds, is null. A comparison of a scalar with a literal that the judge does not
+//! know is taken for a literal.
+//!
+//! The judge reads what is written, and cannot follow each rewrite of Polars. It answers early,
+//! in the walk and at the start of a build, with the place in the document. The engine's check of
+//! the plan of each step, after it is built, carries the memory safety.
 //!
 //! # Counts
 //!
@@ -36,7 +45,7 @@
 //! `lit(1).sort()`, a comparison of a sum with a connected value and `sum() / len()` compared
 //! with 0.
 
-use dageist_engine_contract::{Call, Dtype, Expression, Root, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Root, TimeUnit, Value};
 
 use crate::allowed::is_a_pattern;
 use crate::{AGGREGATIONS, Comparison, Kind, entry};
@@ -74,7 +83,8 @@ struct Seen<'a> {
     literal: Option<Literal<'a>>,
 }
 
-/// A literal as it is written: its value, and the dtype that it is given.
+/// A literal that is held as it is written: its value, and the dtype that it is given. A literal
+/// that Polars may hold as another value, or as null, is none that the judge knows.
 #[derive(Clone, Copy)]
 struct Literal<'a> {
     value: &'a Value,
@@ -82,6 +92,37 @@ struct Literal<'a> {
 }
 
 impl Literal<'_> {
+    /// Whether Polars holds the value as it is written: it is given no dtype, or it is a null, or
+    /// its dtype is of its kind and holds it. A temporal value is held where the instant or the
+    /// length is in the range of nanoseconds, which Polars compares values in: past it, the value
+    /// that Polars compares is null.
+    fn is_held_as_written(self) -> bool {
+        let Some(dtype) = self.dtype else {
+            return true;
+        };
+        if self.is_null() {
+            return true;
+        }
+        match self.value {
+            Value::Integer(value) => holds_the_integer(dtype, *value),
+            Value::Float(value) => {
+                let largest = match dtype {
+                    Dtype::Float16 => 65_504.0,
+                    Dtype::Float32 => f64::from(f32::MAX),
+                    Dtype::Float64 => f64::MAX,
+                    _ => return false,
+                };
+                value.abs() <= largest
+            }
+            Value::String(_) => matches!(
+                dtype,
+                Dtype::String | Dtype::Binary | Dtype::Categorical(_) | Dtype::Enum(_)
+            ),
+            Value::Boolean(_) => matches!(dtype, Dtype::Boolean),
+            _ => false,
+        }
+    }
+
     fn is_null(self) -> bool {
         matches!(self.value, Value::Boolean(None) | Value::None)
             || matches!(self.dtype, Some(Dtype::Null))
@@ -158,16 +199,46 @@ impl Literal<'_> {
     }
 }
 
-/// The literal that the root `call` of `polars.lit` writes.
+/// Whether `dtype` holds the integer `value` as it is written.
+fn holds_the_integer(dtype: &Dtype, value: i64) -> bool {
+    let nanoseconds = |unit: &TimeUnit| match unit {
+        TimeUnit::Nanoseconds => 1,
+        TimeUnit::Microseconds => 1_000,
+        TimeUnit::Milliseconds => 1_000_000,
+    };
+    let day = 86_400_000_000_000;
+    match dtype {
+        Dtype::Int8 => i8::try_from(value).is_ok(),
+        Dtype::Int16 => i16::try_from(value).is_ok(),
+        Dtype::Int32 => i32::try_from(value).is_ok(),
+        Dtype::Int64 | Dtype::Int128 => true,
+        Dtype::UInt8 => u8::try_from(value).is_ok(),
+        Dtype::UInt16 => u16::try_from(value).is_ok(),
+        Dtype::UInt32 => u32::try_from(value).is_ok(),
+        Dtype::UInt64 | Dtype::UInt128 => value >= 0,
+        Dtype::Float16 => value.unsigned_abs() <= 65_504,
+        Dtype::Float32 | Dtype::Float64 => true,
+        Dtype::Date => value.checked_mul(day).is_some(),
+        Dtype::Datetime(unit, _) | Dtype::Duration(unit) => {
+            value.checked_mul(nanoseconds(unit)).is_some()
+        }
+        // The nanoseconds since midnight.
+        Dtype::Time => (0..day).contains(&value),
+        _ => false,
+    }
+}
+
+/// The literal that the root `call` of `polars.lit` writes, where it is held as it is written.
 fn literal_of(call: &Call) -> Option<Literal<'_>> {
     let dtype = match call.argument("dtype") {
         Some(Value::Dtype(dtype)) => Some(dtype.as_dtype()),
         _ => None,
     };
-    Some(Literal {
+    let literal = Literal {
         value: call.argument("value")?,
         dtype,
-    })
+    };
+    literal.is_held_as_written().then_some(literal)
 }
 
 /// The expressions that `value` holds, alone, in a list or in pairs.
@@ -384,14 +455,16 @@ impl<'a> Seen<'a> {
                         })
                 }
             });
-            // The bounds of `is_between` are its operands.
-            let may_decide_a_count = id == "Expr.is_between"
-                && (self.count || given.iter().any(|(_, bound)| bound.count))
-                && !(self.varies
-                    && given.iter().all(|(_, bound)| {
-                        bound.varies || bound.literal.is_some_and(Literal::is_held_by_a_count)
-                    }));
-            return if folded || may_decide_a_count {
+            // The bounds of `is_between` are its operands. After a value that does not vary, a
+            // bound that the value cannot reach makes Polars drop the other one with what it
+            // reads.
+            let may_drop_an_operand = id == "Expr.is_between"
+                && (!self.varies
+                    || (self.count || given.iter().any(|(_, bound)| bound.count))
+                        && !given.iter().all(|(_, bound)| {
+                            bound.varies || bound.literal.is_some_and(Literal::is_held_by_a_count)
+                        }));
+            return if folded || may_drop_an_operand {
                 Self::default()
             } else {
                 Self {

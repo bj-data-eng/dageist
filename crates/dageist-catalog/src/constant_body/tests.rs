@@ -5,7 +5,7 @@
 
 use super::may_be_constant;
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, NamedArgument, Root, TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, Expression, NamedArgument, Root, TimeUnit, TimeZonePolicy, Value,
 };
 
 fn call(entry: &'static str, arguments: Vec<(&str, Value)>) -> Call {
@@ -852,6 +852,129 @@ fn a_scalar_that_holds_a_source_of_a_count_may_be_a_count_whatever_follows_the_s
             (
                 "element().max().is_between(0, len())",
                 between(method(element(), "Expr.max"), zero(), count()),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_literal_that_polars_may_hold_as_another_value_is_unknown() {
+    let at_least = |literal: Expression| with(count(), "Expr.ge", literal);
+    let latest = || method(element(), "Expr.max");
+    let since = |literal: Expression| with(latest(), "Expr.ge", literal);
+    let date = |days| typed(Value::Integer(days), Dtype::Date);
+    let moment = |value, unit| typed(Value::Integer(value), Dtype::Datetime(unit, None));
+    let above_int128 = Value::String("170141183460469231731687303715884105728".to_owned());
+    judged(
+        true,
+        vec![
+            // A float is truncated by an integer dtype.
+            (
+                "len() >= 0.5 of Int64",
+                at_least(typed(Value::Float(0.5), Dtype::Int64)),
+            ),
+            (
+                "len() < 0.5 of UInt32",
+                with(count(), "Expr.lt", typed(Value::Float(0.5), Dtype::UInt32)),
+            ),
+            // A temporal value past the range of nanoseconds is null.
+            ("max() >= a date of 9999", since(date(2_932_896))),
+            ("max() >= a date of 1600", since(date(-135_140))),
+            (
+                "max() >= a moment in us past nanoseconds",
+                since(moment(400_000_000_000_000_000, TimeUnit::Microseconds)),
+            ),
+            (
+                "max() >= a length in ms past nanoseconds",
+                since(typed(
+                    Value::Integer(400_000_000_000_000),
+                    Dtype::Duration(TimeUnit::Milliseconds),
+                )),
+            ),
+            // An integer that its dtype does not hold.
+            (
+                "max() == a UInt128 above the range of Int128",
+                with(latest(), "Expr.eq", typed(above_int128, Dtype::UInt128)),
+            ),
+            (
+                "max() >= 200 of Int8",
+                since(typed(Value::Integer(200), Dtype::Int8)),
+            ),
+            (
+                "max() >= -1 of UInt8",
+                since(typed(Value::Integer(-1), Dtype::UInt8)),
+            ),
+            (
+                "max() >= 1e300 of Float32",
+                since(typed(Value::Float(1e300), Dtype::Float32)),
+            ),
+            (
+                "max() >= a time past midnight",
+                since(typed(Value::Integer(100_000_000_000_000), Dtype::Time)),
+            ),
+        ],
+    );
+    judged(
+        false,
+        vec![
+            ("max() >= a date", since(date(20_000))),
+            (
+                "max() >= the last date of nanoseconds",
+                since(date(106_751)),
+            ),
+            (
+                "max() >= a moment in ns",
+                since(moment(i64::MAX, TimeUnit::Nanoseconds)),
+            ),
+            (
+                "max() >= 200 of UInt8",
+                since(typed(Value::Integer(200), Dtype::UInt8)),
+            ),
+            (
+                "len() >= 1 of Int64",
+                at_least(typed(Value::Integer(1), Dtype::Int64)),
+            ),
+        ],
+    );
+}
+
+#[test]
+fn an_is_between_after_a_value_that_does_not_vary_may_drop_what_a_bound_reads() {
+    let small = |value| typed(Value::Integer(value), Dtype::Int8);
+    let largest = || method(element(), "Expr.max");
+    let big = || lit(Value::Integer(-200));
+    judged(
+        true,
+        vec![
+            (
+                "lit(0 of Int8).is_between(max(), -200)",
+                between(small(0), largest(), big()),
+            ),
+            (
+                "lit(0 of Int8).is_between(200, max())",
+                between(small(0), lit(Value::Integer(200)), largest()),
+            ),
+            (
+                "lit(0 of Int8).is_between(element(), -200)",
+                between(small(0), element(), big()),
+            ),
+            // The judge takes each after such a value for one that may drop.
+            (
+                "lit(0).is_between(sum(), 10)",
+                between(lit(Value::Integer(0)), sum(), lit(Value::Integer(10))),
+            ),
+        ],
+    );
+    judged(
+        false,
+        vec![
+            (
+                "max().is_between(sum(), -200)",
+                between(largest(), sum(), big()),
+            ),
+            (
+                "element().is_between(0, 10)",
+                between(element(), lit(Value::Integer(0)), lit(Value::Integer(10))),
             ),
         ],
     );

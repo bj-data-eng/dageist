@@ -4076,6 +4076,58 @@ fn constant_forms() -> Vec<(&'static str, (bool, Value))> {
             constant(counted(then_of(sum(), vec![with("Expr.truediv", count())]))),
         ),
         (
+            "lit(1).sort_by(element().sum())",
+            constant(then_of(
+                one(),
+                vec![call("Expr.sort_by", json!({ "by": many(vec![sum()]) }))],
+            )),
+        ),
+        (
+            "lit(1).sort_by(len())",
+            constant(then_of(
+                one(),
+                vec![call("Expr.sort_by", json!({ "by": many(vec![length()]) }))],
+            )),
+        ),
+        (
+            "lit(0, Int8).is_between(element().max(), -200)",
+            constant(then_of(
+                small_zero(),
+                vec![between(elements(vec![method("Expr.max")]), integer(-200))],
+            )),
+        ),
+        (
+            "element().len() >= lit(0.5, Int64)",
+            constant(then_of(
+                count(),
+                vec![with(
+                    "Expr.ge",
+                    Written::Float(0.5).expression(Some("Int64")),
+                )],
+            )),
+        ),
+        (
+            "element().max() == a UInt128 above the range of Int128",
+            constant(elements(vec![
+                method("Expr.max"),
+                with(
+                    "Expr.eq",
+                    Written::String("170141183460469231731687303715884105728".to_owned())
+                        .expression(Some("UInt128")),
+                ),
+            ])),
+        ),
+        (
+            "element().max() >= a date past the range of nanoseconds",
+            constant(elements(vec![
+                method("Expr.max"),
+                with(
+                    "Expr.ge",
+                    Written::Integer(2_932_896).expression(Some("Date")),
+                ),
+            ])),
+        ),
+        (
             "element().len() >= False",
             constant(then_of(
                 count(),
@@ -4352,19 +4404,41 @@ const FORMS_FOLDED_WHERE_A_CALL_FOLLOWS: [&str; 10] = [
 ];
 
 /// The forms that the rule takes for constants and that Polars evaluates once for each sub-list
-/// in a `select`, each with the inner dtypes for which it does.
-const FORMS_OF_EACH_SUB_LIST: [(&str, &[&str]); 5] = [
+/// in a `select` of the cells of some inner dtypes, each with the inner dtypes for which it does,
+/// and those for which it evaluates the form once for each element. Polars refuses the form for
+/// the others.
+const FORMS_OF_EACH_SUB_LIST: [(&str, &[&str], &[&str]); 7] = [
     (
         "element().sum() / element().len() >= 0",
         &["Int64", "Int8", "UInt64"],
+        &[],
     ),
     (
         "element().eq_missing(lit(None)).sum() >= 0",
         &["Int64", "Int8", "UInt64"],
+        &[],
     ),
-    ("lit(1).sort()", &["Int64", "Int8", "UInt64"]),
-    ("element().first().eq_missing(200)", &["Int64", "UInt64"]),
-    ("element().sum().ne_missing(-1)", &["Int64", "Int8"]),
+    ("lit(1).sort()", &["Int64", "Int8", "UInt64"], &[]),
+    (
+        "element().first().eq_missing(200)",
+        &["Int64", "UInt64"],
+        &["Int8"],
+    ),
+    (
+        "element().sum().ne_missing(-1)",
+        &["Int64", "Int8"],
+        &["UInt64"],
+    ),
+    (
+        "element().max() == a UInt128 above the range of Int128",
+        &["UInt64"],
+        &["Int64", "Int8"],
+    ),
+    (
+        "element().max() >= a date past the range of nanoseconds",
+        &["Int64", "UInt64"],
+        &[],
+    ),
 ];
 
 /// The lines of the cells of a `select` that the rule refuses and Polars takes: the forms that
@@ -4380,7 +4454,7 @@ fn known_of_the_constant_bodies_of_a_select() -> Vec<Known<Kind>> {
     };
     let of_each_sub_list: Vec<&str> = FORMS_OF_EACH_SUB_LIST
         .iter()
-        .map(|(form, _)| *form)
+        .map(|(form, ..)| *form)
         .collect();
     let of_each_element = constant_labels().into_iter().filter(|label| {
         !of_each_sub_list.contains(label) && !FORMS_FOLDED_WHERE_A_CALL_FOLLOWS.contains(label)
@@ -4397,27 +4471,19 @@ fn known_of_the_constant_bodies_of_a_select() -> Vec<Known<Kind>> {
              of a `select`, as here; the rule refuses it wherever it stands: stricter by design",
         ),
     ];
-    for (form, inners) in FORMS_OF_EACH_SUB_LIST {
-        known.push(refused(
+    for (form, each_sub_list, each_element) in FORMS_OF_EACH_SUB_LIST {
+        let of = |inners: &[&'static str]| {
             Pattern::new()
                 .is("form", form)
-                .one_of("inner dtype", inners.iter().copied()),
+                .one_of("inner dtype", inners.iter().copied())
+        };
+        known.push(refused(
+            of(each_sub_list),
             "the rule reads the structure of the body alone and takes it for a constant, and \
              Polars evaluates this body once for each sub-list: stricter by design",
         ));
-        // The literal of the comparison is out of the range of the other dtypes, where Polars
-        // makes the comparison a literal.
-        let others: Vec<&str> = ["Int64", "Int8", "UInt64"]
-            .into_iter()
-            .filter(|inner| !inners.contains(inner))
-            .collect();
-        if !others.is_empty() {
-            known.push(refused(
-                Pattern::new()
-                    .is("form", form)
-                    .one_of("inner dtype", others),
-                CONSTANT_IN_A_SELECT,
-            ));
+        if !each_element.is_empty() {
+            known.push(refused(of(each_element), CONSTANT_IN_A_SELECT));
         }
     }
     known

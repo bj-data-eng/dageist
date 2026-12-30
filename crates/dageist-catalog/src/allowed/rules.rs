@@ -76,9 +76,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "The body of `list.eval`, `list.agg` or `list.filter` must give one column. Read one column, or one field of a `Struct`, in it."
         }
         // Polars evaluates such a body once for each element, in the in-memory and the streaming
-        // engine, and in a group or a window reads memory that nothing wrote.
+        // engine, and in a group or a window reads memory that nothing wrote. The walk judges the
+        // body as written, and the engine also checks the plan of the step, as Polars converts it
+        // and as Polars optimizes it.
         Rule::AggregatedBodyIsNoConstant => {
-            "The body of `list.agg` must not be a constant, or a form that Polars makes one, which it evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare an aggregation with a connected value or a null after the call."
+            "The body of `list.agg` must not be one that Polars makes constant, or may make constant by its structure, and then evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
         }
         // Polars refuses another dtype at execution, in the in-memory and the streaming engine,
         // and takes it on a table with no rows.

@@ -1970,7 +1970,14 @@ mod tests {
                 ),
             ],
         );
-        for body in [one(), nested, null_sum, negated_twice, between] {
+        // A body that the judge refuses and Polars evaluates for each sub-list: the refusal is the
+        // judge's alone.
+        let sorted = expression(
+            "polars.lit",
+            vec![NamedArgument::new("value", Value::Integer(1))],
+            vec![bare("Expr.sort")],
+        );
+        for body in [sorted, one(), nested, null_sum, negated_twice, between] {
             let call = Call::from_parts(
                 "LazyFrame.select",
                 vec![NamedArgument::new(

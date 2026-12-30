@@ -793,7 +793,7 @@
     },
     {
       "name": "aggregated-body-is-no-constant",
-      "statement": "The body of `list.agg` must not be a constant, or a form that Polars makes one, which it evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare an aggregation with a connected value or a null after the call."
+      "statement": "The body of `list.agg` must not be one that Polars makes constant, or may make constant by its structure, and then evaluates once for each element instead of each sub-list. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
     },
     {
       "name": "angle-is-not-of-a-struct",
