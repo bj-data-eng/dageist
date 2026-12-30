@@ -1202,7 +1202,7 @@ impl Walker<'_> {
             if let Some(body) = &body {
                 scalars[at + 1] =
                     is_scalar_at_schema_resolution_after(scalars[at], method, &arguments)
-                        && !body.reads_a_column;
+                        && !(body.reads_a_column && body.outermost);
             }
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_adapt_as.push((operand.dtype, operand.adapts_as));

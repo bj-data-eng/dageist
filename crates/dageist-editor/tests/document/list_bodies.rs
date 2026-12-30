@@ -1572,3 +1572,14 @@ fn the_rules_of_a_body_hold_for_list_agg_and_list_filter() {
         );
     }
 }
+
+#[test]
+fn a_body_in_a_body_that_reads_a_column_gives_the_one_value_of_the_row_to_the_outer_body() {
+    // The column that the inner body reads is the value of the row in the outer body too, so the
+    // inner body of a scalar receiver is a scalar, and `list.agg` gives its value and no list of
+    // lists, as `collect_schema` of Python Polars 2.2.0 does.
+    let inner = body(element(), vec![of_one("Expr.add", column_argument("a"))]);
+    let held = body(element(), vec![bare("Expr.implode"), evaluated(inner)]);
+    let walk = selected(after("l", vec![aggregated_elements(held)]));
+    assert_eq!(given(&walk), list(Dtype::Int64));
+}
