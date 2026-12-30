@@ -227,13 +227,14 @@ pub const MOST_SAMPLED_IN_WINDOWS: f64 = 100_000.0;
 pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a document whose samples with replacement can draw more than 16 times the values they follow, a fraction above 3, a size the guard cannot read or a third such sample, or with such a sample in a body that runs too often, follows a receiver that the guard cannot count or stands in a document of several steps, is no cell to run";
 
 /// The most values the ranges for each row of one document, and its ranges and repeats in bodies,
-/// may make together, on every row, group, window or run of a body that evaluates them.
+/// may make together, on every row, group, window or run of a body that evaluates them, with the
+/// elements that its calls of `cumulative_eval` read.
 pub const MOST_RANGE_VALUES: u128 = 100_000;
 
-/// The words of why a case is not asked: it holds a range for each row, or a range or a repeat in
-/// a body, that can make more than [`MOST_RANGE_VALUES`] values, or one whose size the guard
-/// cannot read.
-pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, counted with the ranges and repeats in its bodies, or have a size the guard cannot read, is no cell to run";
+/// The words of why a case is not asked: it holds a range for each row, a range or a repeat in a
+/// body, or a `cumulative_eval`, that can make or read more than [`MOST_RANGE_VALUES`] values, or
+/// one whose size the guard cannot read.
+pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row, and reads every prefix of the values for `cumulative_eval`, and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, counted with the ranges and repeats in its bodies and the elements that `cumulative_eval` reads, or have a size the guard cannot read, is no cell to run";
 
 /// The most values, characters or fields that the calls of `repeat_by` of one case may make, as
 /// [`repeat_size`](crate::repeat_size) counts them.

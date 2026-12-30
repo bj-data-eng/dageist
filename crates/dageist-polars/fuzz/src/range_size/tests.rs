@@ -1368,18 +1368,20 @@ fn the_runs_of_a_body_are_those_of_its_kind() {
         assert!(!counted(entry, column("l"), &five(), 4_000), "{entry}");
         assert!(counted(entry, column("l"), &five(), 4_001), "{entry}");
     }
-    // A cumulative evaluation of 4 values runs over 4 prefixes of 10 values together.
+    // A cumulative evaluation of 4 values runs over 4 prefixes of 10 values together, and the 10
+    // elements that it reads count with what its body makes: 40 for the one call on 4 rows, and
+    // 440 for two calls, one in the other.
     let four = df!("a" => [1_i64, 2, 3, 4]).expect("a table");
     let cumulative = "Expr.cumulative_eval";
-    assert!(!counted(cumulative, column("a"), &four, 2_500));
-    assert!(counted(cumulative, column("a"), &four, 2_501));
+    assert!(!counted(cumulative, column("a"), &four, 2_499));
+    assert!(counted(cumulative, column("a"), &four, 2_500));
     let twice = |end| {
         let inner = evaluating(element(), cumulative, int_range(end));
         let item = evaluating(column("a"), cumulative, inner);
         past_what_is_asked(&selecting(vec![item]), &[&four], &[])
     };
-    assert!(!twice(250));
-    assert!(twice(251));
+    assert!(!twice(248));
+    assert!(twice(249));
 }
 
 /// The list literal of the integers 1 to `length`.
@@ -1828,4 +1830,75 @@ fn a_range_in_a_body_of_a_document_of_several_steps_is_held_back() {
         &[&five()],
         &[]
     ));
+}
+
+/// `receiver.cumulative_eval(body)`.
+fn accumulated(receiver: Value, body: Value) -> Value {
+    evaluating(receiver, "Expr.cumulative_eval", body)
+}
+
+/// A table of the column `a` of `height` integers.
+fn of_height(height: i64) -> DataFrame {
+    df!("a" => (0..height).collect::<Vec<_>>()).expect("a table")
+}
+
+#[test]
+fn the_elements_that_cumulative_eval_reads_are_held_to_the_bound() {
+    // The prefixes of `n` values hold `n (n + 1) / 2` elements, and the guard counts them once
+    // for each row: 58 rows give 99,238 and 59 rows 104,430.
+    let held = |height| {
+        let items = vec![accumulated(
+            column("a"),
+            then(element(), [call("Expr.sum", json!({}))]),
+        )];
+        past_what_is_asked(&selecting(items), &[&of_height(height)], &[])
+    };
+    assert!(!held(58));
+    assert!(held(59));
+    // The values of the receiver are those of the calls in it too.
+    assert!(held_of_five(vec![accumulated(
+        int_range(100_000),
+        element()
+    )]));
+    // A receiver that the guard cannot count holds the case back.
+    assert!(held_of_five(vec![accumulated(
+        then(column("a"), [split()]),
+        element()
+    )]));
+}
+
+#[test]
+fn the_runs_of_cumulative_eval_in_a_body_multiply() {
+    // 5 values make 15 elements, and each of them runs the body: 15 times 15 elements on 5 rows
+    // are 1,125. 20 values make 210, and 210 times 210 on 20 rows are 882,000.
+    let nested = |height| {
+        let inner = accumulated(element(), then(element(), [call("Expr.sum", json!({}))]));
+        let items = vec![accumulated(
+            column("a"),
+            then(inner, [call("Expr.last", json!({}))]),
+        )];
+        past_what_is_asked(&selecting(items), &[&of_height(height)], &[])
+    };
+    assert!(!nested(5));
+    assert!(nested(20));
+}
+
+#[test]
+fn cumulative_eval_of_a_document_of_several_steps_is_held_back() {
+    let first = step(
+        "a",
+        "LazyFrame.with_columns",
+        json!({ "exprs": many(vec![column("a")]) }),
+    );
+    let second = step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![accumulated(column("a"), element())]) }),
+    );
+    assert!(past_what_is_asked(
+        &document(vec![first, second]),
+        &[&five()],
+        &[]
+    ));
+    assert!(!held_of_five(vec![accumulated(column("a"), element())]));
 }
