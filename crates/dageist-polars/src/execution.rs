@@ -19,6 +19,7 @@ use polars::prelude::{
     DataFrame, DataType, Expr, IdxSize, IntoLazy, LazyFrame, PolarsError, Schema as NativeSchema,
     SchemaRef,
 };
+use polars_plan::dsl::EvalVariant;
 
 use crate::InProcessEngine;
 use crate::catalog::{
@@ -27,6 +28,7 @@ use crate::catalog::{
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
+use crate::plan_check::evaluates_a_body_for_each_element;
 use crate::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
 use crate::values::first_values_of_column;
 
@@ -429,6 +431,30 @@ fn run_step_with_schema(
     let mut result = read_schema(&mut frame)
         .map(|schema| (frame, schema))
         .map_err(|error| builder.polars_refusal(error));
+    // The plan of a step that holds a `list.agg` is checked before anything evaluates it: see
+    // [`evaluates_a_body_for_each_element`], which carries the memory safety of the rule.
+    if let Ok((built, _)) = &result {
+        let bodies = aggregated_bodies(step);
+        if !bodies.is_empty() {
+            match evaluates_a_body_for_each_element(built, EvalVariant::ListAgg) {
+                Ok(false) => {}
+                Ok(true) => {
+                    // The plan does not say which call of the step the body is of.
+                    let location = match bodies.as_slice() {
+                        [path] => path.iter().cloned().fold(base.clone(), Location::then),
+                        _ => base.clone(),
+                    };
+                    result = Err(StepRefusal::new(
+                        location,
+                        RunCause::NotAllowed(allowed::rule_refusal(
+                            Rule::AggregatedBodyIsNoConstant,
+                        )),
+                    ));
+                }
+                Err(error) => result = Err(builder.polars_refusal(error)),
+            }
+        }
+    }
     let mut written = Vec::new();
     if trace && result.is_ok() {
         match builder.written_names(schema) {
@@ -446,6 +472,82 @@ fn run_step_with_schema(
         written,
         result,
     })
+}
+
+/// The path from a step to each body that a call of it gives the value of where the body is a
+/// scalar, as `list.agg` does, at any depth.
+fn aggregated_bodies(step: &AllowedStep<'_>) -> Vec<Vec<Segment>> {
+    let mut found = Vec::new();
+    let mut path = Vec::new();
+    bodies_of_a_call(step.call, &mut path, &mut found);
+    for (at, method) in step.methods.iter().enumerate() {
+        path.push(Segment::Method(at));
+        bodies_of_a_call(method, &mut path, &mut found);
+        path.pop();
+    }
+    found
+}
+
+fn bodies_of_a_call(call: &Call, path: &mut Vec<Segment>, found: &mut Vec<Vec<Segment>>) {
+    let entry = dageist_catalog::entry(call.entry_id());
+    for argument in call.arguments() {
+        path.push(Segment::Parameter(argument.parameter().to_owned()));
+        if entry
+            .and_then(|entry| entry.parameter(argument.parameter()))
+            .is_some_and(|parameter| parameter.body_gives() == BodyGives::Aggregated)
+        {
+            found.push(path.clone());
+        }
+        bodies_of_a_value(argument.value(), path, found);
+        path.pop();
+    }
+}
+
+fn bodies_of_a_value(value: &Value, path: &mut Vec<Segment>, found: &mut Vec<Vec<Segment>>) {
+    let mut under = |segment: Segment, value: &Value, path: &mut Vec<Segment>| {
+        path.push(segment);
+        bodies_of_a_value(value, path, found);
+        path.pop();
+    };
+    match value {
+        Value::Expression(expression) => {
+            if let Root::Call(root) = expression.root() {
+                path.push(Segment::Root);
+                bodies_of_a_call(root, path, found);
+                path.pop();
+            }
+            for (at, method) in expression.methods().iter().enumerate() {
+                path.push(Segment::Method(at));
+                bodies_of_a_call(method, path, found);
+                path.pop();
+            }
+        }
+        Value::List(items) => {
+            for (at, item) in items.iter().enumerate() {
+                under(Segment::Item(at), item, path);
+            }
+        }
+        Value::Pairs(pairs) => {
+            for (at, (key, entry)) in pairs.iter().enumerate() {
+                under(Segment::Key(at), key, path);
+                under(Segment::Value(at), entry, path);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether the build asks the judge of a body as it is written before it builds the body. A test
+/// of the check of the plan turns it off, to reach that check with a body that the judge refuses.
+fn asks_the_judge() -> bool {
+    #[cfg(test)]
+    {
+        !tests::PAST_THE_JUDGE.get()
+    }
+    #[cfg(not(test))]
+    {
+        true
+    }
 }
 
 /// Whether the argument is a connected list without any following calls.
@@ -994,10 +1096,11 @@ impl Builder<'_> {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
             // A body that may be a constant, where the call gives the value of a scalar one, is
-            // refused before it is built: Polars evaluates it once for each element and can read
-            // memory that nothing wrote. The walk refuses it first, and may not walk every call.
+            // refused before it is built, at its place: the walk refuses it first, and may not
+            // walk every call. The check of the plan below holds what this judge cannot follow.
             let parameter = entry.parameter(argument.parameter());
             if parameter.is_some_and(|parameter| parameter.body_gives() == BodyGives::Aggregated)
+                && asks_the_judge()
                 && matches!(argument.value(), Value::Expression(body) if may_be_constant(body))
             {
                 return self.stop(RunCause::NotAllowed(allowed::rule_refusal(
@@ -1639,8 +1742,8 @@ fn counted(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dageist_engine_contract::NamedArgument;
-    use polars::prelude::{NamedFrom, Series};
+    use dageist_engine_contract::{DocumentDtype, NamedArgument, TimeZonePolicy};
+    use polars::prelude::{NamedFrom, Series, TimeUnit};
 
     struct Admit<'doc> {
         id: &'doc StepId,
@@ -1904,6 +2007,270 @@ mod tests {
                 "{outcome}"
             );
         }
+    }
+
+    thread_local! {
+        pub(super) static PAST_THE_JUDGE: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
+    }
+
+    /// The outcome of resolving the schema of the one step that makes `call` and `methods`, past
+    /// the judge of the written body: the check of the plan alone answers. No body is evaluated.
+    fn resolved_past_the_judge(call: &Call, methods: &[Call]) -> String {
+        let engine = InProcessEngine::new();
+        let column = |name: &str, values: [Series; 2]| Series::new(name.into(), values).into();
+        let lists = || {
+            [
+                Series::new("".into(), [1_i64, 2]),
+                Series::new("".into(), [3_i64]),
+            ]
+        };
+        let moments = lists().map(|values| {
+            values
+                .cast(&DataType::Datetime(TimeUnit::Nanoseconds, None))
+                .expect("moments")
+        });
+        let source = DataFrame::new(
+            2,
+            vec![
+                column("l", lists()),
+                column("t", moments),
+                Series::new("k".into(), [1_i64, 2]).into(),
+            ],
+        )
+        .unwrap();
+        let source = engine.frame_from_lazy(source.lazy());
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let id = StepId::new("selected").unwrap();
+        PAST_THE_JUDGE.set(true);
+        let execution = execute_native(
+            &engine,
+            &request,
+            &Inputs::new(),
+            DocumentMode::SchemaResolution {
+                source: &source,
+                stop: &|| false,
+            },
+            std::slice::from_ref(&id),
+            &mut Admit {
+                id: &id,
+                call,
+                methods,
+                ordinal: 0,
+                on_turn: None,
+            },
+        );
+        PAST_THE_JUDGE.set(false);
+        format!("{:?}", execution.unwrap().unwrap())
+    }
+
+    fn call_of(entry: &str, arguments: Vec<(&str, Value)>) -> Call {
+        let arguments = arguments
+            .into_iter()
+            .map(|(name, value)| NamedArgument::new(name, value))
+            .collect();
+        Call::from_parts(entry.to_owned(), arguments)
+    }
+
+    fn expression_of(root: &str, arguments: Vec<(&str, Value)>, methods: Vec<Call>) -> Value {
+        Value::Expression(Expression::from_parts(
+            Root::Call(call_of(root, arguments)),
+            methods,
+        ))
+    }
+
+    /// The literal of `value`, given the dtype `word` where it is one.
+    fn literal_of(value: Value, word: Option<&str>) -> Value {
+        let mut arguments = vec![("value", value)];
+        if let Some(word) = word {
+            let dtype = DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype");
+            arguments.push(("dtype", Value::Dtype(dtype)));
+        }
+        expression_of("polars.lit", arguments, Vec::new())
+    }
+
+    /// `list.agg` of `body` after the column `name`, followed by `is_null`: Polars simplifies the
+    /// body of a call that the root of an expression is given once more than that of the root.
+    fn aggregated(name: &str, body: Value) -> Value {
+        expression_of(
+            "polars.col",
+            vec![("name", Value::Columns(vec![name.to_owned()]))],
+            vec![
+                call_of("Expr.list.agg", vec![("expr", body)]),
+                call_of("Expr.is_null", Vec::new()),
+            ],
+        )
+    }
+
+    fn select_of(expression: Value) -> Call {
+        call_of(
+            "LazyFrame.select",
+            vec![("exprs", Value::List(vec![expression]))],
+        )
+    }
+
+    #[test]
+    fn a_constant_body_that_the_judge_would_miss_is_refused_by_the_plan_of_its_step() {
+        let element = |methods: Vec<Call>| expression_of("polars.element", Vec::new(), methods);
+        let bare = |name: &'static str| call_of(name, Vec::new());
+        let compared = |name: &'static str, other: Value| call_of(name, vec![("other", other)]);
+        let zero = || literal_of(Value::Integer(0), None);
+        let between = |low: Value, high: Value| {
+            call_of(
+                "Expr.is_between",
+                vec![("lower_bound", low), ("upper_bound", high)],
+            )
+        };
+        let small = |methods: Vec<Call>| {
+            let dtype = DocumentDtype::parse("Int8", TimeZonePolicy::Validate).expect("a dtype");
+            expression_of(
+                "polars.lit",
+                vec![("value", Value::Integer(0)), ("dtype", Value::Dtype(dtype))],
+                methods,
+            )
+        };
+        // A key of one value only orders a value: Polars takes it out as it optimizes the plan.
+        let sorted = |key: Value| {
+            expression_of(
+                "polars.lit",
+                vec![("value", Value::Integer(1))],
+                vec![call_of(
+                    "Expr.sort_by",
+                    vec![("by", Value::List(vec![key]))],
+                )],
+            )
+        };
+        let max = || element(vec![bare("Expr.max")]);
+        let length = || element(vec![bare("Expr.len")]);
+        let bodies = [
+            ("a literal", "l", zero()),
+            (
+                "the sum of is_null compared with 0",
+                "l",
+                element(vec![
+                    bare("Expr.is_null"),
+                    bare("Expr.sum"),
+                    compared("Expr.ge", zero()),
+                ]),
+            ),
+            (
+                "not of not of a count",
+                "l",
+                element(vec![
+                    bare("Expr.len"),
+                    bare("Expr.not_"),
+                    bare("Expr.not_"),
+                    compared("Expr.ge", zero()),
+                ]),
+            ),
+            (
+                "a bound of a count out of its range",
+                "l",
+                element(vec![
+                    bare("Expr.len"),
+                    between(zero(), literal_of(Value::Integer(5_000_000_000), None)),
+                ]),
+            ),
+            (
+                "a bound that drops the other",
+                "l",
+                small(vec![between(max(), literal_of(Value::Integer(-200), None))]),
+            ),
+            (
+                "a fraction of an integer dtype",
+                "l",
+                element(vec![
+                    bare("Expr.len"),
+                    compared("Expr.ge", literal_of(Value::Float(0.5), Some("Int64"))),
+                ]),
+            ),
+            (
+                "a date past the range of nanoseconds",
+                "t",
+                element(vec![
+                    bare("Expr.max"),
+                    compared(
+                        "Expr.ge",
+                        literal_of(Value::Integer(2_932_896), Some("Date")),
+                    ),
+                ]),
+            ),
+            (
+                "a UInt128 above the range of Int128",
+                "l",
+                element(vec![
+                    bare("Expr.max"),
+                    compared(
+                        "Expr.eq",
+                        literal_of(
+                            Value::String("170141183460469231731687303715884105728".to_owned()),
+                            Some("UInt128"),
+                        ),
+                    ),
+                ]),
+            ),
+            (
+                "a count of the elements in a body in the body",
+                "l",
+                element(vec![
+                    bare("Expr.implode"),
+                    call_of(
+                        "Expr.list.agg",
+                        vec![("expr", {
+                            let Value::Expression(body) = length() else {
+                                unreachable!()
+                            };
+                            let mut methods = body.methods().to_vec();
+                            methods.push(compared("Expr.ge", zero()));
+                            Value::Expression(Expression::from_parts(body.root().clone(), methods))
+                        })],
+                    ),
+                ]),
+            ),
+            (
+                "a literal sorted by a sum",
+                "l",
+                sorted(element(vec![bare("Expr.sum")])),
+            ),
+            (
+                "a literal sorted by the count of the rows",
+                "l",
+                sorted(expression_of("polars.len", Vec::new(), Vec::new())),
+            ),
+            ("a literal sorted by a literal", "l", sorted(zero())),
+        ];
+        for (name, column, body) in bodies {
+            let outcome = resolved_past_the_judge(&select_of(aggregated(column, body)), &[]);
+            assert!(
+                outcome.contains("NotAllowed") && outcome.contains("AggregatedBodyIsNoConstant"),
+                "{name}: {outcome}"
+            );
+        }
+        // A step that groups, whose aggregate holds the body.
+        let by = call_of(
+            "LazyFrame.group_by",
+            vec![(
+                "by",
+                Value::List(vec![expression_of(
+                    "polars.col",
+                    vec![("name", Value::Columns(vec!["k".to_owned()]))],
+                    Vec::new(),
+                )]),
+            )],
+        );
+        let agg = call_of(
+            "LazyGroupBy.agg",
+            vec![("aggs", Value::List(vec![aggregated("l", zero())]))],
+        );
+        let outcome = resolved_past_the_judge(&by, std::slice::from_ref(&agg));
+        assert!(
+            outcome.contains("AggregatedBodyIsNoConstant") && outcome.contains("Method(0)"),
+            "{outcome}"
+        );
+        // A body that Polars evaluates for each sub-list is taken past the judge too.
+        let summed = element(vec![bare("Expr.sum")]);
+        let outcome = resolved_past_the_judge(&select_of(aggregated("l", summed)), &[]);
+        assert!(!outcome.contains("NotAllowed"), "{outcome}");
     }
 
     #[test]

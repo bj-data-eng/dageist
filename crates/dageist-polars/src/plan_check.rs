@@ -1,0 +1,386 @@
+//! The check of a step's plan for a body that Polars evaluates once for each element of a value
+//! instead of once for each value.
+//!
+//! Polars takes its elementwise path for a body that is elementwise, unless the body is a scalar
+//! that reads a column of the table. On that path `list.agg` gives the value of a scalar body for
+//! each element and not for each sub-list, so the rows are wrong, and in a group or a window they
+//! come from memory that nothing wrote.
+//!
+//! Polars rewrites a body in two places that this check reads. It converts the step to its plan,
+//! where it simplifies the body and coerces its dtypes. Then it optimizes the plan, where the pass
+//! for the order of rows goes into the body and takes out what only orders it, such as the scalar
+//! keys of `sort_by`, so that `lit(1).sort_by(element().sum())` becomes the literal. That rewrite
+//! reads its own node only, so no later step changes it. The pass does not reach the
+//! expressions of a node to which the optimizer of the streaming engine moves a window, so a body
+//! that stays in them keeps its form. It reaches what the optimizer computes below that node, such
+//! as the input of a reduction or a key.
+//! The pushdowns, the elimination of common subexpressions, the extraction of windows and the
+//! lowering of the streaming engine were read to leave a body as it is. So the check reads the
+//! converted plan first, then the plan optimized for the streaming engine and the one optimized
+//! for the in-memory engine, with the two tests that Polars' planner asks. Thus it does not depend
+//! on the engine that a collect takes. No plan is executed.
+//!
+//! The plan is optimized with the flags that the step carries, for the streaming engine and for the
+//! in-memory engine, but for two passes: the pushdown of predicates and the elimination of common
+//! subplans, which pushes predicates into the plans that it shares. Both move nodes and predicates
+//! and rewrite no body. A predicate that they move into a scan of hive partitions is evaluated on
+//! the partitions as the plan is optimized. Without them, optimizing evaluates no expression. A
+//! recursive query runs both passes whatever the flags, and the engine builds none.
+//!
+//! This check carries the memory safety of the rule `aggregated-body-is-no-constant`. The judge of
+//! the body as it is written, [`may_be_constant`](dageist_catalog::may_be_constant), cannot follow
+//! each rewrite of Polars. It stays in the walk and at the start of the build, where it refuses a
+//! step early and names the call.
+
+use polars::prelude::{LazyFrame, PolarsResult};
+use polars_plan::dsl::EvalVariant;
+use polars_plan::plans::{AExpr, IRPlan, is_elementwise_rec, is_scalar_ae};
+use polars_plan::prelude::Node;
+
+use crate::execution::own_plan;
+
+test_util_pub! {
+    /// Whether the plan of `frame`, converted, or optimized for the streaming engine or for the
+    /// in-memory engine, holds at any depth a call of the variant `variant` whose body Polars
+    /// evaluates once for each element: a scalar that is elementwise and reads no column of the
+    /// table. No row is read.
+    ///
+    /// # Errors
+    ///
+    /// When Polars cannot convert or optimize the plan of `frame`.
+    fn evaluates_a_body_for_each_element(
+        frame: &LazyFrame,
+        variant: EvalVariant,
+    ) -> PolarsResult<bool> {
+        if converted_plan_evaluates_a_body_for_each_element(frame, variant)? {
+            return Ok(true);
+        }
+        for streaming in [true, false] {
+            if holds(&optimized(frame, streaming)?, variant) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+}
+
+test_util_pub! {
+    /// [`evaluates_a_body_for_each_element`] of the converted plan alone, before Polars optimizes
+    /// it. The engine asks it first: a body that it refuses is optimized by no pass.
+    ///
+    /// # Errors
+    ///
+    /// When Polars cannot convert `frame` to its plan.
+    fn converted_plan_evaluates_a_body_for_each_element(
+        frame: &LazyFrame,
+        variant: EvalVariant,
+    ) -> PolarsResult<bool> {
+        Ok(holds(&own_plan(frame.clone()).to_alp()?, variant))
+    }
+}
+
+/// The plan of `frame` as Polars optimizes it for a collect in the streaming engine, or in the
+/// in-memory engine, but for the passes that push predicates down, so that no expression is
+/// evaluated: Polars evaluates a predicate that it moves into a scan of hive partitions on the
+/// partitions. The two differ in a window: the optimizer of the streaming engine moves it to a
+/// node of its own, which the pass for the order of rows does not reach.
+fn optimized(frame: &LazyFrame, streaming: bool) -> PolarsResult<IRPlan> {
+    own_plan(frame.clone())
+        .with_streaming(streaming)
+        .with_predicate_pushdown(false)
+        .with_comm_subplan_elim(false)
+        .to_alp_optimized()
+}
+
+/// Whether `plan` holds at any depth a call of `variant` whose body Polars evaluates once for each
+/// element.
+fn holds(plan: &IRPlan, variant: EvalVariant) -> bool {
+    let mut nodes = vec![plan.lp_top];
+    let mut expressions: Vec<Node> = Vec::new();
+    while let Some(node) = nodes.pop() {
+        let ir = plan.lp_arena.get(node);
+        nodes.extend(ir.inputs());
+        expressions.extend(ir.exprs().map(|expr| expr.node()));
+    }
+    while let Some(node) = expressions.pop() {
+        let expression = plan.expr_arena.get(node);
+        // The body of an `Eval` is none of its inputs.
+        if let AExpr::Eval {
+            evaluation,
+            variant: of,
+            columns,
+            ..
+        } = expression
+        {
+            if *of == variant
+                && columns.is_empty()
+                && is_elementwise_rec(*evaluation, &plan.expr_arena)
+                && is_scalar_ae(*evaluation, &plan.expr_arena)
+            {
+                return true;
+            }
+            expressions.push(*evaluation);
+        }
+        expression.inputs(&mut expressions);
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use polars::prelude::{
+        DataFrame, Expr, IntoLazy, JoinArgs, JoinType, ParquetWriter, PlRefPath, ScanArgsParquet,
+        Series, col, element, len, lit,
+    };
+    use polars::prelude::{NamedFrom, SortMultipleOptions, SortOptions, WindowMapping};
+
+    /// Two rows: the lists `l` and the column `a`.
+    fn table() -> LazyFrame {
+        DataFrame::new(
+            2,
+            vec![
+                Series::new(
+                    "l".into(),
+                    vec![
+                        Series::new("".into(), [1_i64, 2]),
+                        Series::new("".into(), [3_i64]),
+                    ],
+                )
+                .into(),
+                Series::new("a".into(), [1_i64, 2]).into(),
+            ],
+        )
+        .expect("two columns of two rows")
+        .lazy()
+    }
+
+    fn held(frame: &LazyFrame) -> bool {
+        evaluates_a_body_for_each_element(frame, EvalVariant::ListAgg).expect("a plan")
+    }
+
+    #[test]
+    fn a_scalar_body_of_list_agg_is_found_in_each_part_of_a_plan() {
+        let constant = || col("l").list().agg(lit(1));
+        let options = SortMultipleOptions::default;
+        let frames = [
+            ("select", table().select([constant()])),
+            (
+                "with_columns",
+                table().with_columns([constant().alias("x")]),
+            ),
+            ("filter", table().filter(constant().is_null())),
+            ("sort", table().sort_by_exprs([constant()], options())),
+            (
+                "a key",
+                table().group_by([constant().alias("k")]).agg([len()]),
+            ),
+            (
+                "an aggregate",
+                table().group_by([col("a")]).agg([constant()]),
+            ),
+            (
+                "a window",
+                table().select([constant().over([col("a")]).expect("a window")]),
+            ),
+            (
+                "a join key",
+                table().left_join(table(), constant(), constant()),
+            ),
+            (
+                "a step before the last",
+                table().select([constant()]).select([col("l")]),
+            ),
+            (
+                "the input of a join",
+                table().left_join(table().with_columns([constant()]), col("a"), col("a")),
+            ),
+            (
+                "in a body of list.eval",
+                table().select([col("l")
+                    .list()
+                    .eval(element().implode(false).list().agg(lit(1)))]),
+            ),
+            (
+                "in a body of list.agg that is none itself",
+                table().select([col("l")
+                    .list()
+                    .agg(element().implode(false).list().agg(lit(1)).sum())]),
+            ),
+        ];
+        for (name, frame) in frames {
+            assert!(held(&frame), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_body_that_polars_evaluates_for_each_list_is_not_found() {
+        let bodies = [
+            ("the element", element()),
+            ("an aggregation", element().sum()),
+            ("the count of the rows", len()),
+            ("a column beside a literal", lit(1) + col("a")),
+        ];
+        for (name, body) in bodies {
+            let frame = table().select([col("l").list().agg(body)]);
+            assert!(!held(&frame), "{name}");
+        }
+        // The variant is the one asked for.
+        let listed = table().select([col("l").list().eval(lit(1))]);
+        assert!(!held(&listed));
+        assert!(evaluates_a_body_for_each_element(&listed, EvalVariant::List).expect("a plan"));
+    }
+
+    /// A key of one value only orders a value, and Polars takes it out as it optimizes the plan:
+    /// the literal that is left is a constant, which the converted plan does not hold.
+    #[test]
+    fn a_body_that_is_a_constant_once_optimized_is_found() {
+        let sorted = |key: Expr| lit(1).sort_by([key], SortMultipleOptions::default());
+        let bodies = [
+            ("a key that aggregates", sorted(element().sum())),
+            ("the count of the rows as a key", sorted(len())),
+            ("a literal key", sorted(lit(2))),
+            (
+                "an ordered sort by the first element",
+                lit(1).sort_by(
+                    [element().first()],
+                    SortMultipleOptions::default().with_maintain_order(true),
+                ),
+            ),
+        ];
+        for (name, body) in bodies {
+            let constant = col("l").list().agg(body);
+            let frames = [
+                ("select", table().select([constant.clone()])),
+                (
+                    "an aggregate",
+                    table().group_by([col("a")]).agg([constant.clone()]),
+                ),
+                ("with_columns", table().with_columns([constant.alias("x")])),
+            ];
+            for (place, frame) in frames {
+                assert!(
+                    !converted_plan_evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
+                        .expect("a converted plan"),
+                    "{name} in {place}"
+                );
+                assert!(held(&frame), "{name} in {place}");
+            }
+        }
+    }
+
+    /// The optimizer of the streaming engine moves a window to a node of its own, whose
+    /// expressions the pass for the order of rows does not reach. So the body is a constant in
+    /// the plan that is optimized for the in-memory engine alone.
+    #[test]
+    fn a_constant_body_in_a_window_is_found_in_the_plan_of_the_in_memory_engine() {
+        let body = lit(1).sort_by([element().sum()], SortMultipleOptions::default());
+        let window = col("l")
+            .list()
+            .agg(body)
+            .over([col("a")])
+            .expect("a window");
+        let frame = table().select([window]);
+        assert!(
+            !converted_plan_evaluates_a_body_for_each_element(&frame, EvalVariant::ListAgg)
+                .expect("a converted plan")
+        );
+        for (streaming, found) in [(true, false), (false, true)] {
+            let plan = optimized(&frame, streaming).expect("an optimized plan");
+            assert_eq!(
+                holds(&plan, EvalVariant::ListAgg),
+                found,
+                "streaming {streaming}"
+            );
+        }
+        assert!(held(&frame));
+    }
+
+    /// The other calls that order by an expression keep their node, a slice, an aggregation or a
+    /// window, which Polars evaluates for each list. `arg_sort_by` gives the positions of its
+    /// keys, which are its value.
+    #[test]
+    fn a_call_that_keeps_its_node_after_its_keys_is_evaluated_for_each_list() {
+        let ordered = |key: Expr| {
+            lit(1)
+                .over_with_options(
+                    Some([lit(1)]),
+                    Some(([key], SortOptions::default())),
+                    WindowMapping::default(),
+                )
+                .expect("a window")
+        };
+        let bodies = [
+            (
+                "top_k_by",
+                lit(1).top_k_by(lit(1), [element().sum()], vec![false]),
+            ),
+            (
+                "bottom_k_by",
+                lit(1).bottom_k_by(lit(1), [element().sum()], vec![false]),
+            ),
+            ("min_by", lit(1).min_by(element().sum())),
+            ("max_by", lit(1).max_by(element().sum())),
+            ("over with an order", ordered(element().sum())),
+            (
+                "arg_sort_by",
+                polars::prelude::arg_sort_by(
+                    [element().sum().alias("key")],
+                    SortMultipleOptions::default(),
+                ),
+            ),
+            (
+                "a sort by the elements",
+                lit(1).sort_by([element()], SortMultipleOptions::default()),
+            ),
+        ];
+        for (name, body) in bodies {
+            let constant = col("l").list().agg(body);
+            for frame in [
+                table().select([constant.clone()]),
+                table().group_by([col("a")]).agg([constant.clone()]),
+            ] {
+                assert!(!held(&frame), "{name}");
+            }
+        }
+    }
+
+    /// Polars evaluates a predicate on the partitions of a scan of hive partitions as it pushes
+    /// the predicate into the scan, and skips the files of the partitions that it refuses. The
+    /// check optimizes without that pushdown, so its plan reads each file: no predicate was
+    /// evaluated. A filtered scan that is joined with itself is one that the elimination of
+    /// common subplans shares.
+    #[test]
+    fn optimizing_a_plan_for_the_check_evaluates_no_predicate_of_a_scan_of_partitions() {
+        let folder =
+            std::env::temp_dir().join(format!("dageist-plan-check-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("p=x")).expect("a partition folder");
+        let mut rows =
+            DataFrame::new(1, vec![Series::new("a".into(), [1_i64]).into()]).expect("one row");
+        let file = std::fs::File::create(folder.join("p=x/rows.parquet")).expect("a file");
+        ParquetWriter::new(file)
+            .finish(&mut rows)
+            .expect("a parquet file");
+        let path = PlRefPath::try_from_path(&folder).expect("a path");
+        let scanned = LazyFrame::scan_parquet(path, ScanArgsParquet::default()).expect("a scan");
+        // No partition passes this predicate.
+        let filtered = scanned.filter(col("p").eq(lit("y")));
+        let shared = filtered
+            .clone()
+            .join(
+                filtered.clone(),
+                [col("a")],
+                [col("a")],
+                JoinArgs::new(JoinType::Inner),
+            )
+            .expect("a join");
+        let described = [filtered, shared].map(|frame| {
+            [true, false].map(|streaming| optimized(&frame, streaming).map(|plan| plan.describe()))
+        });
+        std::fs::remove_dir_all(&folder).expect("the folder removed");
+        for plan in described.into_iter().flatten() {
+            let plan = plan.expect("an optimized plan");
+            assert!(plan.contains("rows.parquet"), "{plan}");
+        }
+    }
+}

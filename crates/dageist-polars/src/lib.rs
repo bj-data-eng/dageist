@@ -2,8 +2,9 @@
 //!
 //! The `test-util` feature is off by default. It makes public the native access that tests of
 //! other packages use: issuing a handle from a Polars value, borrowing the value of a handle,
-//! giving a measured class its dtype, planning the write of a writer into an opened file and the
-//! scope of `element()` in a body. The adapter reaches for what it needs from within the crate, so
+//! giving a measured class its dtype, planning the write of a writer into an opened file, the
+//! scope of `element()` in a body and the check of a plan for a body that Polars evaluates once
+//! for each element. The adapter reaches for what it needs from within the crate, so
 //! the audited API holds what the product uses. It holds one behaviour too, a last backstop for the
 //! tests: the builders of `sample` and `list.sample` refuse a sample with replacement of more than
 //! a thousand values or a fraction above 3, which Polars would draw at once. The product builds
@@ -35,6 +36,7 @@ mod engine_worker;
 mod execution;
 mod frame;
 mod inputs;
+mod plan_check;
 pub mod polars_types;
 mod preview;
 mod questions;
@@ -52,6 +54,10 @@ pub use polars_ooc::Allocator;
 
 #[cfg(feature = "test-util")]
 pub use frame::write_plan;
+#[cfg(feature = "test-util")]
+pub use plan_check::{
+    converted_plan_evaluates_a_body_for_each_element, evaluates_a_body_for_each_element,
+};
 pub use questions::InProcessEngine;
 pub use sample::generate_documents;
 pub use startup::PolarsSession;
