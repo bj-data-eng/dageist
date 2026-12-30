@@ -126,7 +126,12 @@ pub(super) fn with_required(document: &Document, location: &Location, outer: Out
     let call = call_at(document, location);
     let mut document = document.clone();
     for parameter in entry(call.entry_id()).parameters() {
-        if !must_be_given(parameter) || call.argument(parameter.name()).is_some() {
+        // A body left to be picked is given the elements here, for a column or a literal, which
+        // fill the other expressions, would make it read the table or be a constant.
+        let picked = call.argument(parameter.name()).is_some_and(|value| {
+            parameter.body() != Some(Body::ListElements) || !is_unpicked(value)
+        });
+        if !must_be_given(parameter) || picked {
             continue;
         }
         let value = if parameter.body().is_none() && matches!(parameter.kind(), Kind::Expression(_))
