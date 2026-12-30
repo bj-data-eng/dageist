@@ -245,9 +245,9 @@ impl Case {
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
-        // A constant body of `list.agg` that a group or a window evaluates reads memory that
-        // nothing wrote, or ends the process: it is read first, before Polars is asked of
-        // anything.
+        // A constant body of `list.agg`, `arr.agg` or `arr.eval` that a group or a window
+        // evaluates reads memory that nothing wrote, panics or ends the process: it is read first,
+        // before Polars is asked of anything.
         if crate::constant_body::is_in_a_group(text) {
             return Err(crate::doc::CONSTANT_BODY_NOT_ASKED.to_owned());
         }

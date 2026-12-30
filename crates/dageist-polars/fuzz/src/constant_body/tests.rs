@@ -1,4 +1,5 @@
-//! Which documents hold a constant body of `list.agg` where a group or a window evaluates it. No
+//! Which documents hold a constant body of `list.agg`, `arr.agg` or `arr.eval` where a group or a
+//! window evaluates it. No
 //! test here asks Polars of such a body: each document is read as text, and a case that is held
 //! back is never built.
 
@@ -946,8 +947,26 @@ fn a_body_that_reads_the_sub_list_or_aggregates_is_not_held_back() {
 }
 
 #[test]
+fn a_constant_body_of_an_array_method_is_held_back() {
+    for entry in ["Expr.arr.agg", "Expr.arr.eval"] {
+        let item = evaluating(column("l"), entry, integer_literal(1));
+        assert!(held(&in_a_group(item.clone())), "{entry} in a group");
+        assert!(held(&selecting(over(item.clone()))), "{entry} in a window");
+        assert!(!held(&selecting(item)), "{entry} in a select");
+    }
+}
+
+#[test]
+fn a_body_of_an_array_method_that_reads_the_element_is_not_held_back() {
+    for entry in ["Expr.arr.agg", "Expr.arr.eval"] {
+        let text = in_a_group(evaluating(column("l"), entry, element()));
+        assert!(!held(&text), "{entry}");
+    }
+}
+
+#[test]
 fn a_body_of_another_method_is_not_held_back() {
-    for entry in ["Expr.list.eval", "Expr.arr.agg", "Expr.cumulative_eval"] {
+    for entry in ["Expr.list.eval", "Expr.list.filter", "Expr.cumulative_eval"] {
         let text = in_a_group(evaluating(column("l"), entry, integer_literal(1)));
         assert!(!held(&text), "{entry}");
     }
@@ -956,6 +975,8 @@ fn a_body_of_another_method_is_not_held_back() {
 #[test]
 fn a_text_that_cannot_be_read_and_may_name_the_method_is_held_back() {
     assert!(held("Expr.list.agg {"));
+    assert!(held("Expr.arr.agg {"));
+    assert!(held("Expr.arr.eval {"));
     // `\u0061` is an `a`, which a scan of the words cannot find.
     assert!(held("{ \"entry\": \"Expr.list.\\u0061gg\", }"));
     assert!(!held("not a document"));

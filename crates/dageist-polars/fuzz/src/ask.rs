@@ -341,9 +341,9 @@ pub fn claimed_classes(
 }
 
 /// Why Polars is not asked of `step` on `source`, where it is not: a group or a window evaluates
-/// a constant body of `list.agg`, or it holds a window grouping, a sample with replacement, a
-/// range for each row or in a body, a `repeat_by`, a `reshape` or a `hist` of more than the grids
-/// and the campaigns count.
+/// a constant body of `list.agg`, `arr.agg` or `arr.eval`, or it holds a window grouping, a sample
+/// with replacement, a range for each row or in a body, a `repeat_by`, a `reshape` or a `hist` of
+/// more than the grids and the campaigns count.
 fn not_asked(step: &Step, source: &DataFrame, tables: Tables) -> Option<&'static str> {
     if crate::constant_body::is_in_a_group_of_step(step) {
         Some(crate::doc::CONSTANT_BODY_NOT_ASKED)
