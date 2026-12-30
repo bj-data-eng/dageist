@@ -530,7 +530,7 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         Source::Rule(rule) if *rule == CONCAT_ARR_RULE => {
             probe.contains("concat_arr dtype mismatch")
         }
-        Source::Rule(rule) if *rule == CAT_TO_RULE => {
+        Source::Rule(rule) if *rule == CAT_TO_RULE || *rule == CAT_METHOD_RULE => {
             probe.contains("expected an Enum or Categorical type")
         }
         // A name that is no field is one Polars did not find, and a field named twice or names of
@@ -839,6 +839,7 @@ fn probe_of_the_subexpression(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == ROLLING_STRUCT_RULE
                 || *rule == CONCAT_ARR_RULE
                 || *rule == CAT_TO_RULE
+                || *rule == CAT_METHOD_RULE
                 || *rule == BIN_LABELS_RULE
                 || *rule == BIN_COUNT_NUMERIC_RULE
                 || *rule == BIN_BREAKS_RULE
@@ -942,6 +943,10 @@ const CONCAT_ARR_RULE: &str = "concat-arr-meets-one-dtype";
 /// The rule that `cat.to` casts to a `Categorical` or an `Enum`, whose refusal Polars shows by the
 /// dtype it expects.
 const CAT_TO_RULE: &str = "cat-to-takes-categories";
+
+/// The rule that the methods of `cat` that read the strings of categories take a `Categorical` or
+/// an `Enum`, whose refusal Polars shows by the dtype it expects, in a panic.
+const CAT_METHOD_RULE: &str = "cat-method-takes-categories";
 
 /// The rule that a replacement take as many values as it is given the number of, whose refusal
 /// Polars shows by the lengths it refuses the call for.
@@ -1132,6 +1137,15 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     // of the key, where the receiver, the key and the sort that drops them are no cause.
     if matches!(&refused.source, Source::Rule(rule) if *rule == DURATION_RULE) {
         probes.push(rolling_window_probe(&found, case));
+        // A window over an index of integers given a duration of time is refused before Polars
+        // makes a window, so the expression through the window is asked alone. Another duration
+        // that the rule refuses is not asked in this way, as Polars makes windows of some.
+        if refused
+            .reason
+            .contains("when working with a numeric column")
+        {
+            probes.push(expression_probe(&found));
+        }
     }
     // A struct that holds a subexpression Polars refuses first is refused whole for that, and not
     // for the names alike the rule found, which the inputs that write the name show alone.
