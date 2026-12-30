@@ -5,7 +5,7 @@
 use polars::prelude::{DataFrame, df};
 use serde_json::{Value, json};
 
-use super::can_be_constant;
+use super::{AGGREGATIONS, AGGREGATIONS_THAT_LOSE_A_DTYPE, KEEPS_ITS_DTYPE, can_be_constant};
 use crate::doc::{
     CONSTANT_BODY_NOT_ASKED, call, column, column_then, columns, document, element, evaluating,
     expression_from, grouping, integer_literal, many, named, step, then, window_grouping,
@@ -1361,6 +1361,21 @@ fn a_body_of_cumulative_eval_that_can_lose_its_dtype_is_held_back_where_it_is_re
         selecting(then(accumulate(summed()), [call("Expr.sum", json!({}))])),
     ] {
         assert!(!held(&text), "{text}");
+    }
+}
+
+/// What the guard takes to keep the dtype of a body is on the list of the catalogue, each entry of
+/// which a test of this package asks of Polars.
+#[test]
+fn what_the_guard_takes_to_keep_a_dtype_is_on_the_list_of_the_catalogue() {
+    let of_aggregations = AGGREGATIONS
+        .iter()
+        .filter(|entry| !AGGREGATIONS_THAT_LOSE_A_DTYPE.contains(entry));
+    for entry in KEEPS_ITS_DTYPE.iter().chain(of_aggregations) {
+        assert!(
+            dageist_catalog::CALLS_THAT_KEEP_A_DTYPE.contains(entry),
+            "{entry}"
+        );
     }
 }
 

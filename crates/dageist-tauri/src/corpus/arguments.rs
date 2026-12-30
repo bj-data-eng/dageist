@@ -11,7 +11,9 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Call, Location, Root, Segment, TimeZonePolicy, Value};
 
-use super::documents::{call_at, column, column_name, element, element_is_not_null, entry, hole};
+use super::documents::{
+    call_at, column, column_name, element, element_is_not_null, element_last, entry, hole,
+};
 use super::source::{OTHER, column_of, report};
 
 /// The value that stands for one argument of `kind`, as a document holds it.
@@ -49,13 +51,14 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 
 /// The argument for `parameter`, one of its kind, in the shape it holds them.
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
-    // A body reads the elements of what the call follows, which no column of the table is, and
-    // the predicate of `list.filter` is a `Boolean` of them.
+    // A body reads the elements of what the call follows, which no column of the table is, the
+    // predicate of `list.filter` is a `Boolean` of them and the body of `cumulative_eval` is a
+    // scalar.
     if parameter.body().is_some_and(Body::is_over_elements) {
-        return if parameter.body_gives() == BodyGives::Filtered {
-            element_is_not_null()
-        } else {
-            element()
+        return match parameter.body_gives() {
+            BodyGives::Filtered => element_is_not_null(),
+            BodyGives::ValuePerPrefix => element_last(),
+            _ => element(),
         };
     }
     // A head, slice or tail of an `Array` with `as_array` set panics in Polars where a row holds

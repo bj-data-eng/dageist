@@ -262,6 +262,16 @@ const fn min_samples_by(default: &'static str) -> Parameter {
     .keyword_only()
 }
 
+/// `min_samples` of `cumulative_eval`: how many values that are not null a prefix must hold for the
+/// body to be evaluated on it.
+const PREFIX_MIN_SAMPLES: Parameter = optional(
+    "min_samples",
+    Kind::Value(ValueType::Integer),
+    Shape::One,
+    "1",
+)
+.keyword_only();
+
 /// `center` of a rolling method of a count of values: whether a result is written at the middle of
 /// its window and not at its end.
 const CENTER: Parameter = boolean("center", "False").keyword_only();
@@ -1623,6 +1633,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Cumulative,
         accepts: CUM_SUM,
         parameters: &[boolean("reverse", "False").keyword_only()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.cumulative_eval"),
+        family: Family::Cumulative,
+        accepts: ANY,
+        parameters: &[
+            required("expr", EXPRESSION, Shape::One)
+                .evaluated_over(Body::PrefixElements)
+                .giving(BodyGives::ValuePerPrefix)
+                .not_broadcasting(),
+            PREFIX_MIN_SAMPLES,
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

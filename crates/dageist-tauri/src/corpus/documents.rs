@@ -58,6 +58,17 @@ pub(super) fn element_is_not_null() -> Value {
     )
 }
 
+/// The last value of each prefix of the elements, a scalar, as an argument.
+pub(super) fn element_last() -> Value {
+    Value::Expression(
+        checked_expression(
+            Root::Call(call("polars.element", Vec::new())),
+            vec![call("Expr.last", Vec::new())],
+        )
+        .expect("the last element"),
+    )
+}
+
 /// An expression still to be picked, as an argument.
 pub(super) fn hole() -> Value {
     Value::Expression(Expression::hole())

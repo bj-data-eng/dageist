@@ -1869,6 +1869,20 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.cumulative_eval",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "resultLength": "frameLength",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.degrees",
       "verdict": {
         "kind": "refused",

@@ -398,9 +398,15 @@ pub(super) fn is_not_elementwise(
         && (holds_an_aggregate(key)
             || holds_what_polars_evaluates(key, &is_counting)
             || holds_what_polars_evaluates(key, &is_rolling)
+            || holds_what_polars_evaluates(key, &is_cumulative)
             || holds_what_polars_evaluates(key, &bins_by_the_data)
             || holds_a_null_comparison(with_nulls_for_null_columns)
             || holds_a_replacement_of_columns(key))
+}
+
+/// Whether the call is `cumulative_eval`, which reads the values before each of its rows.
+fn is_cumulative(call: &Call) -> bool {
+    call.entry_id() == "Expr.cumulative_eval"
 }
 
 /// `expression` with each column of the dtype Null made a literal, which reads no column, in the

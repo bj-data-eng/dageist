@@ -94,7 +94,7 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 3] = [
 /// give every column and every choice, so that some give what each refuses. A refused call gives
 /// no value for statement 2, and statement 1 is held of its walk. A form of a document that the
 /// walk refuses is not listed here: it fails the test.
-const REFUSALS: [&str; 58] = [
+const REFUSALS: [&str; 60] = [
     "Polars at rows",
     "Polars at schema",
     "aggregated-body-is-no-constant",
@@ -111,6 +111,8 @@ const REFUSALS: [&str; 58] = [
     "cat-to-takes-codes",
     "categories-are-the-same",
     "column-in-a-body-meets-the-rows",
+    "cumulative-eval-body-is-scalar",
+    "cumulative-eval-body-reads-no-column-in-a-group",
     "duration-is-valid",
     "element-dtype-is-implemented",
     "element-only-in-a-body",

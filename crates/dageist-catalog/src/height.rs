@@ -271,6 +271,7 @@ const COMBINED: &[&str] = &[
     "Expr.cum_min",
     "Expr.cum_prod",
     "Expr.cum_sum",
+    "Expr.cumulative_eval",
     "Expr.degrees",
     "Expr.diff",
     "Expr.dt.add_business_days",

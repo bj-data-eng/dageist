@@ -9,6 +9,7 @@ mod categories;
 mod clauses;
 mod concat;
 mod counted;
+mod cumulative_eval;
 mod dates;
 mod defaults;
 mod edits;

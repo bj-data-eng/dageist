@@ -63,7 +63,7 @@ describe('the context positions the engine was asked about', () => {
   });
 
   it('hold every entry that stands in an expression, and no step', () => {
-    expect(grid.entries).toHaveLength(466);
+    expect(grid.entries).toHaveLength(467);
     expect(grid.entries.filter((id) => id.startsWith('LazyFrame.'))).toEqual([]);
     for (const id of grid.entries) {
       expect(catalogue.entries.has(id), id).toBe(true);
@@ -203,8 +203,8 @@ describe('the grid, run through the functions the components call', () => {
   it('finds no entry the engine allows that no list offers, but the methods that take a body', () => {
     // Every root function of an expression is offered at the root of an expression, and every
     // method of a condition, the further cases' included, is made with `when` and its words. The
-    // rows of `arr.agg`, `arr.eval`, `list.agg`, `list.eval` and `list.filter` are disabled: the
-    // editor does not draw a body.
+    // rows of `arr.agg`, `arr.eval`, `cumulative_eval`, `list.agg`, `list.eval` and `list.filter`
+    // are disabled: the editor does not draw a body.
     expect(
       sorted(
         [...found.gaps.values()].flatMap((gap) =>
@@ -214,6 +214,7 @@ describe('the grid, run through the functions the components call', () => {
     ).toEqual([
       'Expr.arr.agg',
       'Expr.arr.eval',
+      'Expr.cumulative_eval',
       'Expr.list.agg',
       'Expr.list.eval',
       'Expr.list.filter',

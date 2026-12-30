@@ -15,6 +15,7 @@ mod column_functions;
 mod condition;
 mod csv_reader;
 mod csv_writers;
+mod cumulative_eval;
 mod dates;
 mod durations;
 mod ewm;

@@ -96,10 +96,10 @@ impl BodyKind {
             Some(entry) => match entry.body_parameter()?.1 {
                 Body::ListElements => Some(Self::List),
                 Body::ArrayElements => Some(Self::Array),
+                Body::PrefixElements => Some(Self::Cumulative),
                 Body::GroupValues => None,
             },
-            // The calls that have no entry yet, which the text of a document may name.
-            None => (entry == "Expr.cumulative_eval").then_some(Self::Cumulative),
+            None => None,
         }
     }
 

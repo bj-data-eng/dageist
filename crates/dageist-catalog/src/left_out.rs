@@ -260,7 +260,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__sub__", Reason::NeverOffered),
     LeftOut::new("Expr.__truediv__", Reason::NeverOffered),
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
-    LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
     LeftOut::new("Expr.deserialize", Reason::NeverOffered),
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),

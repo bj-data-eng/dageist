@@ -15,6 +15,12 @@
 //! `arr.eval`, the value or the `List` of `list.agg` and `arr.agg`, or the elements that the
 //! predicate of `list.filter` keeps.
 //!
+//! The body of `cumulative_eval` runs once for each prefix of the values that the call follows, as
+//! on a group, and its expressions are judged in the aggregation context too. The element is a
+//! value of the prefix, of the dtype that the call follows, and a column of the table is the value
+//! of the last row of the prefix. The call gives the value of the body for each prefix, so the body
+//! is a scalar. In a group or a window the body reads no column, and the call follows no scalar.
+//!
 //! A sub-array has as many elements as the width of its `Array`. So a count of values that equals
 //! that width, or that the walk does not know at the root of an expression, stands beside the
 //! elements, and a count that is known and differs from a known width is refused beside them.
@@ -33,8 +39,7 @@ use dageist_catalog::allowed::{
     unknown_dtype,
 };
 use dageist_catalog::{
-    Applies, Body, BodyGives, Height, is_given_as_list, may_be_constant, planned_height,
-    refuses_a_constant_body,
+    Applies, Body, BodyGives, Height, is_given_a_constant_body, is_given_as_list, planned_height,
 };
 use dageist_engine_contract::{
     Call, Dtype, Expression, InputLiteral, Refusal, Root, Rule, TimeUnit, Value,
@@ -87,6 +92,13 @@ pub(super) struct BodyGiven {
     pub(super) reads_a_column: bool,
     /// Whether it gives more than one column.
     pub(super) gives_several: bool,
+    /// Whether an `over` in it, at any depth, partitions by a column of the table.
+    pub(super) windows_a_column: bool,
+    /// Whether it keeps its planned dtype where Polars runs it on no prefix.
+    pub(super) keeps_its_dtype: bool,
+    /// Whether the call is given `min_samples=0`, so that Polars runs a body on every prefix of
+    /// `cumulative_eval`.
+    pub(super) runs_every_prefix: bool,
     /// Whether no body holds the call, so that the columns of the table are read from its rows.
     pub(super) outermost: bool,
     /// Whether the value the method follows stays a literal to Polars where a group or a window
@@ -94,6 +106,9 @@ pub(super) struct BodyGiven {
     pub(super) receiver_is_a_literal: bool,
     /// Whether the root of the value the call follows reads a column of the table.
     pub(super) receiver_reads_a_column: bool,
+    /// Whether the value the call follows is a condition whose values are one expression, whose
+    /// predicates Polars may drop.
+    pub(super) branches_are_one: bool,
 }
 
 impl Walker<'_> {
@@ -155,8 +170,9 @@ impl Walker<'_> {
             && !self.is_the_element_in_a_body(root, excludes)
     }
 
-    /// The scope of a body over `body`, the elements of each sub-list or sub-array, after the
-    /// value `followed`: the dtype of an element is the inner dtype of that value.
+    /// The scope of a body over `body`, the elements of each sub-list, sub-array or prefix, after
+    /// the value `followed`: the dtype of an element is the inner dtype of that value, or its own
+    /// for a prefix.
     pub(super) fn scope_of_the_elements(&self, body: Body, followed: Followed<'_>) -> ElementScope {
         let class_of_the_value = followed.class.filter(|_| !followed.holds_a_nested_cast);
         // The dtype of a class is otherwise built of the parts that the walk follows beside it.
@@ -178,6 +194,7 @@ impl Walker<'_> {
             Some(Dtype::Array(element, width)) if body == Body::ArrayElements => {
                 (Some(*element), Some(width))
             }
+            Some(dtype) if body == Body::PrefixElements => (Some(dtype), None),
             _ => (
                 None,
                 followed
@@ -189,6 +206,7 @@ impl Walker<'_> {
             match (body, class_of_the_value) {
                 (Body::ListElements, Some(Representative::List(inner)))
                 | (Body::ArrayElements, Some(Representative::Array(inner))) => Some(inner.class()),
+                (Body::PrefixElements, class) => class,
                 _ => None,
             }
         });
@@ -240,17 +258,16 @@ impl Walker<'_> {
 
     /// The rule that refuses `method` whatever the walk knows, where the value of its body is what
     /// it gives for a scalar body and the body may be a constant, which Polars evaluates once for
-    /// each element: a rule of memory, which the walk says before it can tell anything else.
+    /// each element, or gives one value of for the whole column: a rule of memory, which the walk
+    /// says before it can tell anything else.
     pub(super) fn constant_body_refused(method: &Call) -> Option<(&'static str, Refusal)> {
         let (parameter, _) = admitted_entry(method).body_parameter()?;
-        (refuses_a_constant_body(method) && body_of(method).is_some_and(may_be_constant)).then(
-            || {
-                (
-                    parameter.name(),
-                    rule_refusal(Rule::AggregatedBodyIsNoConstant),
-                )
-            },
-        )
+        is_given_a_constant_body(method).then(|| {
+            (
+                parameter.name(),
+                rule_refusal(Rule::AggregatedBodyIsNoConstant),
+            )
+        })
     }
 
     /// Takes the body of `method` out of `arguments`, what it is given, and says what the walk
@@ -263,6 +280,7 @@ impl Walker<'_> {
         expression: &Expression,
         at: usize,
         scope: &ElementScope,
+        branches_are_one: bool,
     ) -> Option<BodyGiven> {
         let (parameter, _) = admitted_entry(method).body_parameter()?;
         let held = arguments
@@ -297,9 +315,15 @@ impl Walker<'_> {
             keeps_the_height,
             reads_a_column: reads_a_column_of_the_table(body),
             gives_several,
+            windows_a_column: windows_a_column(body),
+            keeps_its_dtype: dageist_catalog::keeps_its_dtype(body, &|name| {
+                self.is_input_list(name)
+            }),
+            runs_every_prefix: matches!(method.argument("min_samples"), Some(Value::Integer(0))),
             outermost: !self.in_a_body_of_elements(),
             receiver_is_a_literal: self.is_a_literal_to_a_body(expression, at),
             receiver_reads_a_column: has_a_root_that_reads_a_column(expression),
+            branches_are_one,
         })
     }
 
@@ -315,6 +339,9 @@ impl Walker<'_> {
     ) -> Option<Rule> {
         if body.gives_several {
             return Some(Rule::BodyGivesOneColumn);
+        }
+        if body.gives == BodyGives::ValuePerPrefix {
+            return self.body_of_prefixes_refused(body, cur, context);
         }
         // Polars refuses a `List` that a method of the `arr` namespace follows, and an `Array` that
         // one of the `list` namespace does, as it resolves the schema, which says nothing of the
@@ -407,6 +434,68 @@ impl Walker<'_> {
         (refused && self.a_length_may_refuse()).then_some(Rule::ColumnInABodyMeetsTheRows)
     }
 
+    /// The rule that refuses `cumulative_eval`, whose body is `body`, after `cur` in `context`, if
+    /// one does, in the order in which Polars meets the faults: the body at schema resolution, a
+    /// column that an `over` in it partitions by at execution, a column of the body in a group or
+    /// a window at execution, a call of the body that loses its dtype where no prefix holds
+    /// `min_samples` values, and a scalar that the call follows in a group or a window, which
+    /// Polars computes wrongly with no error.
+    fn body_of_prefixes_refused(
+        &mut self,
+        body: &BodyGiven,
+        cur: &Cur,
+        context: Context,
+    ) -> Option<Rule> {
+        // What Polars takes for a scalar follows from the calls of the body, whatever the walk
+        // knows of their dtypes.
+        if !body.operand.scalar_at_schema_resolution && !body.operand.gives_none {
+            return Some(Rule::CumulativeEvalBodyIsScalar);
+        }
+        if body.windows_a_column && self.a_length_may_refuse() {
+            return Some(Rule::CumulativeEvalWindowReadsNoColumn);
+        }
+        let grouped = matches!(
+            context.outer(),
+            Outer::Aggregate | Outer::Having | Outer::PivotAggregate
+        ) || self.in_a_window
+            || self.element.is_some();
+        if grouped && body.reads_a_column {
+            // The aggregate of a `pivot` reads no column at all.
+            return Some(if self.in_a_pivot_aggregate() {
+                Rule::PivotAggregateReadsNoColumn
+            } else {
+                Rule::CumulativeEvalBodyReadsNoColumnInAGroup
+            });
+        }
+        // In a `select` at `min_samples=0`, Polars runs the body on every prefix. In a group or a
+        // window, the walk keeps the rule at each `min_samples`, which is stricter than Polars by
+        // design: nothing can be asked there.
+        if !body.keeps_its_dtype && (grouped || !body.runs_every_prefix) {
+            return Some(Rule::CumulativeEvalBodyKeepsItsDtype);
+        }
+        if !grouped {
+            return None;
+        }
+        let follows_a_scalar = match cur {
+            Cur::Value { result_length, .. } => *result_length == ResultLength::Scalar,
+            // Where its values are scalars, a condition is a scalar in a group or a window where
+            // its predicates are too, and where Polars may drop them.
+            Cur::Condition {
+                broadcast_length,
+                scalar,
+                values_scalar,
+                ..
+            } => {
+                broadcast_length.0 != ResultLength::Counted
+                    && *values_scalar
+                    && (*scalar || body.branches_are_one)
+            }
+            Cur::Dead => false,
+        };
+        (follows_a_scalar && self.a_length_may_refuse())
+            .then_some(Rule::CumulativeEvalFollowsNoScalarInAGroup)
+    }
+
     /// Whether the predicate of `list.filter` is a `Boolean`, and `None` where the walk does not
     /// know its dtype. A literal of no dtype is one of none: a numeric literal, and a null.
     pub(super) fn is_a_boolean(&self, body: &BodyGiven) -> Option<bool> {
@@ -446,7 +535,9 @@ impl Walker<'_> {
                     .and_then(Inner::of_class)
                     .map(|inner| ResultDtype::of_class_alone(Representative::List(inner))),
             },
-            BodyGives::Aggregated if operand.scalar_at_schema_resolution => {
+            BodyGives::Aggregated | BodyGives::ValuePerPrefix
+                if operand.scalar_at_schema_resolution =>
+            {
                 match self.dtype_of_the_body(operand) {
                     Some(dtype) => Some(ResultDtype::of_dtype(dtype)),
                     None => operand.dtype.map(ResultDtype::of_class_alone),
@@ -466,6 +557,8 @@ impl Walker<'_> {
                         .map(|inner| ResultDtype::of_class_alone(Representative::Array(inner))),
                 }
             }
+            // A body of prefixes that is no scalar is refused.
+            BodyGives::ValuePerPrefix => None,
             BodyGives::Listed | BodyGives::Aggregated | BodyGives::Arrayed => {
                 match self.dtype_of_the_body(operand) {
                     Some(dtype) => Some(ResultDtype::of_dtype(Dtype::List(Box::new(dtype)))),
@@ -530,12 +623,45 @@ fn call_holds_a_nested_cast(call: &Call) -> bool {
         .any(|held| holds_a_nested_cast(held, held.methods().len()))
 }
 
+/// Whether an `over` in `expression`, at any depth, partitions by a column of the table. Polars
+/// takes a column in `order_by` there.
+fn windows_a_column(expression: &Expression) -> bool {
+    let call_windows = |call: &Call| {
+        call.entry_id() == "Expr.over"
+            && ["partition_by", "more_exprs"]
+                .iter()
+                .filter_map(|parameter| call.argument(parameter))
+                .any(value_reads_a_column)
+            || operands(call)
+                .into_iter()
+                .chain(body_of(call))
+                .any(windows_a_column)
+    };
+    let root = match expression.root() {
+        Root::Call(root) => call_windows(root),
+        Root::Input(_) | Root::Hole => false,
+    };
+    root || expression.methods().iter().any(call_windows)
+}
+
+/// Whether an expression that `value` holds reads a column of the table.
+fn value_reads_a_column(value: &Value) -> bool {
+    match value {
+        Value::Expression(expression) => reads_a_column_of_the_table(expression),
+        Value::List(items) => items.iter().any(value_reads_a_column),
+        _ => false,
+    }
+}
+
 /// Whether a body over `body` is evaluated on the elements of a value of `dtype`: a `List` for a
-/// method of the `list` namespace and an `Array` for one of the `arr` namespace.
+/// method of the `list` namespace, an `Array` for one of the `arr` namespace and any value for
+/// `cumulative_eval`.
 pub(super) fn holds_the_elements_of(body: Body, dtype: &Dtype) -> bool {
     matches!(
         (body, dtype),
-        (Body::ListElements, Dtype::List(_)) | (Body::ArrayElements, Dtype::Array(..))
+        (Body::ListElements, Dtype::List(_))
+            | (Body::ArrayElements, Dtype::Array(..))
+            | (Body::PrefixElements, _)
     )
 }
 

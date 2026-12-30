@@ -623,7 +623,31 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "aggregated-body-is-no-constant",
-        "no document the corpus plans gives the body of `list.agg`, `arr.agg` or `arr.eval` anything but `element()`; the grids of the bodies hold each cell of it to Polars",
+        "no document the corpus plans gives the body of `list.agg`, `arr.agg` or `arr.eval` anything but `element()`, or that of `cumulative_eval` anything but `element().last()`; the grids of the bodies hold each cell of it to Polars",
+    ),
+    (
+        "cumulative-eval-body-is-scalar",
+        "no document the corpus plans gives the body of `cumulative_eval` anything but `element().last()`; the grids of `cumulative_eval` hold each cell of it to Polars",
+    ),
+    (
+        "cumulative-eval-body-reads-no-column-in-a-group",
+        "no document the corpus plans gives the body of `cumulative_eval` anything but `element().last()`; the grids of `cumulative_eval` hold each cell of it to Polars",
+    ),
+    (
+        "cumulative-eval-follows-no-scalar-in-a-group",
+        "no document the corpus plans follows a scalar with `cumulative_eval` where a group or a window evaluates it; the grids of `cumulative_eval` hold each cell of it to Polars",
+    ),
+    (
+        "cumulative-eval-min-samples-is-unsigned",
+        "no document the corpus plans gives `min_samples` of `cumulative_eval`; the grids of `cumulative_eval` hold each cell of it to Polars",
+    ),
+    (
+        "cumulative-eval-body-keeps-its-dtype",
+        "no document the corpus plans gives the body of `cumulative_eval` anything but `element().last()`; the grids of `cumulative_eval` hold each cell of it to Polars",
+    ),
+    (
+        "cumulative-eval-window-reads-no-column",
+        "no document the corpus plans gives the body of `cumulative_eval` anything but `element().last()`; the grids of `cumulative_eval` hold each cell of it to Polars",
     ),
     (
         "array-eval-body-is-length-preserving",

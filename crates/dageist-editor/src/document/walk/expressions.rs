@@ -1200,7 +1200,14 @@ impl Walker<'_> {
             self.record_a_value_without_dtype(&arguments);
             // The body is no operand of the call: it is taken out of what the call is given.
             let body = elements.as_ref().and_then(|scope| {
-                self.take_the_body(method, &mut arguments, expression, at, scope)
+                self.take_the_body(
+                    method,
+                    &mut arguments,
+                    expression,
+                    at,
+                    scope,
+                    branches_are_one,
+                )
             });
             // What a call of a body gives is a scalar where the value it follows is and the body
             // reads no column, whatever the body gives of each element.
@@ -1454,7 +1461,7 @@ impl Walker<'_> {
             if let Some(Dtype::Array(_, of_the_body)) = &made_of_the_body {
                 width = Some(*of_the_body);
             } else if let Some(body) = &body
-                && body.over == Body::ArrayElements
+                && matches!(body.over, Body::ArrayElements | Body::PrefixElements)
             {
                 // The width of the value followed is that of `arr.eval` without `as_list` alone.
                 width = width.filter(|_| body.gives == BodyGives::Arrayed && !body.as_list);
@@ -2271,10 +2278,13 @@ impl Walker<'_> {
             ) if holds_the_elements_of(body.over, followed) => {
                 of_no_class = true;
                 Cur::Value {
-                    dtype: Some(if body.over == Body::ArrayElements {
-                        Representative::Array(Inner::Int64)
-                    } else {
-                        Representative::List(Inner::Int64)
+                    dtype: Some(match body.over {
+                        Body::ArrayElements => Representative::Array(Inner::Int64),
+                        // `cumulative_eval` takes a value of every dtype.
+                        Body::PrefixElements => Representative::Int64,
+                        Body::ListElements | Body::GroupValues => {
+                            Representative::List(Inner::Int64)
+                        }
                     }),
                     result_length,
                     count,
@@ -2850,9 +2860,11 @@ impl Walker<'_> {
             .following(unit)
             // What an array method gives of its body has the width of what the body gives, and
             // not that of the value followed.
-            .following_width(
-                width.filter(|_| body.is_none_or(|body| body.over != Body::ArrayElements)),
-            )
+            .following_width(width.filter(|_| {
+                body.is_none_or(|body| {
+                    !matches!(body.over, Body::ArrayElements | Body::PrefixElements)
+                })
+            }))
             .following_fields(fields_followed.as_ref())
             .following_categories(followed_categories.as_ref())
             .with_names(&names)
@@ -2869,7 +2881,10 @@ impl Walker<'_> {
                     .or_else(|| reshaped.as_ref().map(|(result, _, _)| result)),
             )
             .giving_the_value_of_a_body(body.is_some_and(|body| {
-                body.gives == BodyGives::Aggregated && body.operand.scalar_at_schema_resolution
+                matches!(
+                    body.gives,
+                    BodyGives::Aggregated | BodyGives::ValuePerPrefix
+                ) && body.operand.scalar_at_schema_resolution
             }))
             .rolled(rolled_result.as_ref().map(|result| RolledResult {
                 result,

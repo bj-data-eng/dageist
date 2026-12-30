@@ -326,6 +326,18 @@ hint = "cumulative sum"
 name = "reverse"
 hint = "reverse the operation"
 
+[entries."Expr.cumulative_eval"]
+name = "cumulative_eval"
+hint = "value of an expression over each growing prefix of the values"
+
+[entries."Expr.cumulative_eval".parameters.expr]
+name = "expr"
+hint = "expression that gives one value of each prefix, read with element()"
+
+[entries."Expr.cumulative_eval".parameters.min_samples]
+name = "min_samples"
+hint = "values that are not null a prefix must hold before the expression is evaluated on it"
+
 [entries."Expr.degrees"]
 name = "degrees"
 hint = "angle in degrees, from radians"

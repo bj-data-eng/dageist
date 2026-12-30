@@ -18,8 +18,8 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::binning::bin_parameter;
 use dageist_catalog::{
-    Applies, BodyGives, Counting, Decay, EXPR_ROLLING, Entry, Kind, ListItems, ParameterDefault,
-    Shape as ParamShape, ValueType,
+    Applies, Body, BodyGives, Counting, Decay, EXPR_ROLLING, Entry, Kind, ListItems,
+    ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
     self, After, Chosen, ConditionState, Fields, InsertionPoint, StructArgument,
@@ -2616,12 +2616,14 @@ impl Gen<'_> {
         (call(id, given), operands)
     }
 
-    /// The body of a call that follows a list or an array of the class the call is drawn after:
+    /// The body over `over` of a call that follows a value of the class the call is drawn after:
     /// most often of its elements alone, drawn as the aggregate of a `pivot` is, and now and then
-    /// of a column of the table too, drawn as an aggregate of a group by is.
-    fn body(&mut self, depth: usize) -> Built {
-        let element = match self.following {
-            Some(Representative::List(inner) | Representative::Array(inner)) => inner.class(),
+    /// of a column of the table too, drawn as an aggregate of a group by is. The elements of a
+    /// prefix are the values that the call follows.
+    fn body(&mut self, over: Body, depth: usize) -> Built {
+        let element = match (over, self.following) {
+            (Body::PrefixElements, Some(followed)) => followed,
+            (_, Some(Representative::List(inner) | Representative::Array(inner))) => inner.class(),
             _ => self.receiver,
         };
         let (context, receiver) = (self.context, self.receiver);
@@ -3065,11 +3067,20 @@ impl Gen<'_> {
             let name = parameter.name();
             // A body is no operand, and no class of it is told to the offer. The predicate of
             // `list.filter` is most often one that is a `Boolean`.
-            if parameter.body().is_some() {
-                let mut body = self.body(depth).expression;
-                if parameter.body_gives() == BodyGives::Filtered && !self.draw.chance(10) {
+            if let Some(over) = parameter.body() {
+                let mut body = self.body(over, depth).expression;
+                // The predicate of `list.filter` is a `Boolean`, and the body of
+                // `cumulative_eval` a scalar, most often.
+                let ended = match parameter.body_gives() {
+                    BodyGives::Filtered => Some("Expr.is_not_null"),
+                    BodyGives::ValuePerPrefix => Some("Expr.last"),
+                    BodyGives::Listed | BodyGives::Aggregated | BodyGives::Arrayed => None,
+                };
+                if let Some(ending) = ended
+                    && !self.draw.chance(10)
+                {
                     let mut methods = body.methods().to_vec();
-                    methods.push(call("Expr.is_not_null", Vec::new()));
+                    methods.push(call(ending, Vec::new()));
                     body = Expression::from_parts(body.root().clone(), methods);
                 }
                 given.push((name, Value::Expression(body)));

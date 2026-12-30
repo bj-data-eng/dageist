@@ -3242,6 +3242,14 @@ fn receivers_the_rule_refuses() -> Vec<String> {
 fn known_of_literal_receivers() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::Unbuildable,
+            Pattern::new().starts("receiver", "Expr.cumulative_eval"),
+            "the harness holds the cell back: `cumulative_eval` of a literal is not asked of \
+             Polars in a group or a window, where a call that reads it can read past the end of a \
+             buffer (#612)",
+        )
+        .saying("once for each element"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("receiver", "a list literal cast and named")

@@ -159,7 +159,9 @@ impl Walker<'_> {
             let outside = body.map(|body| {
                 let scope = match body {
                     Body::GroupValues => Some(self.scope_of_a_pivot_aggregate()),
-                    Body::ListElements | Body::ArrayElements => elements.cloned(),
+                    Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
+                        elements.cloned()
+                    }
                 };
                 std::mem::replace(&mut self.element, scope)
             });
@@ -275,11 +277,15 @@ impl Walker<'_> {
                     self.value(entry, parameter, held, found)?;
                     self.path.pop();
                     // A constraint stands for the comparison of its column with its value,
-                    // which is a scalar only where the key is known to pick no column.
+                    // which is a scalar only where the key is known to pick no column, and in a
+                    // body over the elements, where the column is the value of the row, where the
+                    // value is one.
                     if parameter == "constraints" {
                         let compares_nothing = picks_no_column(key, self.against());
+                        let of_a_row = self.in_a_body_of_elements();
                         for (_, operand) in &mut found[before..] {
-                            operand.scalar_at_schema_resolution = compares_nothing;
+                            operand.scalar_at_schema_resolution =
+                                compares_nothing || of_a_row && operand.scalar_at_schema_resolution;
                         }
                     }
                     self.pair_key = None;

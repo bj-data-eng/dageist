@@ -200,6 +200,10 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(_) if parameter.body() == Some(Body::ArrayElements) => {
                     expression_arg(element())
                 }
+                // `cumulative_eval` takes a body that is a scalar.
+                Kind::Expression(_) if parameter.body() == Some(Body::PrefixElements) => {
+                    expression_arg(element().last())
+                }
                 // `by` of `dt.offset_by` is a duration string; anything else is compared with,
                 // or taken from, a column of the table.
                 Kind::Expression(&[Dtypes::String]) => expression_arg(lit("1d")),

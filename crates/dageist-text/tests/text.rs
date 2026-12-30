@@ -1716,6 +1716,8 @@ fn a_body_is_written_as_an_expression_and_a_literal_alone_is_refused_there() {
         "lf.with_columns(pl.col(\"v\").arr.eval(pl.element().add(1)))\n",
         "lf.with_columns(pl.col(\"v\").arr.eval(pl.element().sum(), as_list=True))\n",
         "lf.with_columns(pl.col(\"v\").arr.agg(pl.element().sum()))\n",
+        "lf.with_columns(pl.col(\"n\").cumulative_eval(pl.element().sum()))\n",
+        "lf.with_columns(pl.col(\"n\").cumulative_eval(pl.element().last(), min_samples=0))\n",
     ] {
         let document = read(text, TimeZonePolicy::Validate).expect("read");
         assert_eq!(write(&document).expect("written"), text);
@@ -1727,6 +1729,7 @@ fn a_body_is_written_as_an_expression_and_a_literal_alone_is_refused_there() {
         ("list.filter", 41),
         ("arr.eval", 38),
         ("arr.agg", 37),
+        ("cumulative_eval", 45),
     ] {
         for (written, width) in [("1", 1), ("1.5", 3), ("True", 4)] {
             refused(

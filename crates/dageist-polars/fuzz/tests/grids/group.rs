@@ -1552,6 +1552,14 @@ pub(super) fn predicates_known() -> Vec<Known<Kind>> {
             ["the first, Expr.interpolate", "the values, Expr.interpolate"],
         )),
         Known::new(
+            Kind::Unbuildable,
+            Pattern::new().has_one_of("predicate", ["Expr.cumulative_eval"]),
+            "the harness holds the cell back: `cumulative_eval` of a literal or of a value that a \
+             group reduces to one is not asked of Polars in a group, where a call that reads it can \
+             read past the end of a buffer (#612)",
+        )
+        .saying("once for each element"),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("predicate", "a null of"),
             "Polars can cast an all-null result to Boolean; the walk loses the known null \

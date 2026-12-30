@@ -1,5 +1,6 @@
 //! Whether the body of a call that gives one value or one `List` for each part may be one that
-//! Polars evaluates once for each element of the parts instead.
+//! Polars evaluates once for each element of the parts instead, or gives one value of for the whole
+//! column.
 //!
 //! Polars evaluates a body that is elementwise, a scalar and reads no column of the table once for
 //! each element, as `lit(1)` is. A call that gives the value of a scalar body for each sub-list, as
@@ -7,6 +8,13 @@
 //! memory that nothing wrote. On such a body of `arr.agg`, and of `arr.eval` with `as_list`, Polars
 //! panics where an array is not null. The judge reads the structure of the body alone, so that the
 //! walk, which may not know a dtype, and the engine, which builds the step, say the same.
+//!
+//! `cumulative_eval` evaluates its body on each prefix of the values as on a group. A body that
+//! reads nothing of the prefix gives one value for the whole column, which Polars takes for the
+//! whole result at `min_samples=0`, and reads past the end of a buffer for on groups. There an
+//! aggregation of a constant is one value too, and the partitions of a window order no value of it,
+//! so the judge takes an aggregation to vary only where the value that it follows does, and `corr`
+//! and `cov` only where an operand does.
 //!
 //! A body is not constant where a part that Polars evaluates reads the element or `len`, or
 //! aggregates, or where the body reads a column. A key that only orders a value is no part of it,
@@ -51,6 +59,27 @@ use dageist_engine_contract::{Call, Dtype, Expression, Root, TimeUnit, Value};
 use crate::allowed::is_a_pattern;
 use crate::{AGGREGATIONS, BodyGives, Comparison, Kind, entry};
 
+/// What an aggregation of a constant gives in a body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Aggregated {
+    /// One value for each part, as in a body of a list or an array.
+    ForEachPart,
+    /// One value for the whole column, as in a body of `cumulative_eval`.
+    ForTheColumn,
+}
+
+impl Aggregated {
+    /// What it gives in the body of `call`.
+    fn in_a_body_of(call: &Call) -> Self {
+        match entry(call.entry_id()).and_then(crate::Entry::body_parameter) {
+            Some((parameter, _)) if parameter.body_gives() == BodyGives::ValuePerPrefix => {
+                Self::ForTheColumn
+            }
+            _ => Self::ForEachPart,
+        }
+    }
+}
+
 /// The calls that a count can come from. Polars decides a comparison of the counts that `len` and
 /// `null_count` make, and it makes `null_count` of the sum of `is_null` or `is_not_null`. It makes
 /// those two of `eq_missing` and `ne_missing` with a null.
@@ -64,8 +93,8 @@ const COUNT_SOURCES: [&str; 6] = [
 ];
 
 /// Whether `call` refuses a body that [may be constant](may_be_constant): a call that gives the
-/// value of a scalar body for each sub-list or sub-array, as `list.agg` and `arr.agg` do, and
-/// `arr.eval` with `as_list`.
+/// value of a scalar body for each sub-list or sub-array, as `list.agg` and `arr.agg` do,
+/// `arr.eval` with `as_list`, and `cumulative_eval` with `min_samples=0`.
 #[must_use]
 pub fn refuses_a_constant_body(call: &Call) -> bool {
     let Some((parameter, _)) = entry(call.entry_id()).and_then(crate::Entry::body_parameter) else {
@@ -74,6 +103,9 @@ pub fn refuses_a_constant_body(call: &Call) -> bool {
     match parameter.body_gives() {
         BodyGives::Aggregated => true,
         BodyGives::Arrayed => is_given_as_list(call),
+        BodyGives::ValuePerPrefix => {
+            matches!(call.argument("min_samples"), Some(Value::Integer(0)))
+        }
         BodyGives::Listed | BodyGives::Filtered => false,
     }
 }
@@ -84,11 +116,30 @@ pub fn is_given_as_list(call: &Call) -> bool {
     matches!(call.argument("as_list"), Some(Value::Boolean(Some(true))))
 }
 
-/// Whether Polars may evaluate `body` once for each element of the parts, and not once for each
-/// part: see the [module](self).
+/// Whether `call` is given a body that it refuses as constant: it [refuses
+/// one](refuses_a_constant_body), and its body may give one value where it is to give one for each
+/// part, or one for each element where it is to give one for each part: see the [module](self).
+#[must_use]
+pub fn is_given_a_constant_body(call: &Call) -> bool {
+    let body = entry(call.entry_id())
+        .and_then(crate::Entry::body_parameter)
+        .and_then(|(parameter, _)| call.argument(parameter.name()));
+    refuses_a_constant_body(call)
+        && matches!(body, Some(Value::Expression(body))
+            if is_constant_as(body, Aggregated::in_a_body_of(call)))
+}
+
+/// Whether Polars may evaluate `body`, that of a list or an array, once for each element of the
+/// parts, and not once for each part: see the [module](self).
 #[must_use]
 pub fn may_be_constant(body: &Expression) -> bool {
-    may_leave_no_column(body) || !(reads_a_column(body) || Seen::of(body).varies)
+    is_constant_as(body, Aggregated::ForEachPart)
+}
+
+/// Whether `body` may be constant where an aggregation of a constant gives `aggregated`.
+fn is_constant_as(body: &Expression, aggregated: Aggregated) -> bool {
+    may_leave_no_column(body)
+        || !(reads_a_column(body, aggregated) || Seen::of(body, aggregated).varies)
 }
 
 /// What the judge sees of an expression after one of its calls.
@@ -264,7 +315,7 @@ fn literal_of(call: &Call) -> Option<Literal<'_>> {
 }
 
 /// The expressions that `value` holds, alone, in a list or in pairs.
-fn expressions<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
+pub(crate) fn expressions<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
     match value {
         Value::Expression(expression) => found.push(expression),
         Value::List(items) => items.iter().for_each(|item| expressions(item, found)),
@@ -295,8 +346,9 @@ fn is_an_order_key(call: &Call, parameter: &str) -> bool {
 
 /// What the call is given for each parameter: what Polars sees of each expression, and of each
 /// value written alone, which is a literal. A body is left out, as it reads the elements of its
-/// own parts, and so are the keys that only order a value.
-fn given(call: &Call) -> Vec<(&str, Seen<'_>)> {
+/// own parts, and so are the keys that only order a value, and in a body of `cumulative_eval` the
+/// partitions of a window.
+fn given(call: &Call, aggregated: Aggregated) -> Vec<(&str, Seen<'_>)> {
     let entry = entry(call.entry_id());
     let mut found = Vec::new();
     for argument in call.arguments() {
@@ -304,6 +356,9 @@ fn given(call: &Call) -> Vec<(&str, Seen<'_>)> {
         if parameter.is_some_and(|parameter| {
             parameter.body().is_some() || !matches!(parameter.kind(), Kind::Expression(_))
         }) || is_an_order_key(call, argument.parameter())
+            || aggregated == Aggregated::ForTheColumn
+                && call.entry_id() == "Expr.over"
+                && matches!(argument.parameter(), "partition_by" | "more_exprs")
         {
             continue;
         }
@@ -325,10 +380,10 @@ fn given(call: &Call) -> Vec<(&str, Seen<'_>)> {
             value => {
                 let mut held = Vec::new();
                 expressions(value, &mut held);
-                found.extend(
-                    held.into_iter()
-                        .map(|expression| (argument.parameter(), Seen::of(expression))),
-                );
+                found
+                    .extend(held.into_iter().map(|expression| {
+                        (argument.parameter(), Seen::of(expression, aggregated))
+                    }));
             }
         }
     }
@@ -375,9 +430,9 @@ fn is_taken_out(call: &Call) -> bool {
 }
 
 impl<'a> Seen<'a> {
-    fn of(expression: &'a Expression) -> Self {
+    fn of(expression: &'a Expression, aggregated: Aggregated) -> Self {
         let root = match expression.root() {
-            Root::Call(call) => Self::of_the_root(call),
+            Root::Call(call) => Self::of_the_root(call, aggregated),
             // A connected value or list is a literal of the value it is given.
             Root::Input(_) => Self::default(),
             // A step with a hole is not built.
@@ -386,23 +441,24 @@ impl<'a> Seen<'a> {
                 ..Self::default()
             },
         };
-        expression.methods().iter().fold(root, Self::after)
+        expression
+            .methods()
+            .iter()
+            .fold(root, |seen, method| seen.after(method, aggregated))
     }
 
-    fn of_the_root(call: &'a Call) -> Self {
+    fn of_the_root(call: &'a Call, aggregated: Aggregated) -> Self {
         let element = is_the_element(call);
+        // `corr` and `cov` aggregate whatever they are given.
+        let aggregates_its_operands = aggregated == Aggregated::ForEachPart
+            && matches!(call.entry_id(), "polars.corr" | "polars.cov");
         let varies = element
+            || aggregates_its_operands
             || matches!(
                 call.entry_id(),
-                "polars.col"
-                    | "polars.corr"
-                    | "polars.cov"
-                    | "polars.first"
-                    | "polars.last"
-                    | "polars.len"
-                    | "polars.nth"
+                "polars.col" | "polars.first" | "polars.last" | "polars.len" | "polars.nth"
             )
-            || given(call).iter().any(|(_, seen)| seen.varies);
+            || given(call, aggregated).iter().any(|(_, seen)| seen.varies);
         Self {
             varies,
             per_element: element,
@@ -413,16 +469,16 @@ impl<'a> Seen<'a> {
         }
     }
 
-    fn after(self, method: &'a Call) -> Self {
+    fn after(self, method: &'a Call, aggregated: Aggregated) -> Self {
         let count = self.count || holds_a_count_source(method);
         Self {
             count,
-            ..self.after_call(method)
+            ..self.after_call(method, aggregated)
         }
     }
 
     /// What `method` gives of `self`, apart from whether it may be a count.
-    fn after_call(self, method: &'a Call) -> Self {
+    fn after_call(self, method: &'a Call, aggregated: Aggregated) -> Self {
         let id = method.entry_id();
         if is_taken_out(method) {
             return self;
@@ -445,12 +501,13 @@ impl<'a> Seen<'a> {
                 ..self
             };
         }
-        let given = given(method);
+        let given = given(method, aggregated);
         let varies = self.varies || given.iter().any(|(_, seen)| seen.varies);
         // `implode` of a literal is folded into a literal, so it aggregates nothing.
         if AGGREGATIONS.contains(&id) {
             return Self {
-                varies: self.varies || id != "Expr.implode",
+                varies: self.varies
+                    || aggregated == Aggregated::ForEachPart && id != "Expr.implode",
                 ..Self::default()
             };
         }
@@ -568,7 +625,7 @@ fn decides_a_count(comparison: Comparison, count: Seen<'_>, literal: Seen<'_>) -
 
 /// Whether `test` holds for `call` or for a call that one of its arguments holds, a body among
 /// them, at any depth.
-fn any_call(expression: &Expression, test: &dyn Fn(&Call, bool) -> bool) -> bool {
+pub(crate) fn any_call(expression: &Expression, test: &dyn Fn(&Call, bool) -> bool) -> bool {
     let holds = |call: &Call, is_the_root: bool| {
         test(call, is_the_root)
             || call.arguments().iter().any(|argument| {
@@ -600,20 +657,55 @@ fn holds_a_count_source(call: &Call) -> bool {
 
 /// Whether `expression` reads a column of the table, at any depth, which keeps Polars from
 /// evaluating a scalar body once for each element, whatever it rewrites the body to.
-fn reads_a_column(expression: &Expression) -> bool {
-    any_call(expression, &|call, is_the_root| {
-        let constrains = matches!(
-            call.argument("constraints"),
-            Some(Value::Pairs(pairs)) if !pairs.is_empty()
-        );
-        let selects = is_the_root
-            && !is_the_element(call)
-            && matches!(
-                call.entry_id(),
-                "polars.col" | "polars.first" | "polars.last" | "polars.nth"
-            );
-        constrains || selects
-    })
+fn reads_a_column(expression: &Expression, aggregated: Aggregated) -> bool {
+    let reads = |call: &Call, is_the_root: bool| {
+        constrains(call)
+            || is_the_root
+                && !is_the_element(call)
+                && matches!(
+                    call.entry_id(),
+                    "polars.col" | "polars.first" | "polars.last" | "polars.nth"
+                )
+    };
+    match aggregated {
+        Aggregated::ForEachPart => any_call(expression, &reads),
+        // In a body of `cumulative_eval`, a column that only orders a value or partitions a window
+        // makes nothing vary.
+        Aggregated::ForTheColumn => any_call_outside_keys(expression, &reads),
+    }
+}
+
+/// [`any_call`], in which the keys that order a value and the partitions of a window are left out.
+fn any_call_outside_keys(expression: &Expression, test: &dyn Fn(&Call, bool) -> bool) -> bool {
+    let holds = |call: &Call, is_the_root: bool| {
+        test(call, is_the_root)
+            || call.arguments().iter().any(|argument| {
+                let parameter = argument.parameter();
+                if is_an_order_key(call, parameter)
+                    || call.entry_id() == "Expr.over"
+                        && matches!(parameter, "partition_by" | "more_exprs")
+                {
+                    return false;
+                }
+                let mut held = Vec::new();
+                expressions(argument.value(), &mut held);
+                held.into_iter()
+                    .any(|expression| any_call_outside_keys(expression, test))
+            })
+    };
+    let root = match expression.root() {
+        Root::Call(call) => holds(call, true),
+        Root::Input(_) | Root::Hole => false,
+    };
+    root || expression.methods().iter().any(|call| holds(call, false))
+}
+
+/// Whether `call` is given constraints, each of which compares a column of the table.
+pub(crate) fn constrains(call: &Call) -> bool {
+    matches!(
+        call.argument("constraints"),
+        Some(Value::Pairs(pairs)) if !pairs.is_empty()
+    )
 }
 
 /// Whether `expression` holds, at any depth, a selection that can leave no column: `all`,

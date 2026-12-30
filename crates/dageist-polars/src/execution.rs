@@ -5,8 +5,8 @@ use std::sync::Arc;
 use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{JOIN_WHERE, durations, join_where_suffix, patterns};
 use dageist_catalog::{
-    Body, BodyGives, EXPR_ROLLING, Entry, Finish, GroupValues, Kind, Parameter, may_be_constant,
-    refuses_a_constant_body,
+    Body, BodyGives, EXPR_ROLLING, Entry, Finish, GroupValues, Kind, Parameter,
+    is_given_a_constant_body,
 };
 use dageist_engine_contract::polars::{DurationUse, QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
@@ -29,7 +29,7 @@ use crate::catalog::{
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
-use crate::plan_check::evaluates_a_body_for_each_element;
+use crate::plan_check::{accumulates_a_scalar_in_a_group, evaluates_a_body_for_each_element};
 use crate::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
 use crate::values::first_values_of_column;
 
@@ -432,9 +432,9 @@ fn run_step_with_schema(
     let mut result = read_schema(&mut frame)
         .map(|schema| (frame, schema))
         .map_err(|error| builder.polars_refusal(error));
-    // The plan of a step that holds a `list.agg`, an `arr.agg` or an `arr.eval` is checked before
-    // anything evaluates it: see [`evaluates_a_body_for_each_element`], which carries the memory
-    // safety of the rule.
+    // The plan of a step that holds a `list.agg`, an `arr.agg`, an `arr.eval` or a
+    // `cumulative_eval` is checked before anything evaluates it: see
+    // [`evaluates_a_body_for_each_element`], which carries the memory safety of the rule.
     if let Ok((built, _)) = &result {
         let bodies = checked_bodies(step);
         if !bodies.is_empty() {
@@ -443,7 +443,7 @@ fn run_step_with_schema(
                 Ok(true) => {
                     // The plan does not say which call of the step the body is of.
                     let location = match bodies.as_slice() {
-                        [path] => path.iter().cloned().fold(base.clone(), Location::then),
+                        [(path, _)] => path.iter().cloned().fold(base.clone(), Location::then),
                         _ => base.clone(),
                     };
                     result = Err(StepRefusal::new(
@@ -455,6 +455,27 @@ fn run_step_with_schema(
                 }
                 Err(error) => result = Err(builder.polars_refusal(error)),
             }
+        }
+    }
+    // A `cumulative_eval` of a scalar that a group evaluates can read past the end of a buffer,
+    // so the plan is checked for one, whatever the walk could tell of the value: see
+    // [`accumulates_a_scalar_in_a_group`].
+    if let Ok((built, _)) = &result
+        && checked_bodies(step)
+            .iter()
+            .any(|(_, gives)| *gives == BodyGives::ValuePerPrefix)
+    {
+        match accumulates_a_scalar_in_a_group(built) {
+            Ok(false) => {}
+            Ok(true) => {
+                result = Err(StepRefusal::new(
+                    base.clone(),
+                    RunCause::NotAllowed(allowed::rule_refusal(
+                        Rule::CumulativeEvalFollowsNoScalarInAGroup,
+                    )),
+                ));
+            }
+            Err(error) => result = Err(builder.polars_refusal(error)),
         }
     }
     let mut written = Vec::new();
@@ -487,9 +508,9 @@ const CHECKED_VARIANTS: [EvalVariant; 5] = [
     EvalVariant::Cumulative { min_samples: 0 },
 ];
 
-/// The path from a step to each body whose plan is checked, at any depth: those of `list.agg`,
-/// `arr.agg` and `arr.eval`.
-fn checked_bodies(step: &AllowedStep<'_>) -> Vec<Vec<Segment>> {
+/// The path from a step to each body whose plan is checked, at any depth, and what its call makes
+/// of it: those of `list.agg`, `arr.agg`, `arr.eval` and `cumulative_eval`.
+fn checked_bodies(step: &AllowedStep<'_>) -> Vec<(Vec<Segment>, BodyGives)> {
     let mut found = Vec::new();
     let mut path = Vec::new();
     bodies_of_a_call(step.call, &mut path, &mut found);
@@ -501,27 +522,34 @@ fn checked_bodies(step: &AllowedStep<'_>) -> Vec<Vec<Segment>> {
     found
 }
 
-fn bodies_of_a_call(call: &Call, path: &mut Vec<Segment>, found: &mut Vec<Vec<Segment>>) {
+fn bodies_of_a_call(
+    call: &Call,
+    path: &mut Vec<Segment>,
+    found: &mut Vec<(Vec<Segment>, BodyGives)>,
+) {
     let entry = dageist_catalog::entry(call.entry_id());
     for argument in call.arguments() {
         path.push(Segment::Parameter(argument.parameter().to_owned()));
-        if entry
+        if let Some(gives) = entry
             .and_then(|entry| entry.parameter(argument.parameter()))
-            .is_some_and(|parameter| {
-                matches!(
-                    parameter.body_gives(),
-                    BodyGives::Aggregated | BodyGives::Arrayed
-                )
-            })
+            .map(Parameter::body_gives)
+            && matches!(
+                gives,
+                BodyGives::Aggregated | BodyGives::Arrayed | BodyGives::ValuePerPrefix
+            )
         {
-            found.push(path.clone());
+            found.push((path.clone(), gives));
         }
         bodies_of_a_value(argument.value(), path, found);
         path.pop();
     }
 }
 
-fn bodies_of_a_value(value: &Value, path: &mut Vec<Segment>, found: &mut Vec<Vec<Segment>>) {
+fn bodies_of_a_value(
+    value: &Value,
+    path: &mut Vec<Segment>,
+    found: &mut Vec<(Vec<Segment>, BodyGives)>,
+) {
     let mut under = |segment: Segment, value: &Value, path: &mut Vec<Segment>| {
         path.push(segment);
         bodies_of_a_value(value, path, found);
@@ -1096,7 +1124,7 @@ impl Builder<'_> {
         let table = self.probe.as_ref()?.clone().collect_schema().ok()?;
         match body {
             Body::GroupValues => ElementScope::of_the_groups(entry, call, &table),
-            Body::ListElements | Body::ArrayElements => {
+            Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
                 Some(ElementScope::of_the_elements(body, receivers, table))
             }
         }
@@ -1121,9 +1149,8 @@ impl Builder<'_> {
             // walk every call. The check of the plan below holds what this judge cannot follow.
             let parameter = entry.parameter(argument.parameter());
             if parameter.is_some_and(|parameter| parameter.body().is_some())
-                && refuses_a_constant_body(call)
                 && asks_the_judge()
-                && matches!(argument.value(), Value::Expression(body) if may_be_constant(body))
+                && is_given_a_constant_body(call)
             {
                 return self.stop(RunCause::NotAllowed(allowed::rule_refusal(
                     Rule::AggregatedBodyIsNoConstant,
@@ -2211,6 +2238,104 @@ mod tests {
             let outcome = resolved(&call, &[], false);
             assert!(!outcome.contains("NotAllowed"), "{outcome}");
         }
+    }
+
+    /// `cumulative_eval(body)`, with `min_samples` where it is given, after `before` of the column
+    /// `k`.
+    fn accumulated(before: Vec<Call>, body: Value, min_samples: Option<i64>) -> Value {
+        let mut arguments = vec![("expr", body)];
+        if let Some(samples) = min_samples {
+            arguments.push(("min_samples", Value::Integer(samples)));
+        }
+        let mut methods = before;
+        methods.push(call_of("Expr.cumulative_eval", arguments));
+        let column = vec![("name", Value::Columns(vec!["k".to_owned()]))];
+        expression_of("polars.col", column, methods)
+    }
+
+    #[test]
+    fn a_constant_body_of_cumulative_eval_is_refused_by_the_plan_of_its_step() {
+        let element = |method: &'static str| {
+            expression_of(
+                "polars.element",
+                Vec::new(),
+                vec![call_of(method, Vec::new())],
+            )
+        };
+        let constant = || literal_of(Value::Integer(1), None);
+        // The judge of the builder is passed, so that the check of the plan alone answers. The
+        // schema is resolved, and nothing is evaluated.
+        for (body, min_samples, refused) in [
+            (constant(), Some(0), true),
+            (constant(), None, false),
+            (element("Expr.last"), Some(0), false),
+        ] {
+            let call = select_of(accumulated(Vec::new(), body, min_samples));
+            let outcome = resolved_past_the_judge(&call, &[]);
+            assert_eq!(
+                outcome.contains("AggregatedBodyIsNoConstant"),
+                refused,
+                "{min_samples:?}: {outcome}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_scalar_before_cumulative_eval_is_refused_in_a_group_by_the_plan_of_its_step() {
+        let summed = || {
+            expression_of(
+                "polars.element",
+                Vec::new(),
+                vec![call_of("Expr.sum", Vec::new())],
+            )
+        };
+        let first = || vec![call_of("Expr.first", Vec::new())];
+        let by = call_of(
+            "LazyFrame.group_by",
+            vec![(
+                "by",
+                Value::List(vec![expression_of(
+                    "polars.col",
+                    vec![("name", Value::Columns(vec!["k".to_owned()]))],
+                    Vec::new(),
+                )]),
+            )],
+        );
+        // The schema is resolved, and nothing is evaluated.
+        // The column of the aggregate takes another name than the key.
+        let named = |item: Value| {
+            let Value::Expression(expression) = item else {
+                unreachable!()
+            };
+            let mut methods = expression.methods().to_vec();
+            methods.push(call_of(
+                "Expr.alias",
+                vec![("name", Value::String("r".to_owned()))],
+            ));
+            Value::Expression(Expression::from_parts(expression.root().clone(), methods))
+        };
+        for (before, refused) in [(first(), true), (Vec::new(), false)] {
+            let agg = call_of(
+                "LazyGroupBy.agg",
+                vec![(
+                    "aggs",
+                    Value::List(vec![named(accumulated(before, summed(), None))]),
+                )],
+            );
+            let outcome = resolved(&by, std::slice::from_ref(&agg), false);
+            assert!(
+                !outcome.contains("SchemaResolution(EngineError"),
+                "{outcome}"
+            );
+            assert_eq!(
+                outcome.contains("CumulativeEvalFollowsNoScalarInAGroup"),
+                refused,
+                "{outcome}"
+            );
+        }
+        let selected = select_of(accumulated(first(), summed(), None));
+        let outcome = resolved(&selected, &[], false);
+        assert!(!outcome.contains("NotAllowed"), "{outcome}");
     }
 
     #[test]

@@ -55,14 +55,14 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                 // `Date` or a `Datetime` counts in.
                 Kind::Duration => Argument::Duration("2d".to_owned()),
                 Kind::Field => Argument::Field("x".to_owned()),
-                // A body that every list takes: its elements as they are, and for the predicate of
-                // `list.filter`, which is a `Boolean`, a test that each dtype takes.
+                // A body that every list takes: its elements as they are, for the predicate of
+                // `list.filter`, which is a `Boolean`, a test that each dtype takes, and for the
+                // body of `cumulative_eval`, which is a scalar, the last value of the prefix.
                 Kind::Expression(_) if parameter.body().is_some() => {
-                    let filtered = parameter.body_gives() == dageist_catalog::BodyGives::Filtered;
-                    Argument::Expression(if filtered {
-                        element().is_not_null()
-                    } else {
-                        element()
+                    Argument::Expression(match parameter.body_gives() {
+                        dageist_catalog::BodyGives::Filtered => element().is_not_null(),
+                        dageist_catalog::BodyGives::ValuePerPrefix => element().last(),
+                        _ => element(),
                     })
                 }
                 Kind::Value(dageist_catalog::ValueType::String) => match parameter.shape() {
