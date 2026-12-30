@@ -1407,6 +1407,7 @@ pub dageist_engine_contract::Root::Call(dageist_engine_contract::Call)
 pub dageist_engine_contract::Root::Hole
 pub dageist_engine_contract::Root::Input(alloc::string::String)
 pub enum dageist_engine_contract::Rule
+pub dageist_engine_contract::Rule::AggregatedBodyIsNoConstant
 pub dageist_engine_contract::Rule::AliasIsNoJoinKey
 pub dageist_engine_contract::Rule::AlignSharedColumnsAreKeys
 pub dageist_engine_contract::Rule::AlignTakesACommonColumn
@@ -1508,6 +1509,7 @@ pub dageist_engine_contract::Rule::KeyFlagsAreOneForEachKey
 pub dageist_engine_contract::Rule::KeyIsElementwise
 pub dageist_engine_contract::Rule::KeyMatchesTheValues
 pub dageist_engine_contract::Rule::LineTerminatorEndsARow
+pub dageist_engine_contract::Rule::ListFilterPredicateIsBoolean
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MatchedColumnCastsToItsDtype
@@ -1598,7 +1600,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 190]
+pub const dageist_engine_contract::Rule::ALL: [Self; 192]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

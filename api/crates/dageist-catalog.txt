@@ -769,6 +769,10 @@ pub dageist_catalog::AsManyAs::TheReceiver
 pub enum dageist_catalog::Body
 pub dageist_catalog::Body::GroupValues
 pub dageist_catalog::Body::ListElements
+pub enum dageist_catalog::BodyGives
+pub dageist_catalog::BodyGives::Aggregated
+pub dageist_catalog::BodyGives::Filtered
+pub dageist_catalog::BodyGives::Listed
 pub enum dageist_catalog::Comparison
 pub dageist_catalog::Comparison::AtLeast
 pub dageist_catalog::Comparison::AtMost
@@ -1084,6 +1088,7 @@ impl dageist_catalog::Parameter
 pub const fn dageist_catalog::Parameter::adapts_to_numeric_only(&self) -> bool
 pub const fn dageist_catalog::Parameter::as_many_as(&self) -> core::option::Option<dageist_catalog::AsManyAs>
 pub const fn dageist_catalog::Parameter::body(&self) -> core::option::Option<dageist_catalog::Body>
+pub const fn dageist_catalog::Parameter::body_gives(&self) -> dageist_catalog::BodyGives
 pub const fn dageist_catalog::Parameter::broadcasts(&self) -> bool
 pub const fn dageist_catalog::Parameter::broadcasts_in_a_window(&self) -> bool
 pub const fn dageist_catalog::Parameter::casts(&self) -> &'static [&'static str]
@@ -1115,6 +1120,7 @@ pub const fn dageist_catalog::Parameter::takes_none(&self) -> bool
 pub const fn dageist_catalog::Parameter::unread_dtypes(&self) -> &'static [dageist_catalog::UnreadDtype]
 pub const fn dageist_catalog::Parameter::variadic(&self) -> core::option::Option<dageist_catalog::Variadic>
 pub const fn dageist_catalog::Parameter::writes(&self) -> dageist_catalog::Writes
+pub const dageist_catalog::AGGREGATIONS: [&str; 45]
 pub const dageist_catalog::EXPR_ROLLING: &str
 pub trait dageist_catalog::ArgumentValue: core::marker::Sized
 pub fn dageist_catalog::ArgumentValue::is_null(&self) -> bool
@@ -1128,6 +1134,7 @@ pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire:
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]
+pub fn dageist_catalog::may_be_constant(body: &dageist_engine_contract::call::Expression) -> bool
 pub fn dageist_catalog::omitted_forms() -> &'static [dageist_catalog::OmittedForm]
 pub fn dageist_catalog::parses_strings_to_temporal(entry: &str) -> bool
 pub fn dageist_catalog::python_repr(number: f64) -> alloc::string::String
