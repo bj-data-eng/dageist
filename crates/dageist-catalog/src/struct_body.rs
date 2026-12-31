@@ -160,11 +160,8 @@ pub fn reads_the_rows(item: &Expression) -> bool {
 fn reads(expression: &Expression, in_a_body_of_elements: bool) -> bool {
     let root = match expression.root() {
         Root::Call(root) => {
-            // `first` of names is no element: it reads the columns that it names.
             let of_the_rows = ROOTS_OF_THE_ROWS.contains(&root.entry_id())
-                && !(in_a_body_of_elements
-                    && crate::constant_body::is_the_element(root)
-                    && !reads_one_value_of_each_named_column(root));
+                && !(in_a_body_of_elements && crate::constant_body::is_the_element(root));
             of_the_rows || call_reads(root, in_a_body_of_elements)
         }
         Root::Input(_) | Root::Hole => false,
@@ -299,23 +296,12 @@ enum Shape {
 }
 
 /// Whether `root` reads the first or the last value of each column that it names, or whether each
-/// holds a value, which is one value and no column. `first`, `last` and `all` take their names as
-/// a list, so the names stand at any depth of an argument.
+/// holds a value, which is one value and no column.
 pub(crate) fn reads_one_value_of_each_named_column(root: &Call) -> bool {
-    fn holds_a_name(value: &Value) -> bool {
-        match value {
-            Value::Columns(names) => !names.is_empty(),
-            Value::List(items) => items.iter().any(holds_a_name),
-            _ => false,
-        }
-    }
     matches!(
         root.entry_id(),
         "polars.first" | "polars.last" | "polars.all"
-    ) && root
-        .arguments()
-        .iter()
-        .any(|argument| holds_a_name(argument.value()))
+    ) && !crate::constant_body::names(root).is_empty()
 }
 
 fn shape(root: &Root, methods: &[Call]) -> Shape {

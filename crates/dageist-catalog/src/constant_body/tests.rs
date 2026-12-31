@@ -590,6 +590,56 @@ fn a_selection_that_can_leave_no_column_takes_what_it_stands_in() {
     );
 }
 
+/// `entry` of `names`, as a document writes `first` and the parameters of `col` after its first:
+/// the names in a list.
+fn names_in_a_list(names: &[&str]) -> Value {
+    Value::List(names.iter().map(|name| columns(&[name])).collect())
+}
+
+#[test]
+fn first_of_names_in_a_list_is_no_element() {
+    let first = |names: &[&str]| root("polars.first", vec![("columns", names_in_a_list(names))]);
+    let summed_beside = |other: Expression| with(sum(), "Expr.add", other);
+    let col_and = |names: &[&str]| {
+        root(
+            "polars.col",
+            vec![
+                ("name", columns(&["n"])),
+                ("more_names", names_in_a_list(names)),
+            ],
+        )
+    };
+    judged(
+        true,
+        vec![
+            // A pattern can leave no column, which takes what stands beside it with it.
+            ("sum() + first(\"^x$\")", summed_beside(first(&["^x$"]))),
+            (
+                "coalesce(lit(1), sum() + first(\"^x$\"))",
+                function(
+                    "polars.coalesce",
+                    vec![one(), summed_beside(first(&["^x$"]))],
+                ),
+            ),
+            (
+                "sum() + col(\"n\", \"^x$\")",
+                summed_beside(col_and(&["^x$"])),
+            ),
+        ],
+    );
+    judged(
+        false,
+        vec![
+            // It reads the column that it names, and not the elements.
+            (
+                "first(\"n\").lower_bound()",
+                method(first(&["n"]), "Expr.lower_bound"),
+            ),
+            ("sum() + first(\"n\")", summed_beside(first(&["n"]))),
+        ],
+    );
+}
+
 #[test]
 fn a_body_in_the_body_leaves_the_value_it_follows_as_it_is() {
     judged(
