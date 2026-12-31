@@ -426,7 +426,7 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
             .iter()
             .filter(|parameter| parameter.is_needed())
         {
-            let filled = axes::filler(parameter, Some(column));
+            let filled = axes::filler(entry, parameter, Some(column));
             match parameter.kind() {
                 Kind::Table | Kind::Path | Kind::Pairs(..) => assert!(filled.is_err()),
                 _ => assert!(

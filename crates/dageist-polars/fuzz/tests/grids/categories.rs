@@ -1030,7 +1030,10 @@ fn arguments_of(entry: &'static Entry, first: &Value, second: &Value) -> Result<
     }
     for parameter in entry.parameters() {
         if !arguments.contains_key(parameter.name()) && parameter.is_needed() {
-            arguments.insert(parameter.name().to_owned(), axes::filler(parameter, None)?);
+            arguments.insert(
+                parameter.name().to_owned(),
+                axes::filler(entry, parameter, None)?,
+            );
         }
     }
     Ok(Value::Object(arguments))
@@ -1333,12 +1336,12 @@ fn needed_arguments(entry: &'static Entry, column: &Column) -> Result<Value, Str
         } else if parameter.name() == "dimensions" {
             doc::many(vec![doc::integer(-1)])
         } else if parameter.kind() == Kind::Dtype {
-            match axes::filler(parameter, Some(column)) {
+            match axes::filler(entry, parameter, Some(column)) {
                 Ok(dtype) => dtype,
-                Err(_) => axes::filler(parameter, Some(&as_strings(column)))?,
+                Err(_) => axes::filler(entry, parameter, Some(&as_strings(column)))?,
             }
         } else {
-            axes::filler(parameter, Some(&as_strings(column)))?
+            axes::filler(entry, parameter, Some(&as_strings(column)))?
         };
         arguments.insert(parameter.name().to_owned(), value);
     }
@@ -1944,7 +1947,10 @@ fn optioned_arguments(entry: &'static Entry, one: &str, other: &str) -> Result<V
             };
             arguments.insert(parameter.name().to_owned(), given);
         } else if parameter.is_needed() {
-            arguments.insert(parameter.name().to_owned(), axes::filler(parameter, None)?);
+            arguments.insert(
+                parameter.name().to_owned(),
+                axes::filler(entry, parameter, None)?,
+            );
         }
     }
     Ok(Value::Object(arguments))

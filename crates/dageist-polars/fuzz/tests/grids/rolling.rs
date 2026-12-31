@@ -259,7 +259,7 @@ fn defaults_of(method: &Method) -> Map<String, Value> {
         }
         arguments.insert(
             parameter.name().to_owned(),
-            axes::filler(parameter, None).expect("a parameter a grid can give"),
+            axes::filler(method.0, parameter, None).expect("a parameter a grid can give"),
         );
     }
     if !method.is_by() {

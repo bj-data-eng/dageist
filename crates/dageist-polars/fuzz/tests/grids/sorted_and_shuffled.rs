@@ -1123,7 +1123,7 @@ fn key_case_of(spec: &KeySpec) -> Result<Case, String> {
         }
         arguments.insert(
             parameter.name().to_owned(),
-            axes::filler(parameter, None).map_err(|error| error.to_string())?,
+            axes::filler(spec.method, parameter, None).map_err(|error| error.to_string())?,
         );
     }
     let key = column_then(

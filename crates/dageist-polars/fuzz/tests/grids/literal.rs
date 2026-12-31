@@ -524,7 +524,7 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
         } else if parameter.is_needed() {
             arguments.insert(
                 parameter.name().to_owned(),
-                axes::filler(parameter, Some(column))?,
+                axes::filler(param.entry, parameter, Some(column))?,
             );
         }
     }
@@ -601,7 +601,10 @@ fn made_expression(point: &Made) -> Result<Value, String> {
             };
             arguments.insert(parameter.name().to_owned(), literal);
         } else if parameter.is_needed() {
-            arguments.insert(parameter.name().to_owned(), axes::filler(parameter, None)?);
+            arguments.insert(
+                parameter.name().to_owned(),
+                axes::filler(param.entry, parameter, None)?,
+            );
         }
     }
     Ok(expression_from(
