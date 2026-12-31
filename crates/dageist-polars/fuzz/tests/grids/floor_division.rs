@@ -17,7 +17,7 @@
 //! grid refuses.
 
 use dageist_catalog::allowed::Representative;
-use dageist_fuzz::grid::{Choices, Grid, Known};
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::doc::{
     call, column, column_then, float_literal, integer_literal, named, then,
 };
@@ -26,7 +26,7 @@ use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::world::World;
 
 use super::literals_without_dtype;
-use polars::prelude::{DataFrame, NamedFrom, Series};
+use polars::prelude::{DataFrame, DataType, NamedFrom, Series};
 use serde_json::{Value, json};
 
 /// Where the division is evaluated.
@@ -443,8 +443,71 @@ fn case_of_dtype(
     }
 }
 
+/// The divisors of the second grid beside which the walk cannot tell a dynamic literal, and which
+/// Polars refuses with an error: the `String` in each form, and each column of a `Struct`, or of a
+/// `List` or an `Array` of a dtype other than an integer, a float, `Boolean` or `Null`.
+fn divisors_the_walk_cannot_tell() -> Vec<String> {
+    let of_strings = [
+        "a literal of String",
+        "a null of String",
+        "the first value of a column of String",
+    ];
+    let columns = World::get().columns("divisor");
+    let refused = columns.iter().filter(|(_, found)| match &found.dtype {
+        DataType::String | DataType::Struct(_) => true,
+        DataType::List(inner) | DataType::Array(inner, _) => {
+            !(inner.is_primitive_numeric() || inner.is_bool() || inner.is_null())
+        }
+        _ => false,
+    });
+    of_strings
+        .map(str::to_owned)
+        .into_iter()
+        .chain(refused.map(|(label, _)| format!("a column of {label}")))
+        .collect()
+}
+
 fn known_of_each_dtype() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "receiver",
+                    ["a dynamic integer, no call", "a dynamic float, no call"],
+                )
+                .one_of("divisor", divisors_the_walk_cannot_tell()),
+            "the walk cannot tell the dtype of a dynamic literal beside a `String`, a `Struct`, or \
+             a `List` or an `Array` of a dtype other than an integer, a float, `Boolean` or \
+             `Null`, and Polars refuses `floordiv` and `truncdiv` by each with an error, at schema \
+             resolution or at execution (#227)",
+        )
+        .saying_one_of(&[
+            "arithmetic on dtypes",
+            "failed to determine supertype",
+            "cannot // a struct",
+            "cannot floor_div",
+            "cannot trunc_div",
+            "operation not supported for dtypes",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "divisor",
+                [
+                    "a column of List(Float16)",
+                    "a column of List(Null)",
+                    "a column of List(UInt8)",
+                    "a column of Array(Float16, 2)",
+                    "a column of Array(Null, 2)",
+                    "a column of Array(UInt8, 2)",
+                ],
+            ),
+            "the walk refuses a `List` or an `Array` of `Float16`, `UInt8` or `Null`, inner dtypes \
+             that the tables measure no division on, which Polars divides by: stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+    ]
 }
 
 #[test]
@@ -534,7 +597,43 @@ struct OfOperator {
 }
 
 fn known_of_the_other_operators() -> Vec<Known<Kind>> {
-    Vec::new()
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "operation",
+                    [
+                        "Expr.add, the literal first",
+                        "Expr.sub, the literal first",
+                        "Expr.mul, the literal first",
+                        "Expr.truediv, the literal first",
+                        "Expr.mod, the literal first",
+                    ],
+                )
+                .one_of("column", ["Categorical", "Enum", "Binary"]),
+            "the walk cannot tell the dtype of a dynamic literal beside a `Categorical`, an `Enum` \
+             or a `Binary`, and Polars refuses the operator with an error, with no panic (#227)",
+        )
+        .saying_one_of(&[
+            "failed to determine supertype",
+            "cannot cast categorical types",
+            "casting from BinaryView",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("column", "Null").one_of(
+                "operation",
+                [
+                    "Expr.floordiv, the column first",
+                    "Expr.truncdiv, the column first",
+                ],
+            ),
+            "the walk cannot tell the floor division of a `Null` column by a dynamic literal, \
+             which Polars refuses at execution (#370)",
+        )
+        .saying("operation not supported for dtype `null`"),
+    ]
 }
 
 #[test]

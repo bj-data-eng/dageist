@@ -794,8 +794,8 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reinterprets a literal without an explicit dtype; the grid of the literals without an explicit dtype in `reinterpret.rs` holds each cell of it to Polars",
     ),
     (
-        "open-number-is-not-floor-divided-by-a-null",
-        "no document the corpus plans floor divides a literal without an explicit dtype by a null; the grid of the floor division by a null holds each cell of it to Polars",
+        "open-number-floor-divisor-becomes-numeric",
+        "no document the corpus plans floor divides a literal without an explicit dtype by a `Null`, a `Categorical`, an `Enum`, a `Binary` or a `Boolean`; the grids of the floor division hold each cell of it to Polars",
     ),
     (
         "moment-is-not-shifted-in-an-open-number",

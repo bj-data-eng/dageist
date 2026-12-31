@@ -1107,7 +1107,7 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
         };
         assert_eq!(
             rule.name(),
-            "open-number-is-not-floor-divided-by-a-null",
+            "open-number-floor-divisor-becomes-numeric",
             "{name}"
         );
         running.still_runs(name);

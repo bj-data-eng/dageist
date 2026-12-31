@@ -1536,7 +1536,7 @@ pub dageist_engine_contract::Rule::NewColumnsBesideSchemaNeedAHeader
 pub dageist_engine_contract::Rule::NullValueNeedsNoQuotes
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
 pub dageist_engine_contract::Rule::OneOrZeroFitsTheDtype
-pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
+pub dageist_engine_contract::Rule::OpenNumberFloorDivisorBecomesNumeric
 pub dageist_engine_contract::Rule::OpenNumberIsNotReinterpreted
 pub dageist_engine_contract::Rule::OverlappingIsNotLeftmost
 pub dageist_engine_contract::Rule::ParameterTakesOneValue

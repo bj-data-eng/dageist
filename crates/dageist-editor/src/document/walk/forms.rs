@@ -267,18 +267,25 @@ impl Walker<'_> {
         if follows_a_dynamic_value && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
-        // A dynamic literal, divided by a null that has no numeric dtype, floor
-        // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
-        // borrows the null as a series of the dtype the dynamic literal falls back to, and panics
-        // where it is none.
-        if matches!(*cur, Cur::Value { .. })
+        // A dynamic literal, floor divided, or with the quotient rounded toward zero, by a value
+        // that Polars casts to no number beside it: a `Null`, a `Categorical`, an `Enum` or a
+        // `Binary`, and a `Boolean` beside a float literal, which it casts beside an integer one.
+        // Polars casts neither operand and panics where its kernel borrows the divisor as a series
+        // of the dtype the dynamic literal falls back to.
+        if let Cur::Value { dtype, .. } = *cur
             && follows_dynamic_in_supertype
             && matches!(method.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
             && arguments.iter().any(|(name, operand)| {
-                name == "other" && operand.known && operand.dtype == Some(Representative::Null)
+                name == "other"
+                    && operand.known
+                    && operand
+                        .dtype
+                        .is_some_and(|divisor| is_no_floor_divisor(divisor, dtype))
             })
         {
-            return Ok(Some(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull)));
+            return Ok(Some(rule_refusal(
+                Rule::OpenNumberFloorDivisorBecomesNumeric,
+            )));
         }
         // A date, a `Datetime`, a `Duration` or a `Time` shifted with a fill that is a numeric
         // literal without an explicit dtype: Polars resolves the shift as the dtype of what it
@@ -384,6 +391,22 @@ impl Walker<'_> {
             return Ok(Some(rule_refusal(Rule::StructKeyIsNotFilledWithANumber)));
         }
         Ok(None)
+    }
+}
+
+/// Whether Polars casts `divisor` to no number beside a dynamic literal of the class `literal`,
+/// where the walk knows it: a `Boolean` is cast beside an integer literal, not beside a float one.
+fn is_no_floor_divisor(divisor: Representative, literal: Option<Representative>) -> bool {
+    match divisor {
+        Representative::Null
+        | Representative::Categorical
+        | Representative::Enum
+        | Representative::Binary => true,
+        Representative::Boolean => matches!(
+            literal,
+            Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
+        ),
+        _ => false,
     }
 }
 

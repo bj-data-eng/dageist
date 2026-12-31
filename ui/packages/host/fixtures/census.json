@@ -1288,8 +1288,8 @@
       "statement": "`dtype` of `ones` and `zeros` must be an integer, float, `Boolean`, `String`, `Decimal`, `List` or `Array` dtype. Set `dtype` to one of them."
     },
     {
-      "name": "open-number-is-not-floor-divided-by-a-null",
-      "statement": "An integer or float literal, or an expression of such literals, divided by a `Null` with `floordiv` or `truncdiv` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or give the null a dtype."
+      "name": "open-number-floor-divisor-becomes-numeric",
+      "statement": "`floordiv` and `truncdiv` of an integer or float literal without an explicit dtype, or of an expression of such literals, take no `Null`, `Categorical`, `Enum` or `Binary` divisor, and a float literal takes no `Boolean` one. Use a numeric divisor; for a `Null` or a `Boolean` divisor, you can also give the literal that you divide an explicit dtype, as `pl.lit(1, dtype=pl.Int64)` does."
     },
     {
       "name": "open-number-is-not-reinterpreted",

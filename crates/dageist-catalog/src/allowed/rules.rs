@@ -575,11 +575,16 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::BoundNeedsADtype => {
             "An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
         }
-        // Polars divides it through a kernel that borrows the null as a Series of the dtype the
-        // literal falls back to, and panics where that is Null, in the in-memory and the streaming
-        // engine. A null given the dtype Null, or made of such nulls, is such a null too.
-        Rule::OpenNumberIsNotFloorDividedByANull => {
-            "An integer or float literal, or an expression of such literals, divided by a `Null` with `floordiv` or `truncdiv` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or give the null a dtype."
+        // Polars' type coercion finds no dtype for a dynamic literal and a `Null`, a
+        // `Categorical`, an `Enum` or a `Binary`, nor for a float one and a `Boolean`: it casts
+        // neither operand, and the kernel of floor division (`int_div_series`) borrows the divisor
+        // as a Series of the dtype that the literal falls back to, which panics, in the in-memory
+        // and the streaming engine, on a table with rows and on an empty one. A null given the
+        // dtype Null, or made of such nulls, is such a null too. A typed literal beside a
+        // `Categorical`, an `Enum` or a `Binary` is refused at schema resolution. The `Boolean`
+        // divisor of a float literal goes when the Polars that dageist builds casts it (#723).
+        Rule::OpenNumberFloorDivisorBecomesNumeric => {
+            "`floordiv` and `truncdiv` of an integer or float literal without an explicit dtype, or of an expression of such literals, take no `Null`, `Categorical`, `Enum` or `Binary` divisor, and a float literal takes no `Boolean` one. Use a numeric divisor; for a `Null` or a `Boolean` divisor, you can also give the literal that you divide an explicit dtype, as `pl.lit(1, dtype=pl.Int64)` does."
         }
         // At schema resolution Polars gives the shift the shifted dtype and builds the fill as
         // another; the streaming engine panics where it reads the fill, in some contexts only, so
@@ -1346,7 +1351,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::StructIsNoBoundOfALiteral
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
-        | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::OpenNumberFloorDivisorBecomesNumeric
         | Rule::ReinterpretTakesSignedOrADtype
         | Rule::OpenNumberIsNotReinterpreted
         | Rule::OneColumnIsNeeded
@@ -3427,7 +3432,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::StructIsNoBoundOfALiteral
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
-        | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::OpenNumberFloorDivisorBecomesNumeric
         | Rule::ReinterpretTakesSignedOrADtype
         | Rule::OpenNumberIsNotReinterpreted
         | Rule::AngleIsNotOfAStruct

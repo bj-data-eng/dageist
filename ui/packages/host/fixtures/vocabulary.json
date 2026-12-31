@@ -138,7 +138,7 @@
     "null-value-needs-no-quotes",
     "one-column-is-needed",
     "one-or-zero-fits-the-dtype",
-    "open-number-is-not-floor-divided-by-a-null",
+    "open-number-floor-divisor-becomes-numeric",
     "open-number-is-not-reinterpreted",
     "overlapping-is-not-leftmost",
     "parameter-takes-one-value",

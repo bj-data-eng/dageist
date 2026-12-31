@@ -49,7 +49,7 @@ except the cells that a `Known` line names.
 | `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
 | `json-encode-takes-no-binary` | `struct.json_encode` of a value that holds `Binary` at any depth. Polars panics at execution. | [`json_encode.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/json_encode.rs) |
 | `lookup-list-is-typed` | `is_in` of a value made of literals alone, or of an integer other than `Int32`, in a list of numeric literals without an explicit dtype. | [`lookup_without_dtype.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) |
-| `open-number-is-not-floor-divided-by-a-null` | `floordiv` or `truncdiv` of a numeric literal without an explicit dtype by a null without a numeric dtype. | [`floor_division.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) |
+| `open-number-floor-divisor-becomes-numeric` | `floordiv` or `truncdiv` of a numeric literal without an explicit dtype by a `Null`, a `Categorical`, an `Enum` or a `Binary`, and of a float literal by a `Boolean`. | [`floor_division.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) |
 | `moment-is-not-shifted-in-an-open-number` | `shift` of a `Date`, `Datetime`, `Duration` or `Time` with a fill that is a numeric literal without an explicit dtype. | [`shift_fill.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_fill.rs), [`shift_contexts.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/shift_contexts.rs) |
 | `shift-fill-meets-the-shifted-dtype` | `shift` with a fill that has no supertype with the shifted dtype, such as a numeric literal without an explicit dtype as the fill of a `Struct`. | [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs), [`frame_fills.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) |
 | `struct-is-no-bound-of-a-literal` | `clip` of a literal with a `Struct` as a bound. | [`struct_clip.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) |
@@ -83,9 +83,6 @@ cells names the outcome in a `Known` line.
 - `is_in` with a literal receiver and a literal argument that are both numeric
   literals without an explicit dtype, whatever the values are. The `Known` line
   is in [`kernels.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/kernels.rs).
-- `floordiv` or `truncdiv` of a float literal by a column of `Boolean`. The
-  kernel borrows the column as a `Series` of floats. The `Known` line is in
-  [`literal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/literal.rs).
 - `interpolate` with `method="nearest"` of a `Boolean`, a `String`, a `Null` or an `Array`.
   `nearest` has no implementation for these dtypes, and Polars panics where it calls the kernel
   on them, such as in the aggregates and the `having` of a group by, in a window and in a

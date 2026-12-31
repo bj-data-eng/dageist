@@ -806,14 +806,15 @@ pub enum Rule {
     /// zeros through a formatting width of 16 bits, and panics where the padding is wider than
     /// 65,535 characters, in every build.
     ZfillWidthFits,
-    /// A numeric literal without an explicit dtype, or an expression that keeps it dynamic, is not
-    /// divided by a null with `floordiv` or `truncdiv`, whether the null is a literal without an
-    /// explicit dtype, given the dtype `Null` or built of such nulls: Polars divides it through a
-    /// kernel that borrows the null as a `Series` of the dtype the dynamic literal falls back to,
-    /// and panics where that is `Null`, in the in-memory and the streaming engine. Divide a value
-    /// of a resolved dtype, which the sum of a dynamic literal is, a column or an aggregation, or
-    /// give the null a dtype.
-    OpenNumberIsNotFloorDividedByANull,
+    /// `floordiv` and `truncdiv` of a numeric literal without an explicit dtype, or of an
+    /// expression that keeps it dynamic, take no `Null`, `Categorical`, `Enum` or `Binary` divisor,
+    /// and a float literal takes no `Boolean` one: Polars finds no dtype for both operands of these
+    /// pairs, casts neither, and divides through a kernel that borrows the divisor as a `Series` of
+    /// the dtype the dynamic literal falls back to, which panics in the in-memory and the streaming
+    /// engine. Divide by a numeric value; for a `Null` or a `Boolean` divisor, the literal that is
+    /// divided can also take an explicit dtype. The refusal of a `Boolean` is temporary, until
+    /// Polars casts it beside a float literal (#723).
+    OpenNumberFloorDivisorBecomesNumeric,
     /// A `Date`, a `Datetime`, a `Duration` or a `Time` is not shifted with `shift` and filled with
     /// a numeric literal without an explicit dtype, or an expression that keeps it dynamic, in any
     /// context: Polars resolves the shift as the dtype of the expression it shifts, builds the fill
@@ -1431,7 +1432,7 @@ impl Rule {
         Self::NullValueNeedsNoQuotes,
         Self::OneColumnIsNeeded,
         Self::OneOrZeroFitsTheDtype,
-        Self::OpenNumberIsNotFloorDividedByANull,
+        Self::OpenNumberFloorDivisorBecomesNumeric,
         Self::OpenNumberIsNotReinterpreted,
         Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
@@ -1734,8 +1735,8 @@ impl Rule {
             Self::StructKeyIsNotFilledWithANumber => "struct-key-is-not-filled-with-a-number",
             Self::StructIsNoBoundOfALiteral => "struct-is-no-bound-of-a-literal",
             Self::MomentIsNotShiftedInAnOpenNumber => "moment-is-not-shifted-in-an-open-number",
-            Self::OpenNumberIsNotFloorDividedByANull => {
-                "open-number-is-not-floor-divided-by-a-null"
+            Self::OpenNumberFloorDivisorBecomesNumeric => {
+                "open-number-floor-divisor-becomes-numeric"
             }
             Self::ReinterpretTakesSignedOrADtype => "reinterpret-takes-signed-or-a-dtype",
             Self::OpenNumberIsNotReinterpreted => "open-number-is-not-reinterpreted",
