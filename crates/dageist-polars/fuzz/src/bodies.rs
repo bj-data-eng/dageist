@@ -32,6 +32,13 @@
 //! An array is as wide as the columns of the tables and `list.to_array` make it: a document writes
 //! no `Array` dtype.
 //!
+//! The items of `struct.eval` and `struct.with_fields` are bodies over the fields of the struct.
+//! Polars evaluates each item once for each evaluation of the call and builds all of it before it
+//! checks its length, so an item is counted as a call in a body that runs once. A column or a list
+//! there holds at most what the tables and the receiver of the call hold, which `len()` reads as
+//! the larger of the rows and the struct. `field` gives the values of that field where the call
+//! follows one column by its name or a subset of it, and is otherwise what the guards cannot read.
+//!
 //! The aggregate of a `pivot` is a body too, over the values of each group, and it multiplies
 //! nothing here. The guards of the ranges, of `repeat_by`, of the shapes and of `extend_constant`
 //! count its groups with the windows ([`range_size::evaluations`]). The guards of the samples and
@@ -48,6 +55,9 @@ use serde_json::Value;
 use crate::range_size::{self, Tables};
 use crate::sample::reads_one_column;
 use crate::{repeat_size, shape_size};
+
+/// The calls whose items are bodies over the fields of the struct that they follow.
+pub(crate) const STRUCT_BODIES: [&str; 2] = ["Expr.struct.eval", "Expr.struct.with_fields"];
 
 /// The entry whose aggregate is a body over the values of each group.
 const PIVOT: &str = "LazyFrame.pivot";
@@ -155,6 +165,9 @@ pub(crate) struct Placed<'a> {
     /// The column of lists or arrays whose elements `element()` stands for, in the body that it
     /// stands in directly, where that body follows one column by its name.
     element: Option<&'a str>,
+    /// The column of structs whose fields `field` reads, in an item of a body of the struct, where
+    /// that body follows one column by its name.
+    fields: Option<&'a str>,
 }
 
 impl<'a> Placed<'a> {
@@ -165,6 +178,7 @@ impl<'a> Placed<'a> {
         'a: 't,
     {
         tables.element = self.element;
+        tables.fields = self.fields;
         match self.runs {
             Some(runs) if self.in_a_body => tables.widened(runs.values),
             _ => tables,
@@ -172,10 +186,11 @@ impl<'a> Placed<'a> {
     }
 }
 
-/// The column of lists or arrays that `element()` stands for in the body of a method of the
-/// elements in an expression of `root` after the methods `before`: the one column that the root
-/// reads by its name, where each method keeps some of its values.
-fn column_of_lists<'a>(root: &'a Value, before: &[Value]) -> Option<&'a str> {
+/// The one column that the root `root` of an expression reads by its name, where each of the
+/// methods `before` keeps some of its values: the column of lists or arrays that `element()`
+/// stands for in a body of the elements of what follows them, or the column of structs whose
+/// fields `field` reads in a body of its fields.
+fn column_read<'a>(root: &'a Value, before: &[Value]) -> Option<&'a str> {
     let arguments = root.get("arguments")?;
     let kept = before.iter().all(|method| {
         method
@@ -196,6 +211,7 @@ struct Around<'a> {
     beside_unread_fields: bool,
     runs: Option<Runs>,
     element: Option<&'a str>,
+    fields: Option<&'a str>,
 }
 
 struct Walk<'a, 't> {
@@ -277,8 +293,23 @@ impl<'a: 't, 't> Walk<'a, 't> {
                     let inside = Around {
                         in_a_body: true,
                         runs,
-                        element: column_of_lists(root, &methods[..at])
+                        element: column_read(root, &methods[..at])
                             .filter(|_| matches!(kind, BodyKind::List | BodyKind::Array)),
+                        fields: None,
+                        ..around
+                    };
+                    self.value(arguments, inside)
+                }
+                None if entry.is_some_and(|entry| STRUCT_BODIES.contains(&entry)) => {
+                    let arguments = method.get("arguments").unwrap_or(&Value::Null);
+                    self.record(entry.unwrap_or_default(), arguments, around, None);
+                    let inside = Around {
+                        in_a_body: true,
+                        runs: around.runs.zip(growth).map(|(runs, growth)| Runs {
+                            values: runs.values.saturating_mul(growth),
+                            times: runs.times,
+                        }),
+                        fields: column_read(root, &methods[..at]),
                         ..around
                     };
                     self.value(arguments, inside)
@@ -306,6 +337,7 @@ impl<'a: 't, 't> Walk<'a, 't> {
             runs: around.runs.filter(|_| !unread),
             body_runs: body_runs.filter(|_| !unread),
             element: around.element,
+            fields: around.fields,
         });
     }
 
@@ -326,6 +358,7 @@ impl<'a: 't, 't> Walk<'a, 't> {
             _ => self.tables,
         };
         tables.element = around.element;
+        tables.fields = around.fields;
         times(made, growth(entry, arguments, &tables))
     }
 }
@@ -369,7 +402,8 @@ pub(crate) fn names_several(arguments: &Value) -> bool {
 }
 
 /// Whether `value` holds a call that makes as many columns as a dtype has fields, which the guards
-/// do not read: `struct.unnest`, or `struct.field` of anything but one name. Polars evaluates each
+/// do not read: `struct.unnest`, `struct.field` of anything but one name, or `field` of several
+/// names. Polars evaluates each
 /// call beside it in one expression once for each of them.
 pub(crate) fn reads_unread_fields(value: &Value) -> bool {
     let mut found = Vec::new();
@@ -377,6 +411,7 @@ pub(crate) fn reads_unread_fields(value: &Value) -> bool {
     found.iter().any(|(entry, arguments)| match *entry {
         "Expr.struct.unnest" => true,
         "Expr.struct.field" => !names_one_field(arguments),
+        "polars.field" => one_field_read(arguments).is_none(),
         _ => false,
     })
 }
@@ -391,6 +426,14 @@ fn names_one_field(arguments: &Value) -> bool {
         .and_then(|name| name.get("field"))
         .and_then(Value::as_str);
     given.len() == 1 && name.is_some_and(|name| !is_a_pattern(name))
+}
+
+/// The name of the one field that `arguments` of `field` name, where they name one.
+pub(crate) fn one_field_read(arguments: &Value) -> Option<&str> {
+    match arguments.get("name")?.get("list")?.as_array()?.as_slice() {
+        [name] => name.get("field")?.as_str(),
+        _ => None,
+    }
 }
 
 /// Whether Polars takes `name` for more than a name: the wildcard or a regular expression.
@@ -499,6 +542,7 @@ pub(crate) fn placed<'a>(read: &'a [Value], tables: Tables<'_>) -> Vec<Placed<'a
             times: 1,
         }),
         element: None,
+        fields: None,
     };
     for parsed in read {
         walk.value(parsed, around);

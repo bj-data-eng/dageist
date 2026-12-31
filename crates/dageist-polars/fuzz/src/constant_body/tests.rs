@@ -1568,16 +1568,13 @@ fn an_item_of_a_struct_body_makes_no_body_vary() {
     for item in [
         field(vec![call("Expr.sum", json!({}))]),
         column("k"),
-        expression_from(element(), Vec::new()),
+        element(),
     ] {
         let body = struct_body(integer_literal(1), vec![item.clone()]);
         let text = in_a_group(aggregated(body));
         assert!(is_in_a_group(&text), "{item}");
     }
     // The struct that the call follows decides it.
-    let body = struct_body(
-        expression_from(element(), Vec::new()),
-        vec![integer_literal(1)],
-    );
+    let body = struct_body(element(), vec![integer_literal(1)]);
     assert!(!is_in_a_group(&in_a_group(aggregated(body))));
 }

@@ -56,6 +56,9 @@
 //! - `polars.col` of exactly one name, followed by nothing or by those calls, which is read as the
 //!   values that the tables hold in the column;
 //! - `polars.len()`, read as the elements of the tables;
+//! - `polars.field` of one name, followed by nothing or by those calls, in an item of a
+//!   `struct.eval` or `struct.with_fields` that follows one column by its name or a subset of it,
+//!   read as the values of that field in the column;
 //! - `polars.element`, followed by nothing or by those calls, in the body of a `list.eval`,
 //!   `list.agg`, `list.filter`, `arr.eval` or `arr.agg` that follows one column by its name or a
 //!   subset of it, read as the elements of the lists or arrays that the tables hold in the column;
@@ -597,6 +600,8 @@ pub(crate) struct Tables<'a> {
     pub(crate) columns: u128,
     /// The column of lists whose elements `element()` stands for, in a body that follows one.
     pub(crate) element: Option<&'a str>,
+    /// The column of structs whose fields `field` reads, in a body of the fields of one.
+    pub(crate) fields: Option<&'a str>,
 }
 
 fn elements_of(series: &Series) -> usize {
@@ -636,6 +641,7 @@ impl<'a> Tables<'a> {
             elements: elements as u128,
             columns: columns as u128,
             element: None,
+            fields: None,
         }
     }
 
@@ -692,6 +698,26 @@ impl<'a> Tables<'a> {
         read
     }
 
+    /// What the field `field` of the columns of structs of the name `name` holds, which is unread
+    /// where a column of the name is no struct with that field.
+    fn field_of_structs(&self, name: &str, field: &str) -> Operand {
+        let mut read = Operand::default();
+        let mut found = false;
+        for table in self.frames {
+            let Ok(column) = table.column(name) else {
+                continue;
+            };
+            let held = column.as_materialized_series().struct_();
+            match held.and_then(|held| held.field_by_name(field)) {
+                Ok(values) => read.add(read_series(&values)),
+                Err(_) => read.unread = true,
+            }
+            found = true;
+        }
+        read.unread |= !found;
+        read
+    }
+
     /// What the argument `argument` is, or `None` where it is none of the forms the guard reads.
     pub(crate) fn read(&self, argument: &Value) -> Option<Operand> {
         let expression = argument.get("expression")?;
@@ -711,6 +737,10 @@ impl<'a> Tables<'a> {
                 Some(self.column(name))
             }
             "polars.element" if subset => self.element.map(|name| self.elements_of_lists(name)),
+            "polars.field" if subset => self
+                .fields
+                .zip(bodies::one_field_read(arguments))
+                .map(|(column, field)| self.field_of_structs(column, field)),
             "polars.len" if methods.is_empty() => {
                 let mut read = Operand::number(0);
                 read.add(Operand::number(self.elements as i128));
