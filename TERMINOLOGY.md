@@ -91,7 +91,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | root | The function call, connected input or hole that an expression's methods follow. |
 | connected input | A table, a value or a list that a step reads from the graph by its name. A connected value is one value. A connected list holds the values of one column of another node's table. |
 | receiver | The expression a method is called on. |
-| body | An expression that a call evaluates over the elements of a value, such as the `aggregate_function` of `pivot`. `element()` stands for those elements in it. |
+| body | An expression that a call evaluates over the elements of a value, such as the `aggregate_function` of `pivot`, where `element()` stands for those elements, or over the fields of a struct, such as an item of `struct.eval`, where `field()` reads a field. |
 | step entry | A catalogue entry a step can begin with. |
 | syntax unit | One drawn element of an expression in the step editor. |
 | part (of a step) | What the step editor draws and a person can act on, such as a method, an entry of pairs or a line of a condition. |
