@@ -390,9 +390,9 @@ fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
 }
 
 #[test]
-fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
-    // The schema of the aggregate says integers and the rows give wider ones, so that Polars panics
-    // where it builds the lists of a group: the tables record the difference.
+fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_refused_and_not_run() {
+    // The aggregate gives more than one value for a group, which Polars takes as a list and the
+    // rule `pivot-aggregate-gives-one-value` refuses.
     let aggregate = expression_from(
         call("polars.element", json!({})),
         vec![
