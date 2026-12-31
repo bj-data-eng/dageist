@@ -5,7 +5,7 @@ use super::literals::{list_literal_of, literal_class};
 use super::output_names::Reading;
 use super::selection::{Against, Picked, is_a_value_of_named_columns, picked, picks_no_column};
 use super::time::made_dtype;
-use super::{ElementScope, Operand, Walker};
+use super::{BodyScope, ElementScope, Operand, Walker};
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     ContextPosition, Nested, Outer, Representative, ResultLength, rule_refusal_because,
@@ -106,13 +106,13 @@ impl Walker<'_> {
     /// of a condition that `call` is a method of end the predicate: the condition
     /// is all the expression is.
     ///
-    /// `elements` is the scope of the body over the elements of a sub-list or sub-array, where
-    /// `call` is given one.
+    /// `scope` is the scope of the bodies that `call` holds: that of the elements of what it
+    /// follows, or of the fields of the struct it follows.
     pub(super) fn arguments(
         &mut self,
         call: &Call,
         values_end: bool,
-        elements: Option<&ElementScope>,
+        scope: Option<&BodyScope>,
     ) -> Result<Vec<(String, Operand)>, EngineError> {
         let entry = call.entry_id();
         let mut found = Vec::new();
@@ -157,13 +157,15 @@ impl Walker<'_> {
                 .parameter(given.parameter())
                 .and_then(Parameter::body);
             let outside = body.map(|body| {
-                let scope = match body {
-                    Body::GroupValues => Some(self.scope_of_a_pivot_aggregate()),
-                    Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
-                        elements.cloned()
+                self.enter(match body {
+                    Body::GroupValues => {
+                        Some(BodyScope::Elements(self.scope_of_a_pivot_aggregate()))
                     }
-                };
-                std::mem::replace(&mut self.element, scope)
+                    Body::ListElements
+                    | Body::ArrayElements
+                    | Body::PrefixElements
+                    | Body::StructFields => scope.cloned(),
+                })
             });
             // What surrounds the call is no part of a body over the elements: it is no window of
             // the table, and its context is its own.
@@ -220,7 +222,7 @@ impl Walker<'_> {
                 self.context_positions.pop();
             }
             if let Some(outside) = outside {
-                self.element = outside;
+                self.leave(outside);
                 (self.in_a_window, self.receiver_of_rolling) = (window, rolling);
             }
             self.path.pop();

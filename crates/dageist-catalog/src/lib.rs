@@ -438,6 +438,10 @@ pub enum Body {
     /// `cumulative_eval` is: the values themselves, up to each of them. The body reads the columns
     /// of the table too, of which it reads the value of the last row of the prefix.
     PrefixElements,
+    /// The fields of the `Struct` that a method follows, as each item of `struct.eval` and
+    /// `struct.with_fields` is: `field()` reads one of them. Such a body is no scope of elements,
+    /// and it stands in the context of the call, with the scopes of elements around it.
+    StructFields,
 }
 
 impl Body {
@@ -1575,13 +1579,27 @@ impl Entry {
             .find(|parameter| parameter.name() == name)
     }
 
-    /// The parameter whose expressions are bodies, and what they are evaluated over, where the
-    /// entry has one.
+    /// The parameter whose expression is the body of the elements or of the values of groups, and
+    /// what it is evaluated over, where the entry has one. The items of a struct body are no such
+    /// body: [`takes_struct_items`](Self::takes_struct_items) says those.
     #[must_use]
     pub fn body_parameter(&self) -> Option<(&'static Parameter, Body)> {
+        self.parameters.iter().find_map(|parameter| {
+            Some((
+                parameter,
+                parameter
+                    .body()
+                    .filter(|body| *body != Body::StructFields)?,
+            ))
+        })
+    }
+
+    /// Whether the entry takes the items of a struct body: see [`Body::StructFields`].
+    #[must_use]
+    pub fn takes_struct_items(&self) -> bool {
         self.parameters
             .iter()
-            .find_map(|parameter| Some((parameter, parameter.body()?)))
+            .any(|parameter| parameter.body() == Some(Body::StructFields))
     }
 
     /// The parameters whose expressions are the keys of the grouping that a step of this entry

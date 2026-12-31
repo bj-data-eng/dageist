@@ -41,7 +41,7 @@ use super::time::{
 };
 use super::windows::{Rolled, is_rolling, receiver_of_a_rolling, rolled_dtype};
 use super::{
-    Around, CategoriesAt, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall,
+    Around, BodyScope, CategoriesAt, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall,
     WalkedExpression, Walker, Zone,
 };
 use crate::allowed;
@@ -1161,7 +1161,8 @@ impl Walker<'_> {
                         },
                     )
                 });
-            let arguments = self.arguments(method, values_end, elements.as_ref())?;
+            let scope = elements.map(BodyScope::Elements);
+            let arguments = self.arguments(method, values_end, scope.as_ref())?;
             if let Some((parameter, refusal)) = Walker::constant_body_refused(method) {
                 self.path.push(Segment::Parameter(parameter.to_owned()));
                 self.refuse(&refusal, false);
@@ -1199,7 +1200,11 @@ impl Walker<'_> {
             self.strings_of_a_strict_replacement(method, &mut arguments);
             self.record_a_value_without_dtype(&arguments);
             // The body is no operand of the call: it is taken out of what the call is given.
-            let body = elements.as_ref().and_then(|scope| {
+            let elements = match &scope {
+                Some(BodyScope::Elements(elements)) => Some(elements),
+                _ => None,
+            };
+            let body = elements.and_then(|scope| {
                 self.take_the_body(
                     method,
                     &mut arguments,
@@ -2282,7 +2287,7 @@ impl Walker<'_> {
                         Body::ArrayElements => Representative::Array(Inner::Int64),
                         // `cumulative_eval` takes a value of every dtype.
                         Body::PrefixElements => Representative::Int64,
-                        Body::ListElements | Body::GroupValues => {
+                        Body::ListElements | Body::GroupValues | Body::StructFields => {
                             Representative::List(Inner::Int64)
                         }
                     }),

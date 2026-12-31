@@ -390,6 +390,7 @@ impl Step {
             context_positions: Vec::new(),
             receiver_of_rolling: None,
             element: None,
+            structs: StructScope::default(),
             in_a_window: false,
             walked: Vec::new(),
             refusal: None,
@@ -728,8 +729,38 @@ enum Cur {
     Dead,
 }
 
-/// The scope of a body, an expression that a call evaluates over the parts of a value: what
-/// `element()` is in it.
+/// The scope that a call gives the bodies it holds. A body stands in a scope of elements or in a
+/// scope of the fields of a struct, and the scopes form one chain, which the walk holds as it goes
+/// down and up: [`Walker::enter`].
+#[expect(dead_code, reason = "no entry takes the items of a struct body yet")]
+#[derive(Debug, Clone)]
+enum BodyScope {
+    Elements(ElementScope),
+    Fields(FieldScope),
+}
+
+/// The scope of the items of a struct body: the fields that `field()` reads there.
+#[expect(dead_code, reason = "no entry takes the items of a struct body yet")]
+#[derive(Debug, Clone, Default)]
+struct FieldScope {
+    /// The fields of the `Struct` that the call follows, where the walk knows them.
+    fields: Option<Fields>,
+}
+
+/// The struct bodies that a position stands in.
+#[expect(dead_code, reason = "no entry takes the items of a struct body yet")]
+#[derive(Debug, Clone, Default)]
+enum StructScope {
+    /// In none.
+    #[default]
+    None,
+    /// The innermost body is one of fields, whose `field()` reads them.
+    Innermost(FieldScope),
+    /// A body of elements stands inside a body of fields: `field()` reads no field there.
+    OutsideElements,
+}
+
+/// The scope of a body that a call evaluates over the parts of a value: what `element()` is in it.
 #[derive(Debug, Clone)]
 struct ElementScope {
     /// What the body is evaluated over.
@@ -765,8 +796,11 @@ struct Walker<'a> {
     /// The depth of `context_positions` at the expression whose receiver of an `Expr.rolling` is
     /// being walked, and `None` outside one. [`Walker::context_here`] reads it.
     receiver_of_rolling: Option<usize>,
-    /// The scope of `element()` while a body is walked, and `None` outside one.
+    /// The scope of `element()`, that of the nearest body of elements or of the values of groups,
+    /// through the struct bodies inside it, and `None` outside one.
     element: Option<ElementScope>,
+    /// The struct bodies around what is being walked.
+    structs: StructScope,
     /// Whether an `over` follows what is being walked, which evaluates it for each window.
     in_a_window: bool,
     walked: Vec<WalkedExpression>,
@@ -847,6 +881,27 @@ struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Enters `scope`, the next of the chain, and gives the scopes around it to leave it with.
+    fn enter(&mut self, scope: Option<BodyScope>) -> (Option<ElementScope>, StructScope) {
+        let around = (self.element.clone(), self.structs.clone());
+        match scope {
+            Some(BodyScope::Fields(fields)) => self.structs = StructScope::Innermost(fields),
+            Some(BodyScope::Elements(elements)) => {
+                self.element = Some(elements);
+                if !matches!(self.structs, StructScope::None) {
+                    self.structs = StructScope::OutsideElements;
+                }
+            }
+            // A body whose scope the walk does not tell holds no element and no field.
+            None => (self.element, self.structs) = (None, StructScope::None),
+        }
+        around
+    }
+
+    fn leave(&mut self, (element, structs): (Option<ElementScope>, StructScope)) {
+        (self.element, self.structs) = (element, structs);
+    }
+
     fn here(&self) -> Location {
         self.path
             .iter()

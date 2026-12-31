@@ -822,6 +822,7 @@ impl<'a> Asking<'a> {
             Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
                 Some(ElementScope::of_the_elements(body, receivers, table))
             }
+            Body::StructFields => None,
         }
     }
 

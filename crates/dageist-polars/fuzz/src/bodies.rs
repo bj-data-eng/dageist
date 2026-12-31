@@ -97,7 +97,7 @@ impl BodyKind {
                 Body::ListElements => Some(Self::List),
                 Body::ArrayElements => Some(Self::Array),
                 Body::PrefixElements => Some(Self::Cumulative),
-                Body::GroupValues => None,
+                Body::GroupValues | Body::StructFields => None,
             },
             None => None,
         }

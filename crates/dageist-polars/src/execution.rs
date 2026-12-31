@@ -1127,6 +1127,8 @@ impl Builder<'_> {
             Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
                 Some(ElementScope::of_the_elements(body, receivers, table))
             }
+            // A struct body gives no element of its own.
+            Body::StructFields => None,
         }
     }
 
