@@ -1741,3 +1741,15 @@ fn a_body_is_written_as_an_expression_and_a_literal_alone_is_refused_there() {
         }
     }
 }
+
+#[test]
+fn the_items_of_a_struct_body_and_field_are_written_as_python_writes_them() {
+    for text in [
+        "lf.with_columns(pl.col(\"s\").struct.eval(pl.field(\"x\"), pl.col(\"n\")))\n",
+        "lf.with_columns(\n    pl.col(\"s\").struct.with_fields(pl.field([\"x\", \"y\"]), z=pl.field(\"x\").add(1)),\n)\n",
+        "lf.with_columns(pl.col(\"s\").struct.eval(y=1))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(write(&document).expect("written"), text);
+    }
+}

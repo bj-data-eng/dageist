@@ -51,7 +51,7 @@ mod structs;
 mod time;
 mod windows;
 
-use dageist_catalog::Body;
+use dageist_catalog::{Body, ValuesHeld};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
@@ -65,6 +65,7 @@ use super::model::Step;
 use dageist_engine_contract::{Call, Value};
 use dageist_engine_contract::{InputFacts, Location, Segment};
 use dageist_engine_contract::{Schema, TimeUnit};
+use structs::StructInput;
 
 /// A call of an expression as the walk found it: what it follows, and whether it may be added
 /// there.
@@ -134,17 +135,17 @@ pub struct WalkedExpression {
     names: Vec<Option<Vec<String>>>,
     item_names: Option<Vec<String>>,
     gives_none: bool,
-    /// Whether the expression stands in a body over the elements of a sub-list or sub-array.
-    in_a_body_of_elements: bool,
+    /// Whether the expression stands in a body: see [`is_in_a_body`](Self::is_in_a_body).
+    in_a_body: bool,
 }
 
 impl WalkedExpression {
-    /// Whether the expression stands in a body over the elements of a sub-list or sub-array, where
-    /// it is evaluated on the elements of one of them: its insertion points have the aggregation
-    /// context, and what it gives is a value for each element, as no group gathers it.
+    /// Whether the expression stands in a body, where what it gives is a value for each element of
+    /// a sub-list or sub-array or for each value of a struct, as no group gathers it. In a body of
+    /// elements its insertion points have the aggregation context.
     #[must_use]
-    pub const fn is_in_a_body_of_elements(&self) -> bool {
-        self.in_a_body_of_elements
+    pub const fn is_in_a_body(&self) -> bool {
+        self.in_a_body
     }
 
     /// Whether the walk gives the expression no expression. This is so where its root picks no
@@ -652,6 +653,8 @@ struct Around<'a> {
     zone: Option<Zone>,
     /// The fields of the struct the method follows, where they are known.
     fields: Option<FieldsAt>,
+    /// What the items of a struct body that the method is given write, one for each.
+    struct_items: &'a [StructInput],
     /// The categories of the value the method follows, where the walk knows them.
     categories: Option<CategoriesAt>,
     /// The string literal the method follows, where it follows one that is a literal to Polars.
@@ -732,7 +735,6 @@ enum Cur {
 /// The scope that a call gives the bodies it holds. A body stands in a scope of elements or in a
 /// scope of the fields of a struct, and the scopes form one chain, which the walk holds as it goes
 /// down and up: [`Walker::enter`].
-#[expect(dead_code, reason = "no entry takes the items of a struct body yet")]
 #[derive(Debug, Clone)]
 enum BodyScope {
     Elements(ElementScope),
@@ -740,15 +742,18 @@ enum BodyScope {
 }
 
 /// The scope of the items of a struct body: the fields that `field()` reads there.
-#[expect(dead_code, reason = "no entry takes the items of a struct body yet")]
 #[derive(Debug, Clone, Default)]
 struct FieldScope {
     /// The fields of the `Struct` that the call follows, where the walk knows them.
     fields: Option<Fields>,
+    /// Whether the `Struct` may be one value, or one for each group. A field of such a struct may
+    /// be one value too, though Polars plans it as no scalar.
+    may_be_one: bool,
+    /// What Polars holds a field of the `Struct` as, where its source shows it.
+    held: ValuesHeld,
 }
 
 /// The struct bodies that a position stands in.
-#[expect(dead_code, reason = "no entry takes the items of a struct body yet")]
 #[derive(Debug, Clone, Default)]
 enum StructScope {
     /// In none.

@@ -177,6 +177,22 @@ impl Case {
         .is_ok_and(|walk| walk.refusal().is_some() || walk.not_known().is_none())
     }
 
+    /// What the walk refuses the step of the case with, where it refuses it. No row is read.
+    #[must_use]
+    pub fn refused_by(&self) -> Option<RefusalSource> {
+        let inputs = self.connections.inputs();
+        let walk = with_engine(|context| {
+            self.document.steps()[0].walk(
+                0,
+                &from_polars_schema(self.working.schema()),
+                &inputs.facts(context.engine, context.request),
+                context.questions(),
+            )
+        })
+        .ok()?;
+        Some(walk.refusal()?.refusal().source())
+    }
+
     /// The case of the one step that calls `entry` with `arguments`, run on `working`.
     ///
     /// # Errors

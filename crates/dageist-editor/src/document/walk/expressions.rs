@@ -1,7 +1,9 @@
 //! Walking an expression: its root, then each method after it.
 
 use super::arguments::option_words;
-use super::bodies::{Followed, holds_a_nested_cast, holds_the_elements_of, is_known_in_full};
+use super::bodies::{
+    Followed, StructBody, field_names, holds_a_nested_cast, holds_the_elements_of, is_known_in_full,
+};
 use super::categories;
 use super::conditions::{
     array_widths, arrays_of_other_widths, literal_of_all, structs_of_other_fields, unify,
@@ -41,8 +43,8 @@ use super::time::{
 };
 use super::windows::{Rolled, is_rolling, receiver_of_a_rolling, rolled_dtype};
 use super::{
-    Around, BodyScope, CategoriesAt, Cur, FieldsAt, NameAt, Operand, Taken, Valued, WalkedCall,
-    WalkedExpression, Walker, Zone,
+    Around, BodyScope, CategoriesAt, Cur, FieldScope, FieldsAt, NameAt, Operand, StructScope,
+    Taken, Valued, WalkedCall, WalkedExpression, Walker, Zone,
 };
 use crate::allowed;
 use crate::allowed::{
@@ -79,6 +81,13 @@ impl Walker<'_> {
     /// does and an index that `strict` set to false leaves out does: Polars makes no expression
     /// of it.
     fn root_picks_no_column(&self, expression: &Expression) -> bool {
+        if let Root::Call(root) = expression.root()
+            && root.entry_id() == "polars.field"
+            && matches!(self.structs, StructScope::Innermost(_))
+            && field_names(root).is_empty()
+        {
+            return true;
+        }
         matches!(
             expression.root(),
             Root::Call(root)
@@ -232,7 +241,7 @@ impl Walker<'_> {
                 names: Vec::new(),
                 item_names: None,
                 gives_none: false,
-                in_a_body_of_elements: self.in_a_body_of_elements(),
+                in_a_body: self.is_in_a_body_here(),
             });
             return Ok(unsaid);
         };
@@ -306,19 +315,8 @@ impl Walker<'_> {
                     .and_then(|dtype| Fields::of_dtype(&dtype));
                 let inputs_made: Vec<StructInput> =
                     self.struct_inputs_made(root, &all_root_arguments);
-                let input_names: Vec<StructArgument<'_>> = inputs_made
-                    .iter()
-                    .map(|input| {
-                        StructArgument::new(
-                            input.name.as_deref(),
-                            input.class,
-                            input.fields.as_ref(),
-                        )
-                        .literal_without_dtype_if(input.from_literal_without_dtype)
-                        .with_width(input.width)
-                        .with_dtype(input.dtype.as_ref())
-                    })
-                    .collect();
+                let input_names: Vec<StructArgument<'_>> =
+                    inputs_made.iter().map(StructInput::argument).collect();
                 root_given = inputs_made.first().and_then(|input| input.name.clone());
                 let names = names(root, entry);
                 let integer_arguments = integers(root, entry);
@@ -379,6 +377,12 @@ impl Walker<'_> {
                 let mut verdict = match rule_forbids_a_folded_function_in_a_join_key(context) {
                     // The element of a body over the elements is in no table of a context: it is
                     // a value of the inner dtype of the receiver, one of each element.
+                    // `field` in a struct body, or in a body of elements inside one.
+                    _ if root.entry_id() == "polars.field"
+                        && !matches!(self.structs, StructScope::None) =>
+                    {
+                        self.field_verdict(root)
+                    }
                     _ if self.is_the_element_in_a_body(root, excludes) => {
                         Verdict::Allowed(allowed::Allowance::of_an_element(self.element_result()))
                     }
@@ -899,6 +903,10 @@ impl Walker<'_> {
                 Some(Picked::Columns(names)) => Some(names),
                 _ => None,
             },
+            // `field` of several names gives a column of each.
+            Root::Call(root) if root.entry_id() == "polars.field" => {
+                Some(field_names(root).into_iter().map(str::to_owned).collect())
+            }
             _ => name.clone().map(|held| vec![held]),
         };
         let mut listed_is_dynamic = matches!(expression.root(), Root::Call(root)
@@ -1161,8 +1169,52 @@ impl Walker<'_> {
                         },
                     )
                 });
-            let scope = elements.map(BodyScope::Elements);
-            let arguments = self.arguments(method, values_end, scope.as_ref())?;
+            // The items of a struct body are walked in the scope of the fields of what the call
+            // follows, inside the scopes around it.
+            let takes_struct_items = admitted_entry(method).takes_struct_items();
+            let receiver_fields = fields.map(|at| self.fieldsets[at.0].clone());
+            let scope = if takes_struct_items {
+                let values = self.receiver_values(&cur, expression, at);
+                Some(BodyScope::Fields(FieldScope {
+                    fields: receiver_fields.clone(),
+                    may_be_one: values.is_some_and(|values| values.may_be_one),
+                    held: values.map(|values| values.held).unwrap_or_default(),
+                }))
+            } else {
+                elements.map(BodyScope::Elements)
+            };
+            let mut arguments = self.arguments(method, values_end, scope.as_ref())?;
+            if takes_struct_items
+                && let Some((item, rule)) = self.struct_item_refused(
+                    StructBody {
+                        method,
+                        arguments: &arguments,
+                        cur: &cur,
+                        expression,
+                        at,
+                        planned_as_a_scalar: scalars[at],
+                    },
+                    method_context,
+                )
+            {
+                let refusal = rule_refusal(rule);
+                let of_the_call = self.path.len();
+                if let Some((parameter, place)) = item {
+                    self.path.push(Segment::Parameter(parameter.to_owned()));
+                    self.path.push(place);
+                }
+                self.refuse(&refusal, false);
+                self.path.truncate(of_the_call);
+                calls.push(WalkedCall {
+                    follows: None,
+                    verdict: Some(Verdict::Refused(refusal)),
+                });
+                held_fields.push(None);
+                held_names.push(None);
+                cur = Cur::Dead;
+                self.path.pop();
+                continue;
+            }
             if let Some((parameter, refusal)) = Walker::constant_body_refused(method) {
                 self.path.push(Segment::Parameter(parameter.to_owned()));
                 self.refuse(&refusal, false);
@@ -1190,6 +1242,15 @@ impl Walker<'_> {
                 self.path.pop();
                 continue;
             }
+            // The items are no operands of the call: what they write is what the struct it gives
+            // is made of, and its values are those of the struct it follows.
+            let struct_items = if takes_struct_items {
+                let made = self.struct_items_made(method, &arguments, receiver_fields.as_ref());
+                arguments.clear();
+                made
+            } else {
+                Vec::new()
+            };
             let mut arguments = without_what_is_left_out(method, arguments);
             scalars[at + 1] = is_scalar_at_schema_resolution_after(scalars[at], method, &arguments);
             let receiver_class = match &cur {
@@ -1309,6 +1370,7 @@ impl Walker<'_> {
                     widened,
                     zone,
                     fields,
+                    struct_items: &struct_items,
                     categories,
                     string,
                     from_a_list,
@@ -1824,7 +1886,7 @@ impl Walker<'_> {
             names: held_names,
             item_names,
             gives_none: gives_no_expression,
-            in_a_body_of_elements: self.in_a_body_of_elements(),
+            in_a_body: self.is_in_a_body_here(),
         });
         let name_at = name.clone().map(|held| {
             self.names.push(held);
@@ -2031,6 +2093,7 @@ impl Walker<'_> {
             decimal,
             zone,
             fields,
+            struct_items,
             from_a_list,
             output_name,
             null_kept,
@@ -2843,7 +2906,10 @@ impl Walker<'_> {
             .filter(|(_, _, literal)| literal.is_some())
             .map(|(name, _, _)| *name)
             .collect();
+        let item_arguments: Vec<StructArgument<'_>> =
+            struct_items.iter().map(StructInput::argument).collect();
         let chosen = Chosen::default()
+            .with_struct_arguments(&item_arguments)
             .with_literals_without_dtype(&literals_without_dtype)
             .following_a_literal_without_dtype(follows_dynamic)
             .among_others(self.siblings_of_the_item())
@@ -3819,6 +3885,11 @@ fn refused_by_a_rule(verdict: &Verdict) -> bool {
 /// keys of a window's order where they are more than one, and the receiver of `list.concat`, as
 /// well, and there the walk still gives none.
 fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_method: bool) -> bool {
+    // An item of a struct body that gives no expression is left out of the struct that the call
+    // gives.
+    if admitted_entry(call).takes_struct_items() {
+        return false;
+    }
     let joined = |name: &str| matches!(name, "predicates" | "constraints");
     let none_beside_the_joined = operands
         .iter()

@@ -37,9 +37,11 @@
 //!
 //! Where a group, a window or a body evaluates `cumulative_eval` after a value that Polars plans as
 //! a scalar, such as an aggregation or a literal, it computes a `List` for each group against the
-//! planned dtype, and a call after it can read past the end of a buffer. The second check finds
-//! such a call in the converted and the optimized plans, for the walk may not tell the shape of a
-//! value. It carries the memory safety of the rule `cumulative-eval-follows-no-scalar-in-a-group`.
+//! planned dtype, and a call after it can read past the end of a buffer. In a struct body of a
+//! struct of one value, a field is one value for each group in the run too, though Polars plans
+//! it as no scalar. The second check finds such a call in the converted and the optimized plans,
+//! for the walk may not tell the shape of a value. It carries the memory safety of the rule
+//! `cumulative-eval-follows-no-scalar-in-a-group`.
 //!
 //! The first check carries the memory safety of the rule `aggregated-body-is-no-constant`. The
 //! judge of the body as it is written, [`may_be_constant`](dageist_catalog::may_be_constant),
@@ -119,19 +121,21 @@ test_util_pub! {
 /// aggregates of a grouping, in a window, in `rolling` and in the body of another call.
 fn holds_a_scalar_receiver(plan: &IRPlan) -> bool {
     let mut nodes = vec![plan.lp_top];
-    let mut expressions: Vec<(Node, bool)> = Vec::new();
+    // Each node, whether the values are grouped there, and whether the struct around it, in a
+    // struct body, is one value.
+    let mut expressions: Vec<(Node, bool, bool)> = Vec::new();
     while let Some(node) = nodes.pop() {
         let ir = plan.lp_arena.get(node);
         nodes.extend(ir.inputs());
         match ir {
             IR::GroupBy { keys, aggs, .. } => {
-                expressions.extend(keys.iter().map(|key| (key.node(), false)));
-                expressions.extend(aggs.iter().map(|aggregate| (aggregate.node(), true)));
+                expressions.extend(keys.iter().map(|key| (key.node(), false, false)));
+                expressions.extend(aggs.iter().map(|aggregate| (aggregate.node(), true, false)));
             }
-            _ => expressions.extend(ir.exprs().map(|expr| (expr.node(), false))),
+            _ => expressions.extend(ir.exprs().map(|expr| (expr.node(), false, false))),
         }
     }
-    while let Some((node, grouped)) = expressions.pop() {
+    while let Some((node, grouped, of_one)) = expressions.pop() {
         let expression = plan.expr_arena.get(node);
         let mut inputs: Vec<Node> = Vec::new();
         expression.inputs(&mut inputs);
@@ -144,24 +148,54 @@ fn holds_a_scalar_receiver(plan: &IRPlan) -> bool {
             } => {
                 if grouped
                     && matches!(variant, EvalVariant::Cumulative { .. })
-                    && is_scalar_ae(*expr, &plan.expr_arena)
+                    && is_one_value(*expr, of_one, &plan.expr_arena)
                 {
                     return true;
                 }
-                // The body of an `Eval` is none of its inputs.
-                expressions.push((*evaluation, true));
-                expressions.extend(inputs.into_iter().map(|input| (input, grouped)));
+                // The body of an `Eval` is none of its inputs, and reads no field.
+                expressions.push((*evaluation, true, false));
+                expressions.extend(inputs.into_iter().map(|input| (input, grouped, of_one)));
+            }
+            AExpr::StructEval {
+                expr, evaluation, ..
+            } => {
+                expressions.push((*expr, grouped, of_one));
+                let of_this = is_one_value(*expr, of_one, &plan.expr_arena);
+                expressions.extend(
+                    evaluation
+                        .iter()
+                        .map(|item| (item.node(), grouped, of_this)),
+                );
             }
             // The function of a window is evaluated on groups, and its keys on the rows.
             AExpr::Over { function, .. } | AExpr::Rolling { function, .. } => {
                 expressions.extend(
                     inputs
                         .into_iter()
-                        .map(|input| (input, grouped || input == *function)),
+                        .map(|input| (input, grouped || input == *function, of_one)),
                 );
             }
-            _ => expressions.extend(inputs.into_iter().map(|input| (input, grouped))),
+            _ => expressions.extend(inputs.into_iter().map(|input| (input, grouped, of_one))),
         }
+    }
+    false
+}
+
+/// Whether the value at `node` is one value, or one for each group, in the run: Polars plans it
+/// as a scalar, or it is made of a field of a struct around it that is one value, `of_one`.
+fn is_one_value(node: Node, of_one: bool, arena: &Arena<AExpr>) -> bool {
+    is_scalar_ae(node, arena) || of_one && reads_a_field(node, arena)
+}
+
+/// Whether the value at `node` reads a field of a struct, at any depth.
+fn reads_a_field(node: Node, arena: &Arena<AExpr>) -> bool {
+    let mut parts = vec![node];
+    while let Some(node) = parts.pop() {
+        let expression = arena.get(node);
+        if matches!(expression, AExpr::StructField(_)) {
+            return true;
+        }
+        expression.inputs(&mut parts);
     }
     false
 }
@@ -250,7 +284,9 @@ mod tests {
         DataFrame, DataType, Expr, IntoLazy, JoinArgs, JoinType, ParquetWriter, PlRefPath,
         ScanArgsParquet, Series, col, element, len, lit,
     };
-    use polars::prelude::{NamedFrom, SortMultipleOptions, SortOptions, WindowMapping};
+    use polars::prelude::{
+        NamedFrom, PlSmallStr, SortMultipleOptions, SortOptions, WindowMapping, as_struct,
+    };
 
     /// Two rows: the lists `l` and the column `a`.
     fn table() -> LazyFrame {
@@ -504,6 +540,69 @@ mod tests {
             ] {
                 assert!(!found(&frame), "{receiver:?}");
             }
+        }
+    }
+
+    /// Polars computes this form wrongly, so no frame here is collected: the check reads the
+    /// plans alone.
+    #[test]
+    fn cumulative_eval_after_a_field_of_a_struct_of_one_value_is_found_in_each_group() {
+        let found = |frame: &LazyFrame| accumulates_a_scalar_in_a_group(frame).expect("a plan");
+        let structs = || as_struct(vec![col("a").alias("x")]);
+        let field = || Expr::Field([PlSmallStr::from_static("x")].into());
+        let summed = |receiver: Expr| receiver.cumulative_eval(element().sum(), 1).alias("r");
+        let nested = |receiver: Expr| {
+            as_struct(vec![field().first().alias("x")])
+                .struct_()
+                .with_fields(vec![summed(receiver)])
+        };
+        let of_one = [
+            structs().first().struct_().eval(vec![summed(field())]),
+            structs()
+                .first()
+                .struct_()
+                .with_fields(vec![summed(field() + lit(1))]),
+            // Polars types a struct body in a struct body against the struct that the outer one
+            // gives, so the outer one keeps the field that the inner one reads.
+            structs()
+                .first()
+                .struct_()
+                .with_fields(vec![nested(field()).alias("n")]),
+        ];
+        for held in of_one {
+            let grouped = [
+                table().group_by([col("a").alias("k")]).agg([held.clone()]),
+                table().select([held.clone().over([col("a")]).expect("a window")]),
+            ];
+            for frame in grouped {
+                assert!(found(&frame), "{held:?}");
+            }
+            assert!(!found(&table().select([held])), "in select");
+        }
+        // After the first struct, a call that Polars plans as one value keeps the field one value
+        // in the run. A slice of one value is planned as no scalar, and Polars holds it as a list
+        // of each group (`slice.rs`), so the field is no scalar there.
+        let other = || as_struct(vec![col("a").alias("x")]).last();
+        let in_agg = |receiver: Expr| {
+            let held = receiver.struct_().eval(vec![summed(field())]);
+            table().group_by([col("a").alias("k")]).agg([held])
+        };
+        let sorted = structs()
+            .first()
+            .sort_by([lit(1)], SortMultipleOptions::default());
+        assert!(found(&in_agg(sorted)), "sort_by after first");
+        let filled = structs().first().fill_null(other());
+        assert!(found(&in_agg(filled)), "fill_null after first");
+        let sliced = structs().first().head(Some(1));
+        assert!(!found(&in_agg(sliced)), "head after first");
+        let of_rows = structs().struct_().eval(vec![summed(field())]);
+        for frame in [
+            table()
+                .group_by([col("a").alias("k")])
+                .agg([of_rows.clone()]),
+            table().select([of_rows.clone().over([col("a")]).expect("a window")]),
+        ] {
+            assert!(!found(&frame), "{of_rows:?}");
         }
     }
 

@@ -71,11 +71,21 @@ const UNANSWERED: [(&str, &str); 2] = [
 ];
 
 /// Where a call has no case that the walk accepts, with the reason.
-const REFUSED_THROUGHOUT: [(&str, &str, &str); 3] = [
+const REFUSED_THROUGHOUT: [(&str, &str, &str); 5] = [
     (
         "agg",
         "polars.element",
         "`element` stands in the aggregate of a `pivot` alone",
+    ),
+    (
+        "agg",
+        "polars.field",
+        "`field` stands in an item of a struct body alone",
+    ),
+    (
+        "select",
+        "polars.field",
+        "`field` stands in an item of a struct body alone",
     ),
     (
         "pivot",
@@ -94,7 +104,7 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 3] = [
 /// give every column and every choice, so that some give what each refuses. A refused call gives
 /// no value for statement 2, and statement 1 is held of its walk. A form of a document that the
 /// walk refuses is not listed here: it fails the test.
-const REFUSALS: [&str; 60] = [
+const REFUSALS: [&str; 63] = [
     "Polars at rows",
     "Polars at schema",
     "aggregated-body-is-no-constant",
@@ -123,6 +133,7 @@ const REFUSALS: [&str; 60] = [
     "explode-takes-lists-and-arrays",
     "field-index-is-in-the-struct",
     "field-names-fit-the-struct",
+    "field-stands-in-a-struct-body",
     "fill-null-limit-needs-a-direction",
     "fill-null-takes-a-value-or-a-strategy",
     "flat-number-is-no-list",
@@ -145,6 +156,8 @@ const REFUSALS: [&str; 60] = [
     "shift-fill-meets-the-shifted-dtype",
     "strptime-dtype-is-a-time",
     "struct-arithmetic-needs-numbers",
+    "struct-body-keeps-its-dtype-over-no-group",
+    "struct-body-meets-the-rows",
     "time-range-bound-is-no-struct",
     "unique-key-is-not-a-bare-value",
     "unnest-takes-structs",

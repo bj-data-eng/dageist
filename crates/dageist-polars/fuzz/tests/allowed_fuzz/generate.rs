@@ -641,6 +641,7 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
                 | "Expr.str.split_exact"
                 | "Expr.str.splitn"
                 | "polars.struct"
+                | "polars.field"
                 | "Expr.name.prefix_fields"
                 | "Expr.name.suffix_fields"
         )
@@ -2877,9 +2878,10 @@ impl Gen<'_> {
         held: (Option<&Fields>, Option<&str>),
     ) -> Option<(Call, Next)> {
         let (fields, output_name) = held;
-        // The methods of lists and arrays, `json_decode`, `item`, `interpolate` and
-        // `interpolate_by` are drawn only where a focus names them, and are not in the pool
-        // otherwise, so that they take no draw from the cases of a campaign without one.
+        // The methods of lists and arrays, `json_decode`, `item`, `interpolate`, `interpolate_by`,
+        // `struct.eval` and `struct.with_fields` are drawn only where a focus names them, and are
+        // not in the pool otherwise, so that they take no draw from the cases of a campaign without
+        // one.
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
@@ -2891,6 +2893,8 @@ impl Gen<'_> {
                             | "Expr.item"
                             | "Expr.interpolate"
                             | "Expr.interpolate_by"
+                            | "Expr.struct.eval"
+                            | "Expr.struct.with_fields"
                     ))
                     || self.focus.is_some_and(|focus| focus.holds(entry))
             })

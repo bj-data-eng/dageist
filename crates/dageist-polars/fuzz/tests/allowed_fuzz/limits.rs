@@ -7853,6 +7853,7 @@ mod tests {
                         | "polars.col"
                         | "polars.element"
                         | "polars.exclude"
+                        | "polars.field"
                         | "polars.first"
                         | "polars.last"
                         | "polars.nth"

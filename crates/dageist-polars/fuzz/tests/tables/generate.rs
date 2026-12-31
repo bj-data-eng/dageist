@@ -1818,6 +1818,14 @@ fn context_line(
                 }
                 "polars.lit" => Ok(integer(1)),
                 "polars.element" => Ok(element()),
+                // Outside a struct body, where no table measures it: the rule of `field` governs.
+                "polars.field" => function(
+                    id,
+                    vec![(
+                        "name",
+                        Argument::Many(vec![Argument::Field("x".to_owned())]),
+                    )],
+                ),
                 // A function that makes a `Datetime` is measured on the column, or the values of a
                 // group, that its subject is given, beside the parts that complete it.
                 "polars.date" | "polars.datetime" => function(

@@ -3,13 +3,13 @@
 
 use crate::support::{
     FixtureEngine, RequestContext, call, col_then, column_argument, document, expression_from,
-    integer_literal, many, schema, step,
+    integer_literal, many, named, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
-    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
+    Dtype, Field, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -988,4 +988,34 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
     assert_eq!(names_on(Outer::JoinLeft), Some(vec!["m".to_owned()]));
     assert_eq!(names_on(Outer::JoinRight), Some(vec!["n".to_owned()]));
     assert_eq!(refused(&walked), None);
+}
+
+#[test]
+fn a_keyword_item_of_a_struct_body_is_an_alias_in_a_join_key() {
+    let item = |name: &str| {
+        let field = expression_from(
+            call(
+                "polars.field",
+                json!({ "name": { "list": [{ "field": "x" }] } }),
+            ),
+            Vec::new(),
+        );
+        col_then(
+            "s",
+            vec![call(
+                "Expr.struct.eval",
+                json!({ "named_exprs": named(vec![(name, field)]) }),
+            )],
+        )
+    };
+    let structs = |name: &str| schema([(name, Dtype::Struct(vec![Field::new("x", Dtype::Int64)]))]);
+    let walk = join_of(
+        structs("s"),
+        structs("s"),
+        keys(vec![item("y")], vec![item("y")]),
+    );
+    assert_eq!(
+        walk.refusal().map(|refusal| refusal.refusal().source()),
+        Some(RefusalSource::Rule(Rule::AliasIsNoJoinKey))
+    );
 }

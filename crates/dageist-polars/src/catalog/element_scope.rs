@@ -4,7 +4,7 @@
 use dageist_catalog::{Body, Entry, GroupValues};
 use dageist_engine_contract::{Call, Value};
 use polars::prelude::{
-    DataFrame, DataType, Expr, Field, IntoLazy, Literal, Scalar, Schema, SchemaRef, col,
+    DataFrame, DataType, Expr, Field, IntoLazy, LazyFrame, Literal, Scalar, Schema, SchemaRef, col,
 };
 
 /// What `element()` stands for in a body, and what else a part of the body reads.
@@ -74,6 +74,40 @@ impl ElementScope {
             values,
             table: Some(table),
         }
+    }
+
+    /// The dtypes Polars resolves `part`, a part of a struct body, to: that of each column it
+    /// gives, over a `Struct` of the dtype `fields`, inside a body of the elements of `elements`
+    /// where one stands around, and on the table of `probe` otherwise. `None` where Polars refuses
+    /// the part.
+    #[must_use]
+    pub fn over_a_struct(
+        elements: Option<&Self>,
+        probe: &LazyFrame,
+        fields: &DataType,
+        part: &Expr,
+    ) -> Option<Vec<DataType>> {
+        let over_the_struct = Scalar::null(fields.clone())
+            .lit()
+            .struct_()
+            .eval(vec![part.clone()]);
+        let given = match elements {
+            Some(scope) => scope.resolved(&over_the_struct)?,
+            None => {
+                let mut frame = probe.clone().select([over_the_struct]);
+                let schema = frame.collect_schema().ok()?;
+                schema.iter().map(|(_, dtype)| dtype.clone()).collect()
+            }
+        };
+        let mut dtypes: Vec<DataType> = Vec::new();
+        for held in given {
+            let DataType::Struct(fields) = held else {
+                return None;
+            };
+            dtypes.extend(fields.iter().map(|field| field.dtype().clone()));
+        }
+        dtypes.dedup();
+        (!dtypes.is_empty()).then_some(dtypes)
     }
 
     /// The dtypes Polars resolves `part` of the body to over the values of the scope: one where

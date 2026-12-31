@@ -584,10 +584,10 @@ fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
 const STRUCT_ARITHMETIC: &str = "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.";
 
 /// The statement of `field-names-fit-the-struct`.
-const FIELD_NAMES: &str = "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field.";
+const FIELD_NAMES: &str = "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct`, the items of `struct.eval` and `struct.with_fields` included, must have distinct names. Give one distinct name per field.";
 
 /// The statement of `field-is-of-the-struct`.
-const FIELD_OF_THE_STRUCT: &str = "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`.";
+const FIELD_OF_THE_STRUCT: &str = "`struct.field`, `struct.drop` and `pl.field()` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`.";
 
 #[test]
 fn a_method_that_takes_no_struct_is_refused_by_its_rule_alone_where_the_struct_is_the_expression() {

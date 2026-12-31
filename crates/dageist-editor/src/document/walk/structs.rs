@@ -1,9 +1,11 @@
 //! The fields of the structs and the widths of the arrays that an expression holds.
 
+use super::bodies::field_names;
 use super::{FieldsAt, Operand, WalkedCall, Walker};
-use crate::allowed::Fields;
+use crate::allowed::{Field, Fields, StructArgument};
+use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::Representative;
-use dageist_engine_contract::{Call, Dtype, Expression, Segment, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Root, Segment, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
 /// it holds where it is a struct, whether it is a numeric literal without an explicit dtype, and
@@ -16,6 +18,16 @@ pub(super) struct StructInput {
     pub(super) width: Option<usize>,
     /// The dtype in full of a value of no class, where the walk carries it.
     pub(super) dtype: Option<Dtype>,
+}
+
+impl StructInput {
+    /// The input as the tables are told of it.
+    pub(super) fn argument(&self) -> StructArgument<'_> {
+        StructArgument::new(self.name.as_deref(), self.class, self.fields.as_ref())
+            .literal_without_dtype_if(self.from_literal_without_dtype)
+            .with_width(self.width)
+            .with_dtype(self.dtype.as_ref())
+    }
 }
 
 /// The values a call of `polars.struct` makes a struct of, in order, each with the name it is given
@@ -124,9 +136,9 @@ impl Walker<'_> {
 
     /// What a call of `polars.struct` is made of, one for each value in order: the name it is
     /// written under, its class, and the fields it has where it is a struct. The operands are all
-    /// those of the call, in the order the arguments were walked, which is the document's, and each
-    /// is paired with its value by position, the listed ones first, as Python makes them in; a
-    /// value that gives no expression is left out.
+    /// those of the call: `Walker::arguments` gives the operands in the order of the parameters,
+    /// the listed ones first. Each is paired with its value by position, the listed ones first, as
+    /// Python makes them in; a value that gives no expression is left out.
     pub(super) fn struct_inputs_made(
         &self,
         root: &Call,
@@ -135,7 +147,8 @@ impl Walker<'_> {
         // The fields of the running sum of the values of each row are named as the values are, and
         // are of the dtype that the sum has, which the tables say and the fields here do not.
         let sums = root.entry_id() == "polars.cum_sum_horizontal";
-        if root.entry_id() != "polars.struct" && !sums {
+        if root.entry_id() != "polars.struct" && !sums && !admitted_entry(root).takes_struct_items()
+        {
             return Vec::new();
         }
         let listed = operands.iter().filter(|(name, _)| name == "exprs");
@@ -160,6 +173,63 @@ impl Walker<'_> {
                     .map(|at| self.fulls[at.0].clone())
                     .or_else(|| operand.categories.and_then(|_| self.dtype_given(operand)))
                     .filter(|_| !sums),
+            })
+            .collect()
+    }
+
+    /// What the items of `method`, a `struct.eval` or a `struct.with_fields` that follows a struct
+    /// of the fields `followed`, write, in order: what `polars.struct` would be made of, but
+    /// that `field` of several names alone writes a field of each.
+    pub(super) fn struct_items_made(
+        &self,
+        method: &Call,
+        operands: &[(String, Operand)],
+        followed: Option<&Fields>,
+    ) -> Vec<StructInput> {
+        let made = self.struct_inputs_made(method, operands);
+        let items: Vec<(&Expression, &Operand)> = struct_inputs(method)
+            .into_iter()
+            .map(|(_, item)| item)
+            // `Walker::arguments` gives the operands in the order of the parameters, the listed
+            // ones first.
+            .zip(operands)
+            .filter(|(_, (_, operand))| !operand.gives_none)
+            .map(|(item, (_, operand))| (item, operand))
+            .collect();
+        made.into_iter()
+            .zip(items)
+            .flat_map(|(mut input, (item, operand))| {
+                // The class of a temporal value holds one time unit and one time zone, so the
+                // dtype that the walk follows in full says the item's.
+                if operand.unit.is_some()
+                    && let Some(dtype) = self.dtype_given(operand)
+                {
+                    (input.class, input.dtype) = (None, Some(dtype));
+                }
+                let names = match item.root() {
+                    Root::Call(root) if item.methods().is_empty() && input.name.is_none() => {
+                        field_names(root)
+                    }
+                    _ => Vec::new(),
+                };
+                if names.len() < 2 {
+                    return vec![input];
+                }
+                names
+                    .into_iter()
+                    .map(|name| {
+                        let field = followed.and_then(|fields| fields.get(name));
+                        StructInput {
+                            name: Some(name.to_owned()),
+                            class: field.and_then(Field::class),
+                            fields: field.and_then(|field| Fields::of_dtype(field.dtype()?)),
+                            from_literal_without_dtype: field
+                                .is_some_and(Field::is_from_literal_without_dtype),
+                            width: field.and_then(Field::width),
+                            dtype: field.and_then(Field::dtype).cloned(),
+                        }
+                    })
+                    .collect()
             })
             .collect()
     }

@@ -339,6 +339,21 @@
       }
     },
     {
+      "entry": "polars.field",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.field` takes no expression to pass the expression to",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      }
+    },
+    {
       "entry": "polars.first",
       "verdict": {
         "kind": "refused",

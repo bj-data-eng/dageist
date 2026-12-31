@@ -941,6 +941,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(structs::struct_getitem),
     ),
     ("Expr.struct.drop", Build::Expression(structs::struct_drop)),
+    ("Expr.struct.eval", Build::Expression(structs::struct_eval)),
     (
         "Expr.struct.field",
         Build::Expression(structs::struct_field),
@@ -956,6 +957,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "Expr.struct.unnest",
         Build::Expression(structs::struct_unnest),
+    ),
+    (
+        "Expr.struct.with_fields",
+        Build::Expression(structs::struct_with_fields),
     ),
     ("Expr.sub", Build::Expression(arithmetic::sub)),
     ("Expr.sum", Build::Expression(aggregates::sum)),
@@ -1191,6 +1196,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.exclude",
         Build::Function(column_functions::polars_exclude),
     ),
+    ("polars.field", Build::Function(structs::polars_field)),
     (
         "polars.first",
         Build::Function(column_functions::polars_first),

@@ -55,6 +55,7 @@ mod single_value;
 mod sorted_and_shuffled;
 mod statistics;
 mod strings;
+mod struct_bodies;
 mod timezones;
 mod two_tables;
 mod value_methods;

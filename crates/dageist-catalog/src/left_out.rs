@@ -161,11 +161,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
-// - `Expr.struct.with_fields`, `Expr.struct.eval` and `polars.field` take a body whose `field(...)`
-//   reads the fields of the one struct it is a body of. They wait for a kind of body over the
-//   fields of a struct, beside the one over the elements of a list or an array that `list.eval` and
-//   `arr.eval` have. `polars.struct_with_fields` builds a dtype expression, which is no expression
-//   of a step.
+// - `polars.struct_with_fields` builds a dtype expression, which is no expression of a step.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, an index, a count, a separator or another list are catalogued, on a column of every
@@ -303,8 +299,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.pipe_with_dtype", Reason::TakesPythonFunction),
     LeftOut::new("Expr.qcut", Reason::Deprecated),
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
-    LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__eq__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__ge__", Reason::NeverOffered),
@@ -356,7 +350,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.dtype_of", Reason::NotYetCatalogued),
     LeftOut::new("polars.escape_regex", Reason::NeverOffered),
     LeftOut::new("polars.explain_all", Reason::NeverOffered),
-    LeftOut::new("polars.field", Reason::NotYetCatalogued),
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.head", Reason::NeverOffered),
     LeftOut::new("polars.implode", Reason::NeverOffered),

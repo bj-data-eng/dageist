@@ -317,8 +317,8 @@ pub fn claimed_classes(
     expression: &WalkedExpression,
 ) -> (Option<Representative>, Vec<Option<Representative>>) {
     let insertion_points = expression.insertion_points();
-    // A part of a body over the elements is not gathered for each group, whatever holds the body.
-    let by_group = !expression.is_in_a_body_of_elements()
+    // A part of a body is not gathered for each group, whatever holds the body.
+    let by_group = !expression.is_in_a_body()
         && expression.context().is_some_and(|context| {
             matches!(
                 context.outer(),
@@ -628,6 +628,9 @@ struct Asking<'a> {
     /// Whether the expression being built is a part of a body over the elements, whether or not
     /// the dtypes are wanted.
     in_a_body_of_elements: bool,
+    /// Where the innermost body is one over the fields of a struct, the dtype of that struct,
+    /// `None` where it is not known.
+    struct_body: Option<Option<DataType>>,
     traces: Vec<Traced>,
     /// The grouping the step makes, once its call is built: an aggregate and a predicate after it
     /// are evaluated on the rows of each group.
@@ -653,6 +656,7 @@ impl<'a> Asking<'a> {
             positions: Vec::new(),
             element: None,
             in_a_body_of_elements: false,
+            struct_body: None,
             traces: Vec::new(),
             grouping: None,
             given: Vec::new(),
@@ -866,14 +870,26 @@ impl<'a> Asking<'a> {
             // A body is built in its own scope, and then the scope around it is that of the calls
             // that follow.
             let outside = body.map(|body| {
+                let in_a_struct = self.struct_body.take();
+                if body == Body::StructFields {
+                    self.struct_body = Some(match receivers {
+                        [dtype @ DataType::Struct(_)] => Some(dtype.clone()),
+                        _ => None,
+                    });
+                    return (None, in_a_struct);
+                }
                 let scope = self.scope_of_a_body(body, call, receivers);
                 let in_a_list =
                     std::mem::replace(&mut self.in_a_body_of_elements, body.is_over_elements());
-                (std::mem::replace(&mut self.element, scope), in_a_list)
+                let elements = std::mem::replace(&mut self.element, scope);
+                (Some((elements, in_a_list)), in_a_struct)
             });
             let built = self.argument(argument.value());
-            if let Some((scope, in_a_list)) = outside {
-                (self.element, self.in_a_body_of_elements) = (scope, in_a_list);
+            if let Some((elements, in_a_struct)) = outside {
+                if let Some((scope, in_a_list)) = elements {
+                    (self.element, self.in_a_body_of_elements) = (scope, in_a_list);
+                }
+                self.struct_body = in_a_struct;
             }
             if let Some(own) = own {
                 self.probe = own;
@@ -1049,9 +1065,11 @@ impl<'a> Asking<'a> {
                     }
                 }
             }
-            let followed = match entry_of(method).body_parameter() {
-                Some(_) => self.receivers(&state, from_element),
-                None => Vec::new(),
+            let entry = entry_of(method);
+            let followed = if entry.body_parameter().is_some() || entry.takes_struct_items() {
+                self.receivers(&state, from_element)
+            } else {
+                Vec::new()
             };
             let arguments = self.arguments(method, &followed)?;
             // The length of a window follows the key it is given, which constrains it only where
@@ -1149,7 +1167,7 @@ impl<'a> Asking<'a> {
             )
         );
         // A part of a body over the elements is not evaluated on the groups.
-        let in_a_group = in_a_group && !self.in_a_body_of_elements;
+        let in_a_group = in_a_group && !self.in_a_body_of_elements && self.struct_body.is_none();
         let (Some(grouping), Some(probe), true) = (&self.grouping, &self.probe, in_a_group) else {
             return self.resolve(state, false);
         };
@@ -1191,6 +1209,9 @@ impl<'a> Asking<'a> {
         let (Built::Expr(expr), Some(mut probe)) = (state, self.probe.clone()) else {
             return Vec::new();
         };
+        if self.struct_body.is_some() {
+            return self.in_a_struct_body(expr).unwrap_or_default();
+        }
         match (&self.element, scoped) {
             (Some(scope), true) => scope.dtypes_of(expr).into_iter().flatten().collect(),
             _ => {
@@ -1218,6 +1239,12 @@ impl<'a> Asking<'a> {
                 Err(_) => return Some(Said::Unsaid),
             },
         };
+        if self.struct_body.is_some() {
+            return Some(match self.in_a_struct_body(&expr).as_deref() {
+                Some([dtype]) => Said::of_dtype(dtype),
+                _ => Said::Unsaid,
+            });
+        }
         let dtypes = self.element.as_ref().map(|scope| scope.dtypes_of(&expr));
         Some(match dtypes.as_deref() {
             Some([Some(dtype)]) => Said::of_dtype(dtype),
@@ -1267,12 +1294,21 @@ impl<'a> Asking<'a> {
     /// The dtypes `state`, a part of a body, has over the values of the body's scope, where it
     /// stands in one and Polars resolves it there.
     fn scoped(&self, state: &Built) -> Option<Vec<DataType>> {
-        let scope = self.element.as_ref()?;
         let expr = match state {
             Built::Expr(expr) => expr.clone(),
             Built::Condition(condition) => condition.clone().into_expr().ok()?,
         };
-        scope.resolved(&expr)
+        if self.struct_body.is_some() {
+            return self.in_a_struct_body(&expr);
+        }
+        self.element.as_ref()?.resolved(&expr)
+    }
+
+    /// The dtypes `part`, a part of a struct body, has, where the dtype of the struct is known
+    /// and Polars resolves it.
+    fn in_a_struct_body(&self, part: &Expr) -> Option<Vec<DataType>> {
+        let fields = self.struct_body.as_ref()?.as_ref()?;
+        ElementScope::over_a_struct(self.element.as_ref(), self.probe.as_ref()?, fields, part)
     }
 
     /// What `state` has, when the dtypes are wanted: the dtype Polars gives it, or its refusal.
@@ -1290,18 +1326,21 @@ impl<'a> Asking<'a> {
         };
         // A part of a body is what Polars resolves it to over the values of the body's scope,
         // whatever its root is, where Polars does.
-        if let Some(dtypes) = self
-            .element
-            .as_ref()
-            .and_then(|scope| scope.resolved(&expr))
-        {
+        let in_a_body = if self.struct_body.is_some() {
+            self.in_a_struct_body(&expr)
+        } else {
+            self.element
+                .as_ref()
+                .and_then(|scope| scope.resolved(&expr))
+        };
+        if let Some(dtypes) = in_a_body {
             return Some(match dtypes.as_slice() {
                 [dtype] => Said::of_dtype(dtype),
                 _ => Said::Unsaid,
             });
         }
         // What Polars refuses in the body it refuses at the call that holds it.
-        if self.in_a_body_of_elements {
+        if self.in_a_body_of_elements || self.struct_body.is_some() {
             return Some(Said::Unsaid);
         }
         let mut frame = probe.clone().select([expr]);

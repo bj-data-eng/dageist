@@ -49,6 +49,7 @@ mod shown;
 mod start;
 mod statistics;
 mod str_many;
+mod struct_bodies;
 mod summary;
 mod support;
 mod syntax;

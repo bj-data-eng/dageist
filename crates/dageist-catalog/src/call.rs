@@ -442,8 +442,10 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
 #[must_use]
 pub fn adds_an_alias(call: &Call) -> bool {
     crate::allowed::is_made_with_an_alias(call.entry_id())
-        || (call.entry_id() == "polars.struct"
-            && matches!(call.argument("named_exprs"), Some(Value::Pairs(pairs)) if !pairs.is_empty()))
+        || (matches!(
+            call.entry_id(),
+            "polars.struct" | "Expr.struct.eval" | "Expr.struct.with_fields"
+        ) && matches!(call.argument("named_exprs"), Some(Value::Pairs(pairs)) if !pairs.is_empty()))
 }
 
 /// The step whose predicates read the columns of two tables.

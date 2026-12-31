@@ -1480,6 +1480,8 @@ pub dageist_engine_contract::Rule::ExternalCompressionLevelFitsTheCompression
 pub dageist_engine_contract::Rule::FieldIndexIsInTheStruct
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
+pub dageist_engine_contract::Rule::FieldStandsInAStructBody
+pub dageist_engine_contract::Rule::FieldStandsInNoElementBody
 pub dageist_engine_contract::Rule::FillNullLimitNeedsADirection
 pub dageist_engine_contract::Rule::FillNullTakesAValueOrAStrategy
 pub dageist_engine_contract::Rule::FilterPredicateIsBoolean
@@ -1518,6 +1520,7 @@ pub dageist_engine_contract::Rule::KeyMatchesTheValues
 pub dageist_engine_contract::Rule::LineTerminatorEndsARow
 pub dageist_engine_contract::Rule::ListFilterPredicateIsBoolean
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
+pub dageist_engine_contract::Rule::LiteralStructInAGroupTakesLiterals
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MatchedColumnCastsToItsDtype
 pub dageist_engine_contract::Rule::MetadataKeepsArrowSchema
@@ -1573,9 +1576,13 @@ pub dageist_engine_contract::Rule::ShiftFillMeetsTheShiftedDtype
 pub dageist_engine_contract::Rule::SizeInRowsFitsTheIndex
 pub dageist_engine_contract::Rule::StrptimeDtypeIsATime
 pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers
+pub dageist_engine_contract::Rule::StructBodyFollowsNoFieldOfOneValueInAGroup
+pub dageist_engine_contract::Rule::StructBodyKeepsItsDtypeOverNoGroup
+pub dageist_engine_contract::Rule::StructBodyMeetsTheRows
 pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
 pub dageist_engine_contract::Rule::StructIsNoBoundOfALiteral
 pub dageist_engine_contract::Rule::StructKeyIsNotFilledWithANumber
+pub dageist_engine_contract::Rule::StructOfOneValueTakesOperatorsInAGroup
 pub dageist_engine_contract::Rule::TableColumnsAreInTheSchema
 pub dageist_engine_contract::Rule::TemporalFormatNeedsNoQuotes
 pub dageist_engine_contract::Rule::TimeFormatIsReadable
@@ -1607,7 +1614,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 199]
+pub const dageist_engine_contract::Rule::ALL: [Self; 206]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

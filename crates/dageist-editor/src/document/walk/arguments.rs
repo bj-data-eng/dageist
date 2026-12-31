@@ -446,6 +446,7 @@ impl Walker<'_> {
                 _ => None,
             },
             "polars.element" => self.element_dtype().map(Cow::Borrowed),
+            "polars.field" => self.field_dtype(root).map(Cow::Borrowed),
             _ => made_dtype(root, self.questions.time_zone_policy()).map(Cow::Owned),
         }
     }
@@ -471,7 +472,7 @@ impl Walker<'_> {
             "polars.lit" => literal_class(root, self.questions)?,
             "polars.element" => self.element.as_ref().and_then(|element| element.class),
             "polars.col" | "polars.all" | "polars.exclude" | "polars.first" | "polars.last"
-            | "polars.nth" => {
+            | "polars.nth" | "polars.field" => {
                 // The class of an element is known where its dtype in full may not be.
                 if picked(root, self.against()) == Some(Picked::Element) {
                     self.element.as_ref().and_then(|element| element.class)

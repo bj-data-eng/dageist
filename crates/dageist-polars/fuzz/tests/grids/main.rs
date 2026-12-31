@@ -105,6 +105,7 @@ mod sorted_and_shuffled;
 mod str_many;
 mod string_conversions;
 mod struct_angle;
+mod struct_bodies;
 mod struct_clip;
 mod struct_fill_key;
 mod struct_index;

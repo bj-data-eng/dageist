@@ -102,7 +102,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list, sub-array or prefix. Use a `rolling_*` method, such as `rolling_sum`."
         }
         Rule::ArgSortByNamesItsFirstKey => {
-            "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and the element has none. Give that expression an `alias`."
+            "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and neither the element nor a field gives it one. Give that expression an `alias`."
         }
         // Python refuses none, several, or one out of range before Polars is asked, and computes
         // `alpha` from the one given.
@@ -115,11 +115,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars refuses a name that is not a field, as one renamed or dropped before.
         Rule::FieldIsOfTheStruct => {
-            "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
+            "`struct.field`, `struct.drop` and `pl.field()` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
         }
         // Polars refuses another number of names, and two fields of one name.
         Rule::FieldNamesFitTheStruct => {
-            "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field."
+            "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct`, the items of `struct.eval` and `struct.with_fields` included, must have distinct names. Give one distinct name per field."
         }
         // Polars refuses several columns as ambiguous and none as empty. Beside another predicate
         // each column the expression expands to is a predicate of its own, which Polars takes.
@@ -959,8 +959,29 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // in-memory engine, or in the streaming engine the values of the earlier groups, with no
         // error, and a call after it can read past the end of a buffer. On a table with no rows it
         // computes nothing, which the rule refuses too.
+        Rule::FieldStandsInAStructBody => {
+            "`pl.field()` stands only in an item of `struct.eval` or `struct.with_fields`, whose `Struct` it reads a field of. Read a field elsewhere with `struct.field`."
+        }
+        Rule::FieldStandsInNoElementBody => {
+            "`pl.field()` is not read in a body over elements inside a struct body: Polars gives it the fields of other rows there, or refuses it. Read the field in an item outside that body."
+        }
+        Rule::StructBodyMeetsTheRows => {
+            "Where the `Struct` may not have one value for each row, no item of `struct.eval` or `struct.with_fields` reads the rows of the table, as a column, `element()`, `len()`, `row_index()`, `arg_sort_by` or a window does: Polars' engines can refuse it or give values that differ. Add the value to the `Struct` first."
+        }
+        Rule::StructBodyFollowsNoFieldOfOneValueInAGroup => {
+            "In a group or a window, `struct.eval` and `struct.with_fields` follow no field of a `Struct` that has one value for each group, and no value made of one that Polars does not plan as a scalar: Polars can panic. Apply them before the `Struct` has one value for each group."
+        }
+        Rule::StructOfOneValueTakesOperatorsInAGroup => {
+            "In a group or a window, each item of `struct.eval` or `struct.with_fields` after a `Struct` of one value for each group is made of fields, literals and aggregations, with arithmetic but `**`, comparisons, logic, casts, output names and null tests alone: on another call Polars can panic or give wrong values. Apply the call before the `Struct` has one value for each group."
+        }
+        Rule::StructBodyKeepsItsDtypeOverNoGroup => {
+            "In `agg`, `having`, `pivot`, `rolling`, the time groupings and `Expr.rolling`, and in an `over` inside one of them or inside a body of a list or an array, a `Struct` that is no literal and no aggregation followed by operators alone (arithmetic but `**`, comparisons, logic, casts, output names (`name.keep` apart) and null tests) takes no item of one value for each group, and there, in `rolling`, the time groupings and `Expr.rolling`, such a `Struct` and its items take only columns, fields, `element()`, literals, connected values, `polars.struct`, `struct.field`, struct bodies and those operators: otherwise Polars can give `Null` values in place of the `Struct` over no group. Compute it in a step before."
+        }
+        Rule::LiteralStructInAGroupTakesLiterals => {
+            "After a literal `Struct` in a group or a window, each item of `struct.eval` or `struct.with_fields` is made of fields, literals and connected values, with arithmetic, comparisons, logic, casts, output names and null tests alone: Polars can panic on another item, or its engines differ. Compute it in a step before."
+        }
         Rule::CumulativeEvalFollowsNoScalarInAGroup => {
-            "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal or a connected value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`."
+            "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal, a connected value or a field of a `Struct` of one value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`."
         }
         // Where no prefix holds `min_samples` values, Polars runs the body on none, and a call that
         // runs once for each prefix, or an aggregation such as `product`, gives `Null` values in
@@ -1202,6 +1223,7 @@ pub fn clause_quotes_polars(rule: Rule) -> bool {
 pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
     match rule {
         Rule::ElementOnlyInABody => entry == "polars.element",
+        Rule::FieldStandsInAStructBody => entry == "polars.field",
         Rule::PivotAggregateGivesOneValue => context == Context::step(Outer::PivotAggregate),
         Rule::HavingGivesOneValue => context == Context::step(Outer::Having),
         Rule::JoinKeyNamesAreNotRepeated => context.is_join_key(),
@@ -1353,6 +1375,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::CumulativeEvalBodyKeepsItsDtype
         | Rule::CumulativeEvalBodyReadsNoColumnInAGroup
         | Rule::CumulativeEvalFollowsNoScalarInAGroup
+        | Rule::FieldStandsInNoElementBody
+        | Rule::StructBodyFollowsNoFieldOfOneValueInAGroup
+        | Rule::StructBodyKeepsItsDtypeOverNoGroup
+        | Rule::StructOfOneValueTakesOperatorsInAGroup
+        | Rule::StructBodyMeetsTheRows
+        | Rule::LiteralStructInAGroupTakesLiterals
         | Rule::CumulativeEvalMinSamplesIsUnsigned
         | Rule::CumulativeEvalWindowReadsNoColumn
         | Rule::ExtensionFitsTheCompression
@@ -1427,6 +1455,10 @@ pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
     // `element()`.
     if entry == "polars.element" && context.outer() != Outer::PivotAggregate {
         return Some(Rule::ElementOnlyInABody);
+    }
+    // An item of a struct body is a scope too: the walk asks this of no `field` that stands in one.
+    if entry == "polars.field" {
+        return Some(Rule::FieldStandsInAStructBody);
     }
     (is_made_with_an_alias(entry) && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight))
         .then_some(Rule::AliasIsNoJoinKey)
@@ -3296,6 +3328,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         Rule::PivotAggregateGivesOneValue
         | Rule::HavingGivesOneValue
         | Rule::ElementOnlyInABody
+        | Rule::FieldStandsInAStructBody
         | Rule::BodyGivesOneColumn
         | Rule::ArrayEvalBodyIsLengthPreserving
         | Rule::AggregatedBodyIsNoConstant
@@ -3421,6 +3454,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::CumulativeEvalBodyKeepsItsDtype
         | Rule::CumulativeEvalBodyReadsNoColumnInAGroup
         | Rule::CumulativeEvalFollowsNoScalarInAGroup
+        | Rule::FieldStandsInNoElementBody
+        | Rule::StructBodyFollowsNoFieldOfOneValueInAGroup
+        | Rule::StructBodyKeepsItsDtypeOverNoGroup
+        | Rule::StructOfOneValueTakesOperatorsInAGroup
+        | Rule::StructBodyMeetsTheRows
+        | Rule::LiteralStructInAGroupTakesLiterals
         | Rule::CumulativeEvalMinSamplesIsUnsigned
         | Rule::CumulativeEvalWindowReadsNoColumn
         | Rule::ExtensionFitsTheCompression
