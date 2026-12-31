@@ -2144,8 +2144,8 @@ fn known_of_the_floats() -> Vec<Known<Kind>> {
                 .is("table", "three rows")
                 .contains_one_of("writer", [repeats]),
             "Polars writes each float after the text of the floats before it there, so that the \
-             file holds other values than the table, a Polars bug candidate (#292); dageist \
-             refuses it",
+             file holds other values than the table, a bug of the Polars that dageist builds, \
+             fixed on Polars' main (#292); dageist refuses it",
         )
         .saying("`float_precision` must be set where"),
         Known::new(

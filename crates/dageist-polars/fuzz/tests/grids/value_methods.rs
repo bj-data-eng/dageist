@@ -972,7 +972,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
                 .contains_one_of("operand", ["Boolean"]),
             "Polars resolves the division of a list or an array of Booleans by a Boolean, of a \
              Boolean by a list or an array of Booleans, or of a list or an array of Booleans by \
-             another, as Booleans at schema resolution and divides them as Int32 at execution, so \
+             another, as Booleans at schema resolution and divides them as UInt32 at execution, so \
              that its schema and its rows disagree, as they do for `floordiv`, which the walk \
              reports as the refusal at execution, as it does where Polars resolves a schema of \
              another dtype than the rows give: stricter by design (a Polars bug candidate, #292)",
