@@ -376,7 +376,8 @@ impl Around {
     }
 }
 
-/// The roots that give one value for each row outside a body.
+/// The roots that give one value for each row outside a body, `first` and `last` only where
+/// they name no column.
 const OF_EACH_ROW: [&str; 4] = ["polars.col", "polars.first", "polars.last", "polars.nth"];
 
 /// The roots that give a value for each element or row wherever they stand.
@@ -568,26 +569,35 @@ const OF_A_CONDITION: [&str; 6] = [
 /// The methods of arithmetic, which give a value for each row beside a column.
 const ARITHMETIC: [&str; 3] = ["Expr.add", "Expr.mul", "Expr.sub"];
 
+/// The names of columns that `call` is given, at any depth of its arguments.
+fn names_given(call: &Value) -> Vec<&str> {
+    let mut lists = Vec::new();
+    bodies::lists_of_names(arguments_of(call), &mut lists);
+    lists
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect()
+}
+
 /// Whether `call`, a root, is the element of a body: `element()`, `first()`, `nth(0)` or
 /// `col("")`.
 fn is_the_element(call: &Value) -> bool {
-    let arguments = arguments_of(call);
-    let named = || {
-        let mut lists = Vec::new();
-        bodies::lists_of_names(arguments, &mut lists);
-        lists
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-    };
     match entry_of(call) {
         "polars.element" => true,
-        "polars.first" => named().is_empty(),
-        "polars.col" => named() == [""],
-        "polars.nth" => arguments["indices"]["list"] == serde_json::json!([{ "integer": 0 }]),
+        "polars.first" => names_given(call).is_empty(),
+        "polars.col" => names_given(call) == [""],
+        "polars.nth" => {
+            arguments_of(call)["indices"]["list"] == serde_json::json!([{ "integer": 0 }])
+        }
         _ => false,
     }
+}
+
+/// Whether `call`, a root, is `first` or `last` of names, which gives one value of each column
+/// that it names and not one for each row.
+fn gives_one_value_of_named_columns(call: &Value) -> bool {
+    matches!(entry_of(call), "polars.first" | "polars.last") && !names_given(call).is_empty()
 }
 
 /// Whether the expression of `root` followed by `methods` may give a scalar, `in_a_body` or not.
@@ -601,7 +611,7 @@ fn may_be_a_scalar(root: &Value, methods: &[Value], in_a_body: bool) -> bool {
             .any(|statement| may_give_a_scalar(statement, in_a_body))
     } else if OF_EACH_VALUE.contains(&entry) {
         false
-    } else if OF_EACH_ROW.contains(&entry) {
+    } else if OF_EACH_ROW.contains(&entry) && !gives_one_value_of_named_columns(root) {
         in_a_body && !is_the_element(root)
     } else {
         true
