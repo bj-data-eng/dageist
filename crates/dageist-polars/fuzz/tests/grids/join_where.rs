@@ -2428,13 +2428,13 @@ fn the_walk_and_polars_agree_on_the_forms_of_a_predicate_of_join_where() {
                     .one_of(
                         "table",
                         ["three rows, a null among them", "every column all null"],
-                    )
-                    .one_of("engine", ["streaming", "the one Polars picks"]),
-                "a predicate with a window in a `join_where` that keeps the rows without a match \
-                 panics Polars' streaming engine by chance, such as where Polars has two threads, \
-                 so that a run names some of these cells or none; the engine refuses the \
-                 predicate by `join-where-predicate-is-elementwise`: a Polars bug candidate \
-                 (#292)",
+                    ),
+                "a `join_where` that keeps the rows without a match runs a predicate with a \
+                 window on parts of the pairs, in the join of the in-memory engine whichever \
+                 engine is asked, and the parts share the groups of the window: Polars panics or \
+                 ends the process by chance, such as where it has two threads, so that a run \
+                 names some of these cells or none; the engine refuses the predicate by \
+                 `join-where-predicate-is-elementwise`: a Polars bug candidate (#292)",
             )
             .saying_one_of(&[
                 "assertion failed: (*idx as usize) < len",
