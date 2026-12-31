@@ -393,6 +393,52 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
     );
 }
 
+#[test]
+fn a_linear_interpolate_of_an_array_of_an_inner_dtype_stored_as_another_dtype_is_refused() {
+    let array = |element: Dtype| Dtype::Array(Box::new(element), 2);
+    let linear = [("method", "linear")];
+    let nearest = [("method", "nearest")];
+    for element in [
+        Dtype::Date,
+        Dtype::Decimal(10, 2),
+        Dtype::Categorical(Categories::global()),
+        array(Dtype::Time),
+        Dtype::List(Box::new(Dtype::Struct(vec![Field::new(
+            "x",
+            Dtype::Duration(dageist_engine_contract::TimeUnit::Microseconds),
+        )]))),
+        unclassified("Map"),
+    ] {
+        for options in [&[][..], &linear] {
+            assert_eq!(
+                forbids_receiver_with_options("Expr.interpolate", options, &array(element.clone()))
+                    .map(Rule::name),
+                Some("array-interpolate-keeps-its-dtype"),
+                "{element:?}"
+            );
+        }
+        assert_eq!(
+            forbids_receiver_with_options("Expr.interpolate", &nearest, &array(element.clone())),
+            None
+        );
+        // Polars gives a `List` column back as it is.
+        assert_eq!(
+            forbids_receiver_with_options("Expr.interpolate", &[], &Dtype::List(Box::new(element))),
+            None
+        );
+    }
+    for element in [Dtype::Int64, Dtype::String, Dtype::Boolean, Dtype::Binary] {
+        assert_eq!(
+            forbids_receiver_with_options("Expr.interpolate", &[], &array(element)),
+            None
+        );
+    }
+    assert_eq!(
+        forbids_receiver_with_options("Expr.interpolate", &[], &Dtype::Date),
+        None
+    );
+}
+
 /// `dtype` as the walk holds it where the categories that it holds are not known.
 fn of_unknown_categories(dtype: Dtype) -> Dtype {
     ResultDtype::of_dtype(Dtype::Array(Box::new(dtype), 2))

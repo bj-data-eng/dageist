@@ -17,9 +17,12 @@
 //!   each engine of Polars;
 //! - a column of a few classes, with each method, in every context, on tables of no row, a null
 //!   among values, no null and all null, in each engine;
+//! - arrays of lists, arrays and structs, which have no class of the tables, with each method, in a
+//!   `select`, on tables of no row, a null among values and no null;
 //! - calls after `interpolate`, which read the dtype it gives, in a `select`;
-//! - the step `LazyFrame.interpolate` over a column of every class and dtype of the world beside a
-//!   column of integers, on the tables above, in each engine, and over a table of no column.
+//! - the step `LazyFrame.interpolate` over a column of every class and dtype of the world, and of
+//!   each of those arrays, beside a column of integers, on the tables of the first grid, in each
+//!   engine, and over a table of no column.
 //!
 //! What the axes leave out, and why, each on its axis: the pivot's aggregate, whose root is
 //! `element()`, and a join's right key.
@@ -34,8 +37,8 @@ use dageist_polars_fuzz::judge::{
     Case, Connections, Depth, Kind, Outcome, Question, exact_end_dtype_difference,
 };
 use dageist_polars_fuzz::panics;
-use dageist_polars_fuzz::world::{Column, World};
-use polars::prelude::{DataFrame, Engine, IdxCa, IdxSize, IntoLazy, NamedFrom, PlSmallStr};
+use dageist_polars_fuzz::world::{self, Column, World};
+use polars::prelude::{DataFrame, Engine, IdxCa, IdxSize, IntoLazy, NamedFrom, PlSmallStr, Series};
 use serde_json::{Value, json};
 
 use super::single_value::UNFOLLOWED_PARTS;
@@ -96,10 +99,14 @@ fn rows_of_another_dtype(case: &Case, engine: Engine) -> Option<String> {
     .flatten()
 }
 
-/// The outcome of the case `built` builds on `engine`, with the full dtype of its last call held to
-/// Polars', and the dtypes of the rows held to those of the schema.
-fn judged_case(built: impl Fn() -> Result<Case, String>, engine: Engine) -> Judged<Outcome> {
-    let judged = question().on(engine).judge(built());
+/// The outcome of the case `built` builds on `engine` as `question` answers it, with the full
+/// dtype of its last call held to Polars', and the dtypes of the rows held to those of the schema.
+fn judged_case(
+    question: Question,
+    built: impl Fn() -> Result<Case, String>,
+    engine: Engine,
+) -> Judged<Outcome> {
+    let judged = question.on(engine).judge(built());
     if !matches!(judged.outcome(), Outcome::BothAllow) {
         return judged;
     }
@@ -119,6 +126,7 @@ fn judged(
     engine: Engine,
 ) -> Judged<Outcome> {
     judged_case(
+        question(),
         || at_with(context, expression.clone(), table.clone(), other_of(table)),
         engine,
     )
@@ -371,10 +379,75 @@ fn after_verdicts() -> Verdicts<Outcome> {
         })
 }
 
+/// The table of the column of nested values `values` beside a column of integers.
+fn nested_table(values: &Series) -> DataFrame {
+    DataFrame::new(
+        3,
+        vec![
+            values.clone().into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .expect("two columns of three rows")
+}
+
+/// The arrays of a list, an array or a struct, which have no class of the tables.
+fn nested_columns() -> Choices<Series> {
+    let mut axis = Choices::new("receiver");
+    for (label, values) in world::arrays_of_nested_values() {
+        axis = axis.with(label, values);
+    }
+    axis
+}
+
+#[derive(Default, Clone)]
+struct OfNested {
+    values: Option<Series>,
+    method: Option<Option<&'static str>>,
+    rows: Option<Rows>,
+    engine: Option<Engine>,
+}
+
+fn nested_verdicts() -> Verdicts<Outcome> {
+    Grid::<OfNested>::new("interpolate-of-nested-values")
+        .axis(nested_columns(), |point, values| {
+            point.values = Some(values.clone());
+        })
+        .axis(methods(), |point, method| point.method = Some(*method))
+        .axis(
+            Choices::of("rows", [NO_ROWS, NULL_AMONG, NO_NULL]),
+            |point, rows| point.rows = Some(*rows),
+        )
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| {
+            let values = point.values.as_ref().expect("values");
+            let expression = column_then(
+                values.name(),
+                vec![interpolate(point.method.expect("a method"))],
+            );
+            let table = taken(&nested_table(values), point.rows.expect("rows"));
+            // The walk has no class of these arrays. A cell that it cannot tell is taken as
+            // allowed, so that a panic of Polars there is a cell of its own.
+            judged_case(
+                Question::any_refusal().at(Depth::Execution).with_dtypes(),
+                || {
+                    at_with(
+                        Context::from_name("select").expect("a context"),
+                        expression.clone(),
+                        table.clone(),
+                        other_of(&table),
+                    )
+                },
+                point.engine.expect("an engine"),
+            )
+        })
+}
+
 /// The columns of the table a frame step runs on.
 #[derive(Debug, Clone)]
 enum Columns {
     One(Column),
+    Nested(Series),
     None,
 }
 
@@ -390,6 +463,9 @@ fn frame_columns() -> Choices<Columns> {
     let world = World::get().columns("column");
     for (label, column) in world.iter() {
         axis = axis.with(label.to_owned(), Columns::One(column.clone()));
+    }
+    for (label, values) in world::arrays_of_nested_values() {
+        axis = axis.with(label, Columns::Nested(values));
     }
     axis.with("no column", Columns::None)
 }
@@ -408,6 +484,7 @@ fn frame_verdicts() -> Verdicts<Outcome> {
                     .of(&[&column.label])
                     .select([column.name.as_str(), "n"])
                     .expect("the column and one of integers"),
+                Columns::Nested(values) => nested_table(values),
                 Columns::None => world
                     .of(&[])
                     .select(Vec::<PlSmallStr>::new())
@@ -415,6 +492,7 @@ fn frame_verdicts() -> Verdicts<Outcome> {
             };
             let table = taken(&table, point.rows.expect("rows"));
             judged_case(
+                question(),
                 || {
                     Case::of_step(
                         "LazyFrame.interpolate",
@@ -428,24 +506,6 @@ fn frame_verdicts() -> Verdicts<Outcome> {
         })
 }
 
-/// The arrays of temporal values and of decimals, whose values Polars holds as their physical
-/// integers.
-pub(super) const ARRAYS_OF_PHYSICAL_VALUES: [&str; 13] = [
-    "Array(Date, 2)",
-    "Array(Datetime(ms), 2)",
-    "Array(Datetime(ms, UTC), 2)",
-    "Array(Datetime(ns), 2)",
-    "Array(Datetime(ns, UTC), 2)",
-    "Array(Datetime(us), 2)",
-    "Array(Datetime(us, UTC), 2)",
-    "Array(Decimal(10, 2), 2)",
-    "Array(Decimal(38, 10), 2)",
-    "Array(Duration(ms), 2)",
-    "Array(Duration(ns), 2)",
-    "Array(Duration(us), 2)",
-    "Array(Time, 2)",
-];
-
 /// What the linear method, which a call with no `method` and the step take, is given.
 const LINEAR: [&str; 2] = ["not set", "linear"];
 
@@ -458,37 +518,11 @@ const READ_AS_ANOTHER_DTYPE: [&str; 5] = [
     "dtypes don't match",
 ];
 
-/// The arrays of `Categorical` and of `Enum` values, whose codes are their physical integers.
-const ARRAYS_OF_CATEGORIES: [&str; 2] = ["Array(Categorical, 2)", "Array(Enum, 2)"];
-
-/// What the linear method does of a column of a `Boolean`, of an array of physical values or of an
-/// array of categories, on the axis `axis` of the columns, in the cells `pattern` narrows them to.
+/// What the linear method does of a column of a `Boolean`, on the axis `axis` of the columns, in
+/// the cells `pattern` narrows them to.
 fn known_of_the_linear_method(axis: &'static str, pattern: &Pattern) -> Vec<Known<Kind>> {
     let booleans = pattern.clone().is(axis, "Boolean");
-    let arrays = pattern.clone().one_of(axis, ARRAYS_OF_PHYSICAL_VALUES);
-    let categories = pattern.clone().one_of(axis, ARRAYS_OF_CATEGORIES);
     vec![
-        Known::new(
-            Kind::DtypeDiffers,
-            categories.clone(),
-            "the linear `interpolate` of an `Array` of `Categorical` or of `Enum` values gives \
-             their physical integers under the dtype of the schema, such as in a `select` of the \
-             in-memory engine; whether it does depends on the context, the engine, the count of \
-             threads and the rows (Polars bug candidate, #292)",
-        )
-        .saying("gives rows of")
-        .shared(),
-        Known::new(
-            Kind::PolarsPanicked,
-            categories,
-            "the linear `interpolate` of an `Array` of `Categorical` or of `Enum` values gives \
-             their physical integers, and Polars panics where it reads them as the dtype of its \
-             schema, such as in a `select` of the streaming engine and in the aggregates of a \
-             group by; whether it does depends on the context, the engine, the count of threads \
-             and the rows (Polars bug candidate, #292)",
-        )
-        .saying_one_of(&READ_AS_ANOTHER_DTYPE)
-        .shared(),
         Known::new(
             Kind::DtypeDiffers,
             booleans.clone(),
@@ -511,37 +545,6 @@ fn known_of_the_linear_method(axis: &'static str, pattern: &Pattern) -> Vec<Know
         )
         .saying_one_of(&READ_AS_ANOTHER_DTYPE)
         .shared(),
-        Known::new(
-            Kind::DtypeDiffers,
-            arrays.clone(),
-            "the linear `interpolate` of an `Array` of temporal values or of decimals gives the \
-             physical integers of its values under the dtype of the schema, such as in a `select` \
-             of the in-memory engine; whether it does depends on the context, the engine, the \
-             count of threads and the rows (Polars bug, #292)",
-        )
-        .saying("gives rows of")
-        .shared(),
-        Known::new(
-            Kind::PolarsPanicked,
-            arrays.clone(),
-            "the linear `interpolate` of an `Array` of temporal values or of decimals gives the \
-             physical integers of its values, and Polars panics where it reads them as the dtype \
-             of its schema, such as in the aggregates and the `having` of a group by and in a \
-             window of the in-memory engine; whether it does depends on the context, the engine, \
-             the count of threads and the rows (Polars bug, #292)",
-        )
-        .saying_one_of(&READ_AS_ANOTHER_DTYPE)
-        .shared(),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            arrays,
-            "Polars refuses at execution where it reads the physical integers of a linear \
-             `interpolate` of an `Array` of temporal values or of decimals as the dtype of its \
-             schema, such as in a sort or a call after it; whether it refuses or panics depends \
-             on the context, the engine, the count of threads and the rows (Polars bug, #292)",
-        )
-        .saying("is incompatible with expected type")
-        .shared(),
     ]
 }
 
@@ -563,13 +566,9 @@ fn receivers_that_nearest_panics_on() -> Vec<String> {
 pub(super) fn known_of_a_group(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsPanicked,
-        pattern.one_of(
-            "class",
-            ARRAYS_OF_PHYSICAL_VALUES.into_iter().chain(["Boolean"]),
-        ),
-        "Polars panics where a group reads the values of a linear `interpolate` of a `Boolean`, \
-         or of an `Array` of temporal values or of decimals, as the dtype of its schema (Polars \
-         bug, #292)",
+        pattern.is("class", "Boolean"),
+        "Polars panics where a group reads the values of a linear `interpolate` of a `Boolean` \
+         as the dtype of its schema (Polars bug, #292)",
     )
     .saying_one_of(&READ_AS_ANOTHER_DTYPE)
 }
@@ -689,6 +688,21 @@ fn known_after() -> Vec<Known<Kind>> {
     known
 }
 
+/// What the grid of the arrays of nested values does not agree on.
+fn known_of_nested_values() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().is("method", "nearest"),
+            "`nearest` has no implementation for an `Array`, and Polars panics where it calls the \
+             kernel on one; whether it does depends on the engine, the count of threads and the \
+             rows. The walk cannot tell the dtype of these arrays (Polars bug, #292)",
+        )
+        .saying("not implemented for")
+        .shared(),
+    ]
+}
+
 fn known_of_the_step() -> Vec<Known<Kind>> {
     known_of_the_linear_method("columns", &Pattern::new())
 }
@@ -701,6 +715,11 @@ fn interpolate_takes_each_dtype_as_polars_does() {
 #[test]
 fn interpolate_stands_in_every_context_as_polars_does() {
     context_verdicts().assert_agree(&known_in_contexts(), 1_000);
+}
+
+#[test]
+fn interpolate_takes_each_array_of_nested_values_as_polars_does() {
+    nested_verdicts().assert_agree(&known_of_nested_values(), 100);
 }
 
 #[test]

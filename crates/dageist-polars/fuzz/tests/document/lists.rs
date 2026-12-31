@@ -1553,6 +1553,39 @@ fn a_slice_of_element_as_an_array_is_refused_by_the_dtype_of_an_array_of_dates()
     );
 }
 
+#[test]
+fn an_interpolate_of_element_is_refused_by_the_dtype_of_an_array_of_dates() {
+    let integers = column_of(Representative::Array(Inner::Int64));
+    let dates = column_of(Representative::Array(Inner::Date));
+    let report = Document::read(
+        &document(vec![pivot_of_g_by(
+            Some(&[&integers, &dates]),
+            call("Expr.interpolate", json!({})),
+        )]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+    .run_on(
+        &inputs(),
+        &working_rows(&frame()),
+        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+            3600,
+        ))),
+    )
+    .expect("the table has a schema");
+    assert_eq!(report.steps()[0].walk().refusal(), None);
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!("not refused: {:?}", report.steps()[0].outcome());
+    };
+    let RunCause::NotAllowed(not_allowed) = refusal.cause() else {
+        panic!("not a rule: {refusal}");
+    };
+    let RefusalSource::Rule(rule) = not_allowed.source() else {
+        panic!("not a rule: {not_allowed:?}");
+    };
+    assert_eq!(rule.name(), "array-interpolate-keeps-its-dtype");
+}
+
 /// The pivot of `g` by `k` whose aggregate is `element().list.diff().first()`, with `values` where
 /// it names them.
 fn pivot_of_g(values: Option<&[&str]>) -> Value {

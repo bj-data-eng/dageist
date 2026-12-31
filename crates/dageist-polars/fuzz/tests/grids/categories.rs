@@ -1426,11 +1426,7 @@ fn known_carried() -> Vec<Known<Cell>> {
             ENUM_FILL,
             "rule enum-fill-takes-no-string-literal",
         ),
-        walk(
-            method("Expr.is_in"),
-            IS_IN,
-            "rule is-in-takes-a-list",
-        ),
+        walk(method("Expr.is_in"), IS_IN, "rule is-in-takes-a-list"),
         walk(
             Pattern::new()
                 .is("column", "Enum reversed")
@@ -1492,8 +1488,7 @@ fn known_carried() -> Vec<Known<Cell>> {
         .saying("incomplete mapping"),
         Known::new(
             Cell::PolarsRefusesOnly,
-            method("Expr.list.to_array")
-                .one_of("column", ["List of Categorical", "List of Enum"]),
+            method("Expr.list.to_array").one_of("column", ["List of Categorical", "List of Enum"]),
             "the lists of the column hold one value or two, which Polars refuses as an `Array` of \
              one, as the data decide",
         )
@@ -1512,16 +1507,6 @@ fn known_carried() -> Vec<Known<Cell>> {
              the walk does not know",
         )
         .saying("zip node received non-equal length inputs"),
-        Known::new(
-            Cell::PolarsPanicked,
-            method("Expr.interpolate").one_of("column", arrays),
-            "a linear `interpolate` of an `Array` of `Categorical` or of `Enum` values gives their \
-             physical integers under the dtype of the schema, and Polars panics where it reads them \
-             as that dtype, in the streaming engine with 2 threads or more: a Polars bug candidate \
-             (#292)",
-        )
-        .saying("SchemaMismatch")
-        .shared(),
     ]
 }
 
