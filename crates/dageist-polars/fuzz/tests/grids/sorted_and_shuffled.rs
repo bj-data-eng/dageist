@@ -26,12 +26,12 @@
 //! - the calls after a method, which read the order it claims or sets: every plain call that the
 //!   tables say gives a scalar or keeps as many integer values, and the calls the grid names, a
 //!   slice by an integer, the greatest and the least values, the search of one in the order and the
-//!   index of the first row that holds one, the median and a quantile, the ranks, the counts of the
-//!   values, the check of the order and the methods again, over the receivers `own_receivers` names
-//!   that Polars can sort, in every context on the world's rows, and in a select on rows in the
-//!   order the claim says, on rows of three values that are in no order, `3 1 2` and `2 1 3`, on
-//!   rows of two values and a null between that are in none, `1 null 0` and `0 null 1`, and on rows
-//!   of nulls alone, as a column and as a null literal;
+//!   index of the first row that holds one, the bins of a count, the median and a quantile, the
+//!   ranks, the counts of the values, the check of the order and the methods again, over the
+//!   receivers `own_receivers` names that Polars can sort, in every context on the world's rows,
+//!   and in a select on rows in the order the claim says, on rows of three values that are in no
+//!   order, `3 1 2` and `2 1 3`, on rows of two values and a null between that are in none, `1 null
+//!   0` and `0 null 1`, and on rows of nulls alone, as a column and as a null literal;
 //! - the key of each method of `_by` that Polars reads as sorted where it is claimed to be, which a
 //!   claim stands in for: the nine rolling methods of `_by`, the two weighted ones, `ewm_mean_by`
 //!   and `ewm_sum_by`, and `interpolate_by`, over each group of key the rolling grids cross, on the
@@ -552,8 +552,9 @@ fn plain_calls(calls: Choices<&'static Entry>) -> Choices<After> {
 /// many values of it ([`axes::calls_that_do`] `Keeps`), and every one that gives a scalar of it
 /// (`Aggregates`). The calls that give another class or a count, which read the order, and those
 /// that need a parameter are named: a slice by an integer, the greatest and the least values, the
-/// search of one in the order and the index of the first row that holds one, the median and a
-/// quantile, the ranks, the counts of the values, the check of the order, and the methods again.
+/// search of one in the order and the index of the first row that holds one, the bins of a count,
+/// the median and a quantile, the ranks, the counts of the values, the check of the order, and the
+/// methods again.
 fn afters() -> Choices<After> {
     let framework = plain_calls(
         axes::calls_that_do("call after", Does::Keeps, &literals::FALLBACKS).and(
@@ -601,6 +602,27 @@ fn afters() -> Choices<After> {
             vec![call(
                 "Expr.index_of",
                 json!({ "element": literal_with_dtype(1) }),
+            )],
+        ),
+        (
+            "Expr.bin_intervals(2)",
+            vec![call(
+                "Expr.bin_intervals",
+                json!({ "intervals": doc::integer(2), "labels": doc::boolean(false) }),
+            )],
+        ),
+        (
+            "Expr.bin_quantiles(2)",
+            vec![call(
+                "Expr.bin_quantiles",
+                json!({ "quantiles": doc::integer(2), "labels": doc::boolean(false) }),
+            )],
+        ),
+        (
+            "Expr.bin_ranks(2)",
+            vec![call(
+                "Expr.bin_ranks",
+                json!({ "ranks": doc::integer(2), "labels": doc::boolean(false) }),
             )],
         ),
         ("Expr.median", vec![call("Expr.median", json!({}))]),
