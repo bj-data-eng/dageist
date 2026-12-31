@@ -484,6 +484,13 @@ fn direct_answer(
     }
 }
 
+/// Whether the rows of a column are of another dtype than the schema says: of another class, or,
+/// where the dtype of the rows has no class, as an array of lists has none, another dtype.
+fn another_dtype(ran: &Dtype, planned: &Dtype) -> bool {
+    ran != planned
+        && Representative::of(ran).is_none_or(|class| Representative::of(planned) != Some(class))
+}
+
 fn schema_differs(rows: &DataFrame, schema: &Schema) -> bool {
     rows.schema().len() != schema.len()
         || rows
@@ -491,19 +498,17 @@ fn schema_differs(rows: &DataFrame, schema: &Schema) -> bool {
             .iter()
             .zip(schema.iter())
             .any(|((_, ran), (_, planned))| {
-                ran != planned
-                    && Representative::of(&from_polars_dtype(ran))
-                        != Representative::of(&from_polars_dtype(planned))
+                another_dtype(&from_polars_dtype(ran), &from_polars_dtype(planned))
             })
 }
 
 fn reported_schema_differs(rows: &DataFrame, schema: &EditorSchema) -> bool {
     let ran = from_polars_schema(rows.schema());
     ran.len() != schema.len()
-        || ran.iter().zip(schema.iter()).any(|(ran, planned)| {
-            ran.dtype() != planned.dtype()
-                && Representative::of(ran.dtype()) != Representative::of(planned.dtype())
-        })
+        || ran
+            .iter()
+            .zip(schema.iter())
+            .any(|(ran, planned)| another_dtype(ran.dtype(), planned.dtype()))
 }
 
 // ---------------------------------------------------------------------------
