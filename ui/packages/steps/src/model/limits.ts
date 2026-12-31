@@ -168,6 +168,11 @@ export const GAPS: readonly Gap[] = [
   // The names of a struct's fields, which are offered where the walk reports them.
   parameterGap('Expr.struct.drop', 'names', FIELDS_LOST),
   parameterGap('Expr.struct.field', 'name', FIELDS_LOST),
+  parameterGap(
+    'polars.field',
+    'name',
+    'the editor draws no item of a struct body, where alone `field` names a field',
+  ),
   // The parameters of a step that its head does not draw and its options do not offer.
   {
     cover: { kind: 'stepParameter', entry: 'LazyFrame.sort', parameter: 'more_by' },
@@ -183,7 +188,7 @@ export const GAPS: readonly Gap[] = [
     reason: 'Polars deprecates `strict`, so the catalogue omits it and it is not offered by design',
   },
   // The methods that take a body, an expression evaluated on the elements of each sub-list (#611),
-  // sub-array or prefix (#612).
+  // sub-array or prefix (#612), or on the fields of a struct (#613).
   {
     cover: { kind: 'entry', entry: 'Expr.arr.agg' },
     reason:
@@ -213,6 +218,16 @@ export const GAPS: readonly Gap[] = [
     cover: { kind: 'entry', entry: 'Expr.cumulative_eval' },
     reason:
       'the editor does not draw a body, the expression that `cumulative_eval` evaluates on each prefix; write it in the step document or in the text form',
+  },
+  {
+    cover: { kind: 'entry', entry: 'Expr.struct.eval' },
+    reason:
+      'the editor does not draw a body, the expressions that `struct.eval` evaluates on the fields of a struct; write them in the step document or in the text form',
+  },
+  {
+    cover: { kind: 'entry', entry: 'Expr.struct.with_fields' },
+    reason:
+      'the editor does not draw a body, the expressions that `struct.with_fields` evaluates on the fields of a struct; write them in the step document or in the text form',
   },
   // The columns of the second table of a step (#638).
   {

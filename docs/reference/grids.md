@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 103 grid files with 645 grids. The engine worker judges the cells of 579 of them.
+The folder has 104 grid files with 650 grids. The engine worker judges the cells of 584 of them.
 
 ## Grid files
 
@@ -101,6 +101,7 @@ The folder has 103 grid files with 645 grids. The engine worker judges the cells
 | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | 15 | Yes | The grids of this file hold to Polars the four string methods that match many patterns at once. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | 9 | Yes | The grids of this file hold to Polars each parse of a string into a `Date`, a `Datetime`, a `Time`, a `Decimal` or an integer. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`struct_angle.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) | 1 | No | The grid of this file asks about `arctan2`, the angle of a point, with a `Struct` column as the `y` and as the `x`. The other operand is a column of another class, or the `Struct` column itself. |
+| [`struct_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs) | 5 | Yes | The grids of this file hold `Expr.struct.eval`, `Expr.struct.with_fields`, `polars.field` and the scope of a struct body to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give the same dtype. |
 | [`struct_clip.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) | 1 | Yes | The grid of this file asks about `clip` with a numeric literal and a `Struct` column. Each is the receiver once, with the other as its bound. Every other column stands beside them. |
 | [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | 1 | Yes | The grid of this file asks about a column filled with a value, as a key of a group by. The key is a `Struct` filled with a numeric value, a string, a Boolean or a null, and every other column beside it. |
 | [`struct_index.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_index.rs) | 2 | Yes | The grids of this file hold `Expr.struct.__getitem__` to Polars: a field of a `Struct` by its index. They check that the walk and Polars both allow or both refuse the step of each cell, and compare the names and dtypes that the walk gives with those that Polars resolves. |
@@ -686,6 +687,11 @@ The folder has 103 grid files with 645 grids. The engine worker judges the cells
 | `string-conversion-receivers` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `string-conversion-settings` | [`string_conversions.rs`](../../crates/dageist-polars/fuzz/tests/grids/string_conversions.rs) | Yes |
 | `struct-angle` | [`struct_angle.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_angle.rs) | No |
+| `struct-body-contexts` | [`struct_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs) | Yes |
+| `struct-body-functions` | [`struct_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs) | Yes |
+| `struct-body-methods` | [`struct_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs) | Yes |
+| `struct-body-receivers` | [`struct_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs) | Yes |
+| `struct-body-scopes` | [`struct_bodies.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs) | Yes |
 | `struct-clip` | [`struct_clip.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) | Yes |
 | `struct-fill-key` | [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | Yes |
 | `struct-index-at-the-ends` | [`struct_index.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_index.rs) | Yes |

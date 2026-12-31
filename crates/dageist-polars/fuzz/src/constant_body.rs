@@ -14,6 +14,9 @@
 //! whatever its `min_samples` is: that Polars is right at `min_samples >= 1` is known by reading
 //! its source alone.
 //!
+//! An item of `struct.eval` or `struct.with_fields` makes no body vary: Polars computes what such
+//! a call gives from the struct that it follows.
+//!
 //! An aggregation of a constant gives one value for each sub-list or sub-array, and still one value
 //! for the whole column in `cumulative_eval`. So in a body of `cumulative_eval` an aggregation
 //! varies only where the value that it follows does, `corr` and `cov` only where an operand does,
@@ -325,7 +328,9 @@ fn varies(expression: &Value, aggregated: Aggregated) -> bool {
         let entry = entry_of(method);
         // The number of values of a call with a body is that of what it follows. Its body reads
         // the elements of those values, so it says nothing of whether the call varies.
-        let given = if BodyKind::of(entry).is_some() {
+        // Polars computes what a struct body gives from the struct that the call follows, and
+        // drops an item that no later call reads, so no item makes the value vary.
+        let given = if BodyKind::of(entry).is_some() || bodies::STRUCT_BODIES.contains(&entry) {
             Vec::new()
         } else {
             let held = without_order_keys(entry, arguments_of(method), aggregated);

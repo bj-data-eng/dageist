@@ -5,6 +5,8 @@
 
 use dageist_engine_contract::{Call, Expression, Root, Value};
 
+use crate::struct_body::reads_one_value_of_each_named_column;
+
 /// The height that Polars plans for an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Height {
@@ -70,45 +72,90 @@ pub enum CallHeight {
 /// `col("")` are the elements.
 #[must_use]
 pub fn planned_height(expression: &Expression, is_a_list: &dyn Fn(&str) -> bool) -> Height {
-    let root = match expression.root() {
-        Root::Call(call) => of_the_root(call, is_a_list),
+    let columns = Columns::Row;
+    of_expression(expression.root(), expression.methods(), columns, is_a_list)
+}
+
+/// The planned height of the expression `root` followed by `methods`, the start of an expression.
+/// `in_a_body` says whether it stands in a body over the elements, where a column is one value, the
+/// value of the row. On the rows of a table a column is as long as the table or the group.
+#[must_use]
+pub fn planned_height_of_the_start(
+    root: &Root,
+    methods: &[Call],
+    in_a_body: bool,
+    is_a_list: &dyn Fn(&str) -> bool,
+) -> Height {
+    let columns = if in_a_body {
+        Columns::RowBeforeAStruct
+    } else {
+        Columns::Table
+    };
+    of_expression(root, methods, columns, is_a_list)
+}
+
+/// What a column is where an expression stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Columns {
+    /// The value of the row, which is one value, as in a body over the elements.
+    Row,
+    /// The value of the row too, where a struct body follows the expression.
+    RowBeforeAStruct,
+    /// The values of the table or of the group.
+    Table,
+}
+
+fn of_expression(
+    root: &Root,
+    methods: &[Call],
+    columns: Columns,
+    is_a_list: &dyn Fn(&str) -> bool,
+) -> Height {
+    // Polars expands a selection that an `exclude` follows over the columns of the table, and
+    // not over the element, so what it reads is a column.
+    let excluded = methods
+        .first()
+        .is_some_and(|method| method.entry_id() == "Expr.exclude");
+    let root = match root {
+        _ if excluded && columns != Columns::Table => Height::Scalar,
+        Root::Call(call) => of_the_root(call, columns, is_a_list),
         Root::Input(name) if is_a_list(name) => Height::Range,
         Root::Input(_) => Height::Scalar,
         Root::Hole => Height::Unknown,
     };
-    // Polars expands a selection that an `exclude` follows over the columns of the table, and
-    // not over the element, so what it reads is a column.
-    let excluded = expression
-        .methods()
-        .first()
-        .is_some_and(|method| method.entry_id() == "Expr.exclude");
-    let root = if excluded { Height::Scalar } else { root };
-    expression
-        .methods()
-        .iter()
-        .fold(root, |held, method| after(held, method, is_a_list))
+    methods.iter().fold(root, |held, method| {
+        of_call(method, Some(held), columns, is_a_list)
+    })
 }
 
 /// The height of the root call `call`.
-fn of_the_root(call: &Call, is_a_list: &dyn Fn(&str) -> bool) -> Height {
-    if crate::constant_body::is_the_element(call) {
-        return Height::Column;
-    }
-    // A column that is no element is the value of the row.
-    if SELECTIONS.contains(&call.entry_id()) {
+fn of_the_root(call: &Call, columns: Columns, is_a_list: &dyn Fn(&str) -> bool) -> Height {
+    // `first`, `last` and `all` of names give one value of each column that they name, before a
+    // struct body. The judge of the bodies of lists takes such a `first` for the element.
+    if columns != Columns::Row && reads_one_value_of_each_named_column(call) {
         return Height::Scalar;
     }
-    of_call(call, None, is_a_list)
-}
-
-/// The height after `method` of a value of the height `held`.
-fn after(held: Height, method: &Call, is_a_list: &dyn Fn(&str) -> bool) -> Height {
-    of_call(method, Some(held), is_a_list)
+    if crate::constant_body::is_the_element(call) && columns != Columns::Table {
+        return Height::Column;
+    }
+    if SELECTIONS.contains(&call.entry_id()) {
+        return match columns {
+            // A column that is no element is the value of the row.
+            Columns::Row | Columns::RowBeforeAStruct => Height::Scalar,
+            Columns::Table => Height::Column,
+        };
+    }
+    of_call(call, None, columns, is_a_list)
 }
 
 /// The height of `call`, which follows a value of the height `followed` where it is a method. A
 /// call that the catalogue says no height of is of an unknown one.
-fn of_call(call: &Call, followed: Option<Height>, is_a_list: &dyn Fn(&str) -> bool) -> Height {
+fn of_call(
+    call: &Call,
+    followed: Option<Height>,
+    columns: Columns,
+    is_a_list: &dyn Fn(&str) -> bool,
+) -> Height {
     // The expressions given, each with its parameter. A body is none of them.
     let mut given = Vec::new();
     let entry = crate::entry(call.entry_id());
@@ -119,7 +166,7 @@ fn of_call(call: &Call, followed: Option<Height>, is_a_list: &dyn Fn(&str) -> bo
         if !is_a_body {
             heights(
                 argument.value(),
-                is_a_list,
+                (columns, is_a_list),
                 argument.parameter(),
                 &mut given,
             );
@@ -163,20 +210,19 @@ fn of_call(call: &Call, followed: Option<Height>, is_a_list: &dyn Fn(&str) -> bo
 /// parameter `name` that holds it.
 fn heights<'a>(
     value: &Value,
-    is_a_list: &dyn Fn(&str) -> bool,
+    at: (Columns, &dyn Fn(&str) -> bool),
     name: &'a str,
     found: &mut Vec<(&'a str, Height)>,
 ) {
     match value {
         Value::Expression(expression) => {
-            found.push((name, planned_height(expression, is_a_list)));
+            let height = of_expression(expression.root(), expression.methods(), at.0, at.1);
+            found.push((name, height));
         }
-        Value::List(items) => items
-            .iter()
-            .for_each(|item| heights(item, is_a_list, name, found)),
+        Value::List(items) => items.iter().for_each(|item| heights(item, at, name, found)),
         Value::Pairs(pairs) => pairs.iter().for_each(|(key, held)| {
-            heights(key, is_a_list, name, found);
-            heights(held, is_a_list, name, found);
+            heights(key, at, name, found);
+            heights(held, at, name, found);
         }),
         _ => {}
     }
@@ -508,10 +554,12 @@ const COMBINED: &[&str] = &[
     "Expr.str.zfill",
     "Expr.struct.__getitem__",
     "Expr.struct.drop",
+    "Expr.struct.eval",
     "Expr.struct.field",
     "Expr.struct.json_encode",
     "Expr.struct.rename_fields",
     "Expr.struct.unnest",
+    "Expr.struct.with_fields",
     "Expr.sub",
     "Expr.tan",
     "Expr.tanh",
@@ -652,7 +700,7 @@ const RANGE: &[&str] = &[
 ];
 
 /// The calls that give the values of a column whatever they are given.
-const COLUMN: &[&str] = &["Expr.over", "Expr.rolling"];
+const COLUMN: &[&str] = &["Expr.over", "Expr.rolling", "polars.field"];
 
 /// The roots that select columns, or the elements, which [`planned_height`] reads by what they
 /// select.

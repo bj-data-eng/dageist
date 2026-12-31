@@ -53,6 +53,7 @@ mod kind_name;
 mod left_out;
 mod omitted;
 mod parsing;
+mod struct_body;
 pub mod temporal_format;
 
 #[cfg(test)]
@@ -71,13 +72,18 @@ pub use counting::Counting;
 pub use decay::{Decay, alpha_of, python_repr};
 pub use defaults::{DefaultValue, ParameterDefault};
 pub use group_values::{Finish, GroupValues};
-pub use height::{CallHeight, Height, call_height, planned_height};
+pub use height::{CallHeight, Height, call_height, planned_height, planned_height_of_the_start};
 pub use joined::columns_of_both;
 pub use kept_dtype::{CALLS_THAT_KEEP_A_DTYPE, keeps_its_dtype};
 pub use kind_name::KindName;
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
 pub use parsing::{TemporalParse, parses_strings_to_temporal};
+pub use struct_body::{
+    LITERAL_CALLS, ValuesHeld, gives_one_value_for_each_group, is_made_row_by_row,
+    may_give_one_value, reads_a_field, reads_the_rows, stays_a_literal, stays_one_value,
+    struct_items, values_held,
+};
 
 use dageist_engine_contract::Dtype;
 use dageist_engine_contract::polars::DurationUse;
@@ -438,6 +444,10 @@ pub enum Body {
     /// `cumulative_eval` is: the values themselves, up to each of them. The body reads the columns
     /// of the table too, of which it reads the value of the last row of the prefix.
     PrefixElements,
+    /// The fields of the `Struct` that a method follows, as each item of `struct.eval` and
+    /// `struct.with_fields` is: `field()` reads one of them. Such a body is no scope of elements,
+    /// and it stands in the context of the call, with the scopes of elements around it.
+    StructFields,
 }
 
 impl Body {
@@ -887,8 +897,11 @@ impl Parameter {
     /// The same parameter, whose expression or expressions are each a body over `body`.
     const fn evaluated_over(mut self, body: Body) -> Self {
         assert!(
-            matches!(self.kind, Kind::Expression(_)),
-            "only an expression is a body: no reader takes a name with a body"
+            matches!(self.kind, Kind::Expression(_))
+                || matches!(body, Body::StructFields)
+                    && matches!(self.kind, Kind::Pairs(_, Kind::Expression(_))),
+            "only an expression is a body, and an item of a struct body its name too: no other \
+             reader takes a name with a body"
         );
         self.body = Some(body);
         self
@@ -1575,13 +1588,27 @@ impl Entry {
             .find(|parameter| parameter.name() == name)
     }
 
-    /// The parameter whose expressions are bodies, and what they are evaluated over, where the
-    /// entry has one.
+    /// The parameter whose expression is the body of the elements or of the values of groups, and
+    /// what it is evaluated over, where the entry has one. The items of a struct body are no such
+    /// body: [`takes_struct_items`](Self::takes_struct_items) says those.
     #[must_use]
     pub fn body_parameter(&self) -> Option<(&'static Parameter, Body)> {
+        self.parameters.iter().find_map(|parameter| {
+            Some((
+                parameter,
+                parameter
+                    .body()
+                    .filter(|body| *body != Body::StructFields)?,
+            ))
+        })
+    }
+
+    /// Whether the entry takes the items of a struct body: see [`Body::StructFields`].
+    #[must_use]
+    pub fn takes_struct_items(&self) -> bool {
         self.parameters
             .iter()
-            .find_map(|parameter| Some((parameter, parameter.body()?)))
+            .any(|parameter| parameter.body() == Some(Body::StructFields))
     }
 
     /// The parameters whose expressions are the keys of the grouping that a step of this entry

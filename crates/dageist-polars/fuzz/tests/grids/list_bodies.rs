@@ -2982,6 +2982,14 @@ fn known_of_methods_not_told() -> Vec<Known<Kind>> {
              not know the dtype in full of the list of structs that `list.eval` gives (#425)",
         )
         .saying("the dtype of the body of"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            of(&["Expr.struct.eval"]).is("inner dtype", "Struct(x: Int64, y: String)"),
+            "the walk tells no dtype of a numeric literal without an explicit dtype that is the \
+             item of a struct body, so it does not know the dtype in full of what `list.eval` or \
+             `list.agg` gives (#459)",
+        )
+        .saying("the dtype of the body of"),
     ]
 }
 

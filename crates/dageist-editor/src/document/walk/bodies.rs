@@ -21,12 +21,21 @@
 //! of the last row of the prefix. The call gives the value of the body for each prefix, so the body
 //! is a scalar. In a group or a window the body reads no column, and the call follows no scalar.
 //!
+//! The items of `struct.eval` and `struct.with_fields` are bodies over the fields of the struct
+//! that the call follows, and stand in its context. `field` reads a field of the innermost such
+//! body where no body of elements stands between, and `element()` reads the nearest body of
+//! elements through them: the scopes form one chain. An item gives one value for each value of the
+//! struct or one, and what the call gives is the struct of what its items write.
+//!
 //! A sub-array has as many elements as the width of its `Array`. So a count of values that equals
 //! that width, or that the walk does not know at the root of an expression, stands beside the
 //! elements, and a count that is known and differs from a known width is refused beside them.
 
 use super::selection::{Picked, is_a_selection, leading_excludes, names_one_column, picked};
-use super::{CategoriesAt, Cur, ElementScope, FieldsAt, FullAt, Operand, Walker, Zone};
+use super::{
+    CategoriesAt, Cur, ElementScope, FieldsAt, FullAt, Operand, StructScope, Walker, Zone,
+};
+use crate::allowed::{self, Field, Verdict};
 use crate::document::model::admitted_entry;
 use crate::document::walk::counts::{
     broadcast_pair, holds_a_constraint, operands, reads_a_column_in_its_body,
@@ -36,13 +45,16 @@ use crate::document::walk::nulls::is_a_null_literal_without_dtype;
 use crate::document::walk::structs::cast_dtype;
 use dageist_catalog::allowed::{
     Context, Count, Inner, Outer, Representative, ResultDtype, ResultLength, rule_refusal,
-    unknown_dtype,
+    rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::{
-    Applies, Body, BodyGives, Height, is_given_a_constant_body, is_given_as_list, planned_height,
+    Applies, Body, BodyGives, Height, ValuesHeld, gives_one_value_for_each_group,
+    is_given_a_constant_body, is_given_as_list, is_made_row_by_row, may_give_one_value,
+    planned_height, planned_height_of_the_start, reads_a_field, reads_the_rows, stays_a_literal,
+    stays_one_value, struct_items, values_held,
 };
 use dageist_engine_contract::{
-    Call, Dtype, Expression, InputLiteral, Refusal, Root, Rule, TimeUnit, Value,
+    Call, Dtype, Expression, InputLiteral, Refusal, Root, Rule, Segment, TimeUnit, Value,
 };
 
 /// What the walk knows of the value that a call with a body follows.
@@ -106,12 +118,56 @@ pub(super) struct BodyGiven {
     pub(super) receiver_is_a_literal: bool,
     /// Whether the root of the value the call follows reads a column of the table.
     pub(super) receiver_reads_a_column: bool,
+    /// Whether the value that the call follows is made of a field of a `Struct` of one value.
+    pub(super) receiver_is_a_field_of_one: bool,
     /// Whether the value the call follows is a condition whose values are one expression, whose
     /// predicates Polars may drop.
     pub(super) branches_are_one: bool,
 }
 
+/// How many values the value that a struct body follows has, as far as the walk and its calls
+/// say it. Where they leave it open, the rules need opposite answers, so each answer is one of two
+/// kinds. A `may_` answer is true wherever the walk or the calls leave it open, and the rules that
+/// refuse what such a `Struct` cannot take read it. The other answers are true only where the
+/// source of Polars shows them, and they exempt a call from a rule.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ReceiverValues {
+    /// It may be one value, or one for each group. The rule of operators reads it, and so does
+    /// the scope of the items, for the rule of a struct body after a field.
+    pub(super) may_be_one: bool,
+    /// What Polars holds it as in a group. The dtype rule checks the items where this is not
+    /// shown, and the rule of operators exempts a literal. A field of it is held so too.
+    pub(super) held: ValuesHeld,
+    /// It may be a literal. The rule of literal structs reads it.
+    may_be_a_literal: bool,
+    /// Polars gives one value of it for each row. Only then do the items read the rows.
+    one_for_each_row: bool,
+    /// It may be made of a field of a `Struct` that is one value. The rule of a struct body after
+    /// a field reads it.
+    of_a_field_of_one: bool,
+}
+
+/// A call of a struct body as [`Walker::struct_item_refused`] judges it.
+pub(super) struct StructBody<'a> {
+    pub(super) method: &'a Call,
+    /// What each item gives, in the order in which the document writes the arguments.
+    pub(super) arguments: &'a [(String, Operand)],
+    /// What the call follows.
+    pub(super) cur: &'a Cur,
+    /// The expression that holds the call, as its method `at`.
+    pub(super) expression: &'a Expression,
+    pub(super) at: usize,
+    /// Whether schema resolution of Polars takes what the call follows for a scalar.
+    pub(super) planned_as_a_scalar: bool,
+}
+
 impl Walker<'_> {
+    /// Whether the expression being walked stands in a body of elements or is an item of a struct
+    /// body.
+    pub(super) fn is_in_a_body_here(&self) -> bool {
+        self.in_a_body_of_elements() || matches!(self.structs, StructScope::Innermost(_))
+    }
+
     /// Whether the expression being walked stands in a body of the elements of a list or an array,
     /// at any depth, and in no body over the values of a group inside that one.
     pub(super) fn in_a_body_of_elements(&self) -> bool {
@@ -239,10 +295,213 @@ impl Walker<'_> {
         }
     }
 
-    /// Whether `root` is an `arg_sort_by` in a body whose first key is one that the rule does not
-    /// know the name of: see [`is_a_named_key`].
+    /// The verdict on `root`, a `field` that stands in a struct body or in a body of elements
+    /// inside one: the field of the struct of the innermost body that it names, one value for each
+    /// value of the struct.
+    pub(super) fn field_verdict(&mut self, root: &Call) -> Verdict {
+        let StructScope::Innermost(scope) = &self.structs else {
+            return Verdict::Refused(rule_refusal(Rule::FieldStandsInNoElementBody));
+        };
+        let Some(fields) = scope.fields.clone() else {
+            self.blind("the fields of the `Struct` are not known");
+            return Verdict::Allowed(allowed::Allowance::of_an_element(None));
+        };
+        let names = field_names(root);
+        if let Some(name) = names.iter().find(|name| fields.get(name).is_none()) {
+            return Verdict::Refused(rule_refusal_because(
+                Rule::FieldIsOfTheStruct,
+                &format!("field {name:?}"),
+            ));
+        }
+        let mut results = names
+            .iter()
+            .map(|name| fields.get(name).and_then(Field::result_dtype));
+        // Several fields of one dtype give it, and fields of several dtypes no one dtype.
+        let first = results.next().flatten();
+        let result = first.filter(|first| results.all(|other| other.as_ref() == Some(first)));
+        Verdict::Allowed(allowed::Allowance::of_an_element(result))
+    }
+
+    /// The dtype in full of `root`, a `field` of one name in a struct body, where the walk knows
+    /// it.
+    pub(super) fn field_dtype(&self, root: &Call) -> Option<&Dtype> {
+        let StructScope::Innermost(scope) = &self.structs else {
+            return None;
+        };
+        let [name] = field_names(root)[..] else {
+            return None;
+        };
+        scope
+            .fields
+            .as_ref()?
+            .get(name)
+            .filter(|field| !field.is_from_literal_without_dtype())?
+            .dtype()
+            .filter(|dtype| is_known_in_full(dtype))
+    }
+
+    /// Whether the value that `expression` has before the method `at` is made of a field of a
+    /// `Struct` that may be one value: Polars then holds it as one value for each group too, and
+    /// plans it as no scalar. This is conservative: a call after the field can give several
+    /// values.
+    pub(super) fn follows_a_field_of_one(&self, expression: &Expression, at: usize) -> bool {
+        matches!(&self.structs, StructScope::Innermost(scope) if scope.may_be_one)
+            && reads_a_field(expression.root(), &expression.methods()[..at])
+    }
+
+    /// How many values the value that `expression` has before the method `at` has, a value that a
+    /// struct body follows, where `cur` is what the walk says of it: `None` where the walk refused
+    /// it. Each answer is one that its readers take safely, as [`ReceiverValues`] says.
+    pub(super) fn receiver_values(
+        &self,
+        cur: &Cur,
+        expression: &Expression,
+        at: usize,
+    ) -> Option<ReceiverValues> {
+        let result_length = match cur {
+            Cur::Value { result_length, .. } => *result_length,
+            Cur::Condition {
+                broadcast_length, ..
+            } => broadcast_length.0,
+            Cur::Dead => return None,
+        };
+        let root = expression.root();
+        let methods = &expression.methods()[..at];
+        let is_a_list = |name: &str| self.is_input_list(name);
+        let of_a_field_of_one = self.follows_a_field_of_one(expression, at);
+        // A connected list is several values, and no `Struct` is connected as one.
+        let of_a_list = matches!(root, Root::Input(name) if is_a_list(name));
+        let may_be_one = of_a_field_of_one
+            || result_length == ResultLength::Scalar
+            || !of_a_list && may_give_one_value(root, methods);
+        let of_a_field = match &self.structs {
+            StructScope::Innermost(scope) => scope.held,
+            StructScope::None | StructScope::OutsideElements => ValuesHeld::NotShown,
+        };
+        let in_a_body = self
+            .element
+            .as_ref()
+            .is_some_and(|scope| scope.depth.is_some());
+        Some(ReceiverValues {
+            may_be_one,
+            held: values_held(root, methods, of_a_field, &is_a_list),
+            may_be_a_literal: may_be_one && !has_a_root_that_reads_a_column(expression),
+            one_for_each_row: result_length == ResultLength::FrameLength
+                && !of_a_field_of_one
+                && planned_height_of_the_start(root, methods, in_a_body, &is_a_list)
+                    == Height::Column,
+            of_a_field_of_one,
+        })
+    }
+
+    /// The rule that refuses `body`, a `struct.eval` or a `struct.with_fields` in `context`, if
+    /// one does, with the parameter and the place of the item that it refuses, or no place where
+    /// it refuses the call.
+    ///
+    /// The classes of the rules are those of [`dageist_catalog::reads_the_rows`] and the
+    /// functions beside it, whose module says what decides each in Polars. The last is the rule of
+    /// the values that meet: Polars refuses an item whose planned height is not that of the struct
+    /// at schema resolution, and one of another number of values at execution (`structeval.rs`).
+    pub(super) fn struct_item_refused(
+        &mut self,
+        body: StructBody<'_>,
+        context: Context,
+    ) -> Option<(Option<(&'static str, Segment)>, Rule)> {
+        let StructBody {
+            method,
+            arguments,
+            cur,
+            expression,
+            at,
+            planned_as_a_scalar,
+        } = body;
+        let values = self.receiver_values(cur, expression, at)?;
+        // Beside a key that the walk cannot tell the length of, no length refuses.
+        if !self.a_length_may_refuse() {
+            return None;
+        }
+        let grouping = matches!(
+            context.outer(),
+            Outer::Aggregate | Outer::Having | Outer::PivotAggregate
+        );
+        let grouped = grouping || self.in_a_window || self.element.is_some();
+        if grouped && values.of_a_field_of_one && !planned_as_a_scalar {
+            return Some((None, Rule::StructBodyFollowsNoFieldOfOneValueInAGroup));
+        }
+        // Over no group, Polars loses the dtype in a group, in a window inside the group too. A
+        // window of the table is no group: Polars evaluates it on no empty table. The windows of
+        // an `Expr.rolling` in it can each be empty, so what an `Expr.rolling` in it holds can meet
+        // no group. A body of a list or an array that runs holds at least one list, so it
+        // has a group. A window in the body has no group where each list is empty.
+        let in_a_body_of_lists = self
+            .element
+            .as_ref()
+            .is_some_and(|scope| scope.depth.is_some());
+        let may_have_no_group = grouping && (!in_a_body_of_lists || self.in_a_window);
+        let over_rolling_groups =
+            self.receiver_of_rolling.is_some() || admitted_entry(self.step).groups_by_windows();
+        let is_a_list = |name: &str| self.is_input_list(name);
+        let receiver_row_by_row =
+            is_made_row_by_row(expression.root(), &expression.methods()[..at], &is_a_list);
+        // `Walker::arguments` gives the operands in the order of the parameters, the listed ones
+        // first.
+        let operands = arguments.iter().map(|(_, operand)| operand);
+        struct_items(method).into_iter().zip(operands).find_map(
+            |((parameter, place, item), operand)| {
+                let loses_the_dtype = || {
+                    if !may_have_no_group
+                        || values.held != ValuesHeld::NotShown
+                        || operand.gives_none
+                    {
+                        return false;
+                    }
+                    // Polars holds what an aggregation of literals gives as one value for each
+                    // group, and a literal as no such value.
+                    let one_for_each_group =
+                        gives_one_value_for_each_group(item.root(), item.methods())
+                            || operand.result_length == ResultLength::Scalar && !operand.literal;
+                    one_for_each_group
+                        || over_rolling_groups
+                            && !(receiver_row_by_row
+                                && is_made_row_by_row(item.root(), item.methods(), &is_a_list))
+                };
+                let rule = if !values.one_for_each_row && reads_the_rows(item) {
+                    Rule::StructBodyMeetsTheRows
+                } else if values.may_be_a_literal && grouped && !stays_a_literal(item, &is_a_list) {
+                    Rule::LiteralStructInAGroupTakesLiterals
+                } else if grouped
+                    && values.may_be_one
+                    && values.held != ValuesHeld::Literal
+                    && !operand.gives_none
+                    && !stays_one_value(item, &is_a_list)
+                {
+                    Rule::StructOfOneValueTakesOperatorsInAGroup
+                } else if !operand.gives_none
+                    && (planned_height(item, &is_a_list) == Height::Unknown
+                        || operand.known
+                            && operand.reliable
+                            && operand.result_length == ResultLength::Counted
+                            && operand.count.most() != Some(1))
+                {
+                    Rule::ValuesMeetInCount
+                } else if loses_the_dtype() {
+                    Rule::StructBodyKeepsItsDtypeOverNoGroup
+                } else {
+                    return None;
+                };
+                let place = match parameter {
+                    "exprs" => Segment::Item(place),
+                    _ => Segment::Value(place),
+                };
+                Some((Some((parameter, place)), rule))
+            },
+        )
+    }
+
+    /// Whether `root` is an `arg_sort_by` in a body, an item of a struct body too, whose first key
+    /// is one that the rule does not know the name of: see [`is_a_named_key`].
     pub(super) fn sorts_by_an_unnamed_key(&self, root: &Call) -> bool {
-        if root.entry_id() != "polars.arg_sort_by" || !self.in_a_body_of_elements() {
+        if root.entry_id() != "polars.arg_sort_by" || !self.is_in_a_body_here() {
             return false;
         }
         let first = match root.argument("exprs") {
@@ -323,6 +582,7 @@ impl Walker<'_> {
             outermost: !self.in_a_body_of_elements(),
             receiver_is_a_literal: self.is_a_literal_to_a_body(expression, at),
             receiver_reads_a_column: has_a_root_that_reads_a_column(expression),
+            receiver_is_a_field_of_one: self.follows_a_field_of_one(expression, at),
             branches_are_one,
         })
     }
@@ -476,22 +736,23 @@ impl Walker<'_> {
         if !grouped {
             return None;
         }
-        let follows_a_scalar = match cur {
-            Cur::Value { result_length, .. } => *result_length == ResultLength::Scalar,
-            // Where its values are scalars, a condition is a scalar in a group or a window where
-            // its predicates are too, and where Polars may drop them.
-            Cur::Condition {
-                broadcast_length,
-                scalar,
-                values_scalar,
-                ..
-            } => {
-                broadcast_length.0 != ResultLength::Counted
-                    && *values_scalar
-                    && (*scalar || body.branches_are_one)
-            }
-            Cur::Dead => false,
-        };
+        let follows_a_scalar = body.receiver_is_a_field_of_one
+            || match cur {
+                Cur::Value { result_length, .. } => *result_length == ResultLength::Scalar,
+                // Where its values are scalars, a condition is a scalar in a group or a window
+                // where its predicates are too, and where Polars may drop them.
+                Cur::Condition {
+                    broadcast_length,
+                    scalar,
+                    values_scalar,
+                    ..
+                } => {
+                    broadcast_length.0 != ResultLength::Counted
+                        && *values_scalar
+                        && (*scalar || body.branches_are_one)
+                }
+                Cur::Dead => false,
+            };
         (follows_a_scalar && self.a_length_may_refuse())
             .then_some(Rule::CumulativeEvalFollowsNoScalarInAGroup)
     }
@@ -724,6 +985,21 @@ pub(super) fn reads_a_column_of_the_table(body: &Expression) -> bool {
         Root::Input(_) | Root::Hole => false,
     };
     root || body.methods().iter().any(reads_a_column_in_a_call)
+}
+
+/// The names that `root`, a `field`, is given.
+pub(super) fn field_names(root: &Call) -> Vec<&str> {
+    match root.argument("name") {
+        Some(Value::List(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                Value::Field(name) => Some(name.as_str()),
+                _ => None,
+            })
+            .collect(),
+        Some(Value::Field(name)) => vec![name.as_str()],
+        _ => Vec::new(),
+    }
 }
 
 /// Whether `key`, the first key of an `arg_sort_by` in a body, ends with an `alias` or is one

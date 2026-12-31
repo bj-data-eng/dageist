@@ -136,6 +136,15 @@ cells names the outcome in a `Known` line.
   [`gathering.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/gathering.rs),
   [`horizontal.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/horizontal.rs)
   and [`lengths.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/lengths.rs).
+- `concat_arr` of a time-zone-aware `Datetime` field in an item of `struct.eval`
+  or `struct.with_fields` over no row. A `select` of `concat_arr` alone answers.
+  The `Known` line is in
+  [`struct_bodies.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/struct_bodies.rs).
+- A `struct.eval` or `struct.with_fields` in an item of another one after a
+  selection of several columns (`all`, `exclude`, `col` of several names or a
+  pattern, `nth` of several indices), where a column that is no `Struct` is
+  selected too. The walk cannot tell the fields after such a selection. The test
+  of `ask.rs` that asks struct bodies after an aggregation names it.
 - A `Date` out of range as a bound, a replacement or a fill. A `Duration` at the
   extremes of `Int64` added to or subtracted from a `Date`. A `Datetime` at the
   edge of `Int64` cast to `String`. The `Known` lines are in

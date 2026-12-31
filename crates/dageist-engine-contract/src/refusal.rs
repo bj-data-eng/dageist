@@ -1209,6 +1209,55 @@ pub enum Rule {
     /// each built step, which finds a `cumulative_eval` of what Polars plans as a scalar in a group
     /// where the walk could not tell the shape of the value.
     CumulativeEvalFollowsNoScalarInAGroup,
+    /// `field` stands in an item of `struct.eval` or `struct.with_fields`, whose `Struct` it reads
+    /// a field of. Polars refuses it elsewhere at schema resolution, but for `field([])`, which
+    /// gives no column there.
+    FieldStandsInAStructBody,
+    /// `field` stands in no body of elements inside a struct body. The body of an `Eval` is
+    /// evaluated with the state of the struct around it, which no `Eval` clears
+    /// (`polars-expr/src/expressions/eval.rs`), so `field` there reads the fields of the struct by
+    /// the positions of the elements (`field.rs`): the in-memory engine gives an element the field
+    /// of another row, and Polars refuses the other bodies.
+    FieldStandsInNoElementBody,
+    /// Where the `Struct` that a struct body follows may not have one value for each row, as a
+    /// literal, an aggregated and a filtered one have not, no item reads a column, `element()` or
+    /// `len()`. Polars evaluates an item on the table around the call, so the item has the rows of
+    /// that table or of the group: the in-memory engine refuses it, or gives the struct's number of
+    /// values where the streaming engine gives that of the rows (`structeval.rs`,
+    /// `evaluate_impl`).
+    StructBodyMeetsTheRows,
+    /// After a literal `Struct` that a group or a window evaluates, each item is made of fields,
+    /// literals and elementwise calls on them. `StructEvalExpr::evaluate_on_groups_impl` takes the
+    /// items by their state, and an item that is no literal and no aggregation beside a literal
+    /// struct reaches `apply_elementwise`, which panics on `aggregated == self.is_scalar()`; the
+    /// engines differ on an aggregated one.
+    LiteralStructInAGroupTakesLiterals,
+    /// In a group or a window, `struct.eval` and `struct.with_fields` follow no value that is made
+    /// of a field of a `Struct` of one value for each group and that Polars does not plan as a
+    /// scalar. Polars holds such a field as one value for each group and plans it as no scalar
+    /// (`field.rs`, `is_scalar`), so `StructEvalExpr` reaches `apply_elementwise`, which panics on
+    /// `aggregated == self.is_scalar()`.
+    StructBodyFollowsNoFieldOfOneValueInAGroup,
+    /// In a group, an item of `struct.eval` and `struct.with_fields` is one value for each group
+    /// only where Polars holds the `Struct` so: an aggregation, or a field of such a `Struct`,
+    /// followed by arithmetic but `pow`, comparisons, logic, casts, output names, null tests and
+    /// struct calls alone. In
+    /// `rolling`, the time groupings and `Expr.rolling`, any other `Struct` and each item are made
+    /// row by row too. Polars otherwise collects what each group gives without a dtype
+    /// (`structeval.rs`, `apply_group_aware`), and over no group it can give `Null` values in
+    /// place of the planned `Struct`. A window inside a group loses the dtype as the group does,
+    /// and a window that no group stands around evaluates no empty table (`window.rs`). Such a
+    /// window exempts nothing that an `Expr.rolling` in it holds: the windows of that
+    /// `Expr.rolling` can each be empty on a table with rows. A window in a body of a list or an
+    /// array has no group where each list is empty.
+    StructBodyKeepsItsDtypeOverNoGroup,
+    /// In a group or a window, each item of `struct.eval` and `struct.with_fields` after a
+    /// `Struct` of one value for each group is made of fields, literals, aggregations and
+    /// arithmetic, comparisons, logic, casts and output names on them. A field there is one value
+    /// for each group that Polars plans as no scalar, and a function of several inputs on it
+    /// asserts in a debug build and gives the elements of a `List` in place of the list in the
+    /// release (`apply.rs`, `apply_multiple_elementwise`).
+    StructOfOneValueTakesOperatorsInAGroup,
     /// `min_samples` of `cumulative_eval` is `>= 0`: Python refuses a negative one before Polars is
     /// asked, as it takes an unsigned integer.
     CumulativeEvalMinSamplesIsUnsigned,
@@ -1247,7 +1296,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 199] = [
+    pub const ALL: [Self; 206] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1318,6 +1367,8 @@ impl Rule {
         Self::FieldIndexIsInTheStruct,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
+        Self::FieldStandsInAStructBody,
+        Self::FieldStandsInNoElementBody,
         Self::FillNullLimitNeedsADirection,
         Self::FillNullTakesAValueOrAStrategy,
         Self::FilterPredicateIsBoolean,
@@ -1356,6 +1407,7 @@ impl Rule {
         Self::LineTerminatorEndsARow,
         Self::ListFilterPredicateIsBoolean,
         Self::LiteralBesideValuesInAGroup,
+        Self::LiteralStructInAGroupTakesLiterals,
         Self::LookupListIsTyped,
         Self::MatchedColumnCastsToItsDtype,
         Self::MetadataKeepsArrowSchema,
@@ -1414,9 +1466,13 @@ impl Rule {
         Self::SizeInRowsFitsTheIndex,
         Self::StrptimeDtypeIsATime,
         Self::StructArithmeticNeedsNumbers,
+        Self::StructBodyFollowsNoFieldOfOneValueInAGroup,
+        Self::StructBodyKeepsItsDtypeOverNoGroup,
+        Self::StructBodyMeetsTheRows,
         Self::StructIsFilledForwardOrBackward,
         Self::StructIsNoBoundOfALiteral,
         Self::StructKeyIsNotFilledWithANumber,
+        Self::StructOfOneValueTakesOperatorsInAGroup,
         Self::TableColumnsAreInTheSchema,
         Self::TemporalFormatNeedsNoQuotes,
         Self::TimeFormatIsReadable,
@@ -1600,6 +1656,17 @@ impl Rule {
             Self::CumulativeEvalFollowsNoScalarInAGroup => {
                 "cumulative-eval-follows-no-scalar-in-a-group"
             }
+            Self::FieldStandsInAStructBody => "field-stands-in-a-struct-body",
+            Self::FieldStandsInNoElementBody => "field-stands-in-no-element-body",
+            Self::StructBodyFollowsNoFieldOfOneValueInAGroup => {
+                "struct-body-follows-no-field-of-one-value-in-a-group"
+            }
+            Self::StructBodyKeepsItsDtypeOverNoGroup => "struct-body-keeps-its-dtype-over-no-group",
+            Self::StructBodyMeetsTheRows => "struct-body-meets-the-rows",
+            Self::StructOfOneValueTakesOperatorsInAGroup => {
+                "struct-of-one-value-takes-operators-in-a-group"
+            }
+            Self::LiteralStructInAGroupTakesLiterals => "literal-struct-in-a-group-takes-literals",
             Self::CumulativeEvalMinSamplesIsUnsigned => "cumulative-eval-min-samples-is-unsigned",
             Self::CumulativeEvalWindowReadsNoColumn => "cumulative-eval-window-reads-no-column",
             Self::ExtensionFitsTheCompression => "extension-fits-the-compression",

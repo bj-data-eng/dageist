@@ -46,6 +46,7 @@ const RULES: &[(&str, &[u8])] = &[
     ("constant_body.rs", include_bytes!("constant_body.rs")),
     ("height.rs", include_bytes!("height.rs")),
     ("kept_dtype.rs", include_bytes!("kept_dtype.rs")),
+    ("struct_body.rs", include_bytes!("struct_body.rs")),
     ("datetime.rs", include_bytes!("datetime.rs")),
     ("fill.rs", include_bytes!("fill.rs")),
     ("interval.rs", include_bytes!("interval.rs")),

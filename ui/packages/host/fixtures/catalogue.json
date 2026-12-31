@@ -16863,6 +16863,63 @@
       ]
     },
     {
+      "id": "Expr.struct.eval",
+      "applies": "expression",
+      "grouped": null,
+      "family": "structs",
+      "name": "struct.eval",
+      "hint": "fields selected by expressions on the fields of the Struct",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "hint": "fields to select, read with field()",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "named_exprs",
+          "shown": "named_exprs",
+          "hint": "more fields to select, each named by its keyword",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "expression"
+            },
+            "orOne": null
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.struct.field",
       "applies": "expression",
       "grouped": null,
@@ -16965,6 +17022,63 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.struct.with_fields",
+      "applies": "expression",
+      "grouped": null,
+      "family": "structs",
+      "name": "struct.with_fields",
+      "hint": "Struct with fields added or overwritten",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "hint": "fields to add, read with field()",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "named_exprs",
+          "shown": "named_exprs",
+          "hint": "more fields to add, each named by its keyword",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "expression"
+            },
+            "orOne": null
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.sub",
@@ -24991,6 +25105,37 @@
           },
           "default": {
             "kind": "empty"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.field",
+      "applies": "function",
+      "grouped": null,
+      "family": "functions",
+      "name": "field",
+      "hint": "field of the Struct in struct.eval or struct.with_fields",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "name",
+          "shown": "name",
+          "hint": "names of the fields to read",
+          "kind": {
+            "kind": "field"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
           },
           "defaultSetting": null,
           "contextPosition": null,

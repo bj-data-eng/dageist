@@ -6667,6 +6667,25 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.struct.eval",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "struct.eval operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "struct.eval operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.struct.field",
       "verdict": {
         "kind": "refused",
@@ -6731,6 +6750,25 @@
           "statement": null,
           "detail": null,
           "polars": "struct.field operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.struct.with_fields",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schemaResolution"
+          },
+          "reason": "struct.with_fields operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "struct.with_fields operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -7543,6 +7581,24 @@
             "by": "structure"
           },
           "reason": "`polars.exclude` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.field",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.field` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null

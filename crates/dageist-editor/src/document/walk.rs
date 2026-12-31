@@ -51,7 +51,7 @@ mod structs;
 mod time;
 mod windows;
 
-use dageist_catalog::Body;
+use dageist_catalog::{Body, ValuesHeld};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
@@ -65,6 +65,7 @@ use super::model::Step;
 use dageist_engine_contract::{Call, Value};
 use dageist_engine_contract::{InputFacts, Location, Segment};
 use dageist_engine_contract::{Schema, TimeUnit};
+use structs::StructInput;
 
 /// A call of an expression as the walk found it: what it follows, and whether it may be added
 /// there.
@@ -134,17 +135,17 @@ pub struct WalkedExpression {
     names: Vec<Option<Vec<String>>>,
     item_names: Option<Vec<String>>,
     gives_none: bool,
-    /// Whether the expression stands in a body over the elements of a sub-list or sub-array.
-    in_a_body_of_elements: bool,
+    /// Whether the expression stands in a body: see [`is_in_a_body`](Self::is_in_a_body).
+    in_a_body: bool,
 }
 
 impl WalkedExpression {
-    /// Whether the expression stands in a body over the elements of a sub-list or sub-array, where
-    /// it is evaluated on the elements of one of them: its insertion points have the aggregation
-    /// context, and what it gives is a value for each element, as no group gathers it.
+    /// Whether the expression stands in a body, where what it gives is a value for each element of
+    /// a sub-list or sub-array or for each value of a struct, as no group gathers it. In a body of
+    /// elements its insertion points have the aggregation context.
     #[must_use]
-    pub const fn is_in_a_body_of_elements(&self) -> bool {
-        self.in_a_body_of_elements
+    pub const fn is_in_a_body(&self) -> bool {
+        self.in_a_body
     }
 
     /// Whether the walk gives the expression no expression. This is so where its root picks no
@@ -390,6 +391,7 @@ impl Step {
             context_positions: Vec::new(),
             receiver_of_rolling: None,
             element: None,
+            structs: StructScope::default(),
             in_a_window: false,
             walked: Vec::new(),
             refusal: None,
@@ -651,6 +653,8 @@ struct Around<'a> {
     zone: Option<Zone>,
     /// The fields of the struct the method follows, where they are known.
     fields: Option<FieldsAt>,
+    /// What the items of a struct body that the method is given write, one for each.
+    struct_items: &'a [StructInput],
     /// The categories of the value the method follows, where the walk knows them.
     categories: Option<CategoriesAt>,
     /// The string literal the method follows, where it follows one that is a literal to Polars.
@@ -728,8 +732,40 @@ enum Cur {
     Dead,
 }
 
-/// The scope of a body, an expression that a call evaluates over the parts of a value: what
-/// `element()` is in it.
+/// The scope that a call gives the bodies it holds. A body stands in a scope of elements or in a
+/// scope of the fields of a struct, and the scopes form one chain, which the walk holds as it goes
+/// down and up: [`Walker::enter`].
+#[derive(Debug, Clone)]
+enum BodyScope {
+    Elements(ElementScope),
+    Fields(FieldScope),
+}
+
+/// The scope of the items of a struct body: the fields that `field()` reads there.
+#[derive(Debug, Clone, Default)]
+struct FieldScope {
+    /// The fields of the `Struct` that the call follows, where the walk knows them.
+    fields: Option<Fields>,
+    /// Whether the `Struct` may be one value, or one for each group. A field of such a struct may
+    /// be one value too, though Polars plans it as no scalar.
+    may_be_one: bool,
+    /// What Polars holds a field of the `Struct` as, where its source shows it.
+    held: ValuesHeld,
+}
+
+/// The struct bodies that a position stands in.
+#[derive(Debug, Clone, Default)]
+enum StructScope {
+    /// In none.
+    #[default]
+    None,
+    /// The innermost body is one of fields, whose `field()` reads them.
+    Innermost(FieldScope),
+    /// A body of elements stands inside a body of fields: `field()` reads no field there.
+    OutsideElements,
+}
+
+/// The scope of a body that a call evaluates over the parts of a value: what `element()` is in it.
 #[derive(Debug, Clone)]
 struct ElementScope {
     /// What the body is evaluated over.
@@ -765,8 +801,11 @@ struct Walker<'a> {
     /// The depth of `context_positions` at the expression whose receiver of an `Expr.rolling` is
     /// being walked, and `None` outside one. [`Walker::context_here`] reads it.
     receiver_of_rolling: Option<usize>,
-    /// The scope of `element()` while a body is walked, and `None` outside one.
+    /// The scope of `element()`, that of the nearest body of elements or of the values of groups,
+    /// through the struct bodies inside it, and `None` outside one.
     element: Option<ElementScope>,
+    /// The struct bodies around what is being walked.
+    structs: StructScope,
     /// Whether an `over` follows what is being walked, which evaluates it for each window.
     in_a_window: bool,
     walked: Vec<WalkedExpression>,
@@ -847,6 +886,27 @@ struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Enters `scope`, the next of the chain, and gives the scopes around it to leave it with.
+    fn enter(&mut self, scope: Option<BodyScope>) -> (Option<ElementScope>, StructScope) {
+        let around = (self.element.clone(), self.structs.clone());
+        match scope {
+            Some(BodyScope::Fields(fields)) => self.structs = StructScope::Innermost(fields),
+            Some(BodyScope::Elements(elements)) => {
+                self.element = Some(elements);
+                if !matches!(self.structs, StructScope::None) {
+                    self.structs = StructScope::OutsideElements;
+                }
+            }
+            // A body whose scope the walk does not tell holds no element and no field.
+            None => (self.element, self.structs) = (None, StructScope::None),
+        }
+        around
+    }
+
+    fn leave(&mut self, (element, structs): (Option<ElementScope>, StructScope)) {
+        (self.element, self.structs) = (element, structs);
+    }
+
     fn here(&self) -> Location {
         self.path
             .iter()

@@ -3,7 +3,9 @@
 dageist_polars::declare_polars_allocator!();
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Expression, TimeZonePolicy, Value as ArgumentValue};
+use dageist_engine_contract::{
+    Expression, RefusalSource, Rule, TimeZonePolicy, Value as ArgumentValue,
+};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::constant_body;
@@ -11,9 +13,11 @@ use dageist_polars_fuzz::doc::{
     self, call, column_call, document, expression_from, float_literal, integer_literal, many, step,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Outcome, Question};
+use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{
-    DataFrame, DataType, Engine, IntoLazy, IntoSeries, ListChunked, NamedFrom, Series, col, df,
+    DataFrame, DataType, Engine, ExplodeOptions, IntoLazy, IntoSeries, ListChunked, NamedFrom,
+    Series, TimeUnit as PolarsTimeUnit, col, df, lit,
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -593,7 +597,7 @@ fn a_repeat_of_one_value_in_a_pivots_aggregate_past_what_is_asked_is_not_asked()
 /// The entries that the sweep below cannot ask, each with why. Each is off the list, so the walk
 /// refuses it in a body. A new entry that the sweep cannot ask fails the test until it stands
 /// here or in the sweep.
-const NOT_SWEPT: [(&str, &str); 5] = [
+const NOT_SWEPT: [(&str, &str); 6] = [
     (
         "Expr.exclude",
         "it gives every column of the table but those named, and a body gives one column",
@@ -613,6 +617,11 @@ const NOT_SWEPT: [(&str, &str); 5] = [
     (
         "polars.exclude",
         "it gives every column of the table but those named, and a body gives one column",
+    ),
+    (
+        "polars.field",
+        "it stands in an item of a struct body alone, which `struct.eval` and `struct.with_fields` \
+         are asked with",
     ),
 ];
 
@@ -750,14 +759,17 @@ fn dtypes_of(
     let Ok(document) = Document::read(&text, TimeZonePolicy::Validate) else {
         return Ok(None);
     };
+    // A panic of a thread of Polars here is no panic of what a judge asks beside it.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let given = &document.steps()[0];
-        let tables = |_: &str| None;
-        let connected = Connected::tables(&tables);
-        let planned = ask::schema_of(given, 0, table, connected)?.ok()?;
-        let rows = ask::collect(given, 0, table, connected, 10).ok()?;
-        let planned = planned.iter().next().map(|(_, dtype)| dtype.clone())?;
-        Some((planned, rows.columns().first()?.dtype().clone()))
+        panics::beside(|| {
+            let given = &document.steps()[0];
+            let tables = |_: &str| None;
+            let connected = Connected::tables(&tables);
+            let planned = ask::schema_of(given, 0, table, connected)?.ok()?;
+            let rows = ask::collect(given, 0, table, connected, 10).ok()?;
+            let planned = planned.iter().next().map(|(_, dtype)| dtype.clone())?;
+            Some((planned, rows.columns().first()?.dtype().clone()))
+        })
     }))
     .map_err(|payload| {
         let words = payload
@@ -1007,6 +1019,11 @@ fn written_arguments(id: &str, column: &Column) -> Vec<Value> {
         literal(json!({ "boolean": null })),
     )]);
     let mut forms = vec![match id {
+        // With no item the call gives a struct of no value: an item that aggregates, of the field
+        // `x` of the structs of the world, is one that can lose the dtype.
+        "Expr.struct.eval" | "Expr.struct.with_fields" => {
+            json!({ "exprs": many(vec![doc::then(field_x(), [call("Expr.sum", json!({}))])]) })
+        }
         "Expr.arr.join" | "Expr.list.join" => json!({ "separator": text(",") }),
         "Expr.bin_intervals" => {
             json!({ "intervals": numbers(&[1]), "labels": strings(&["a", "b"]) })
@@ -2279,4 +2296,1847 @@ fn the_forms_that_polars_rewrites_by_a_value_keep_the_dtype_where_the_walk_keeps
     }
     assert!(lost.is_empty(), "{lost:#?}");
     assert!(kept > 300, "{kept} kept and asked");
+}
+
+/// A table of three rows: `k` of two keys, `n` of integers and `s`, a struct of `x`, an `Int64`,
+/// and `y`, a string.
+fn structs_of_three_rows() -> DataFrame {
+    let fields = df!("x" => [5_i64, 3, 1], "y" => ["p", "q", "r"]).expect("a table");
+    let mut table = df!("k" => [1_i64, 1, 2], "n" => [10_i64, 20, 30]).expect("a table");
+    table
+        .with_column(fields.into_struct("s".into()).into_series().into())
+        .expect("a column of three rows");
+    table
+}
+
+/// A column of `Int64` of the world, as which the fillers read the field `x`.
+fn integers_of_the_world() -> Column {
+    World::get().column("Int64").clone()
+}
+
+fn field_x() -> Value {
+    expression_from(
+        call(
+            "polars.field",
+            json!({ "name": { "list": [{ "field": "x" }] } }),
+        ),
+        Vec::new(),
+    )
+}
+
+/// The column of the world that the calls of `entry` are asked of: the field `x` of the struct
+/// holds its values.
+fn column_of_an_entry(entry: &str) -> &'static str {
+    const OF: [(&str, &str); 10] = [
+        ("Expr.str.", "String"),
+        ("Expr.dt.total_", "Duration(us)"),
+        ("Expr.dt.add_business_days", "Date"),
+        ("Expr.dt.is_business_day", "Date"),
+        ("Expr.dt.", "Datetime(us, UTC)"),
+        ("Expr.list.", "List(Int64)"),
+        ("Expr.arr.", "Array(Int64, 2)"),
+        ("Expr.bin.", "Binary"),
+        ("Expr.cat.", "Categorical"),
+        ("Expr.struct.", "Struct(x: Int64, y: String)"),
+    ];
+    OF.iter()
+        .find(|(prefix, _)| entry.starts_with(prefix))
+        .map_or("Int64", |(_, column)| column)
+}
+
+/// The three rows of [`structs_of_three_rows`] with the values of the column `label` of the world
+/// as the field `x`, and that column beside the struct.
+fn structs_of(label: &str) -> DataFrame {
+    let world = World::get();
+    let column = world.column(label);
+    let values = world.of(&[label]);
+    let values = values
+        .column(&column.name)
+        .expect("the column of the world")
+        .clone();
+    let mut table = structs_of_three_rows();
+    let strings = df!("y" => ["p", "q", "r"]).expect("a table");
+    let fields = DataFrame::new(
+        3,
+        vec![
+            values.clone().with_name("x".into()),
+            strings.column("y").expect("the strings").clone(),
+        ],
+    )
+    .expect("two fields of three values");
+    table
+        .with_column(fields.into_struct("s".into()).into_series().into())
+        .expect("a column of three rows");
+    table.with_column(values).expect("a column of three rows");
+    table
+}
+
+/// The items of the catalogue: each function at each setting of its options, and each method after
+/// `field("x")` at each setting, of the dtype that [`column_of_an_entry`] gives it. Each expression
+/// that a call takes, an optional one too, is given as the setting gives it, as a literal and as a
+/// field. A body is as the setting gives it. Each item is asked as it is and followed by `first`,
+/// which leaves one value of what a window or another call gives of each row. The second list
+/// names the entries of which no setting is made.
+fn items_of_each_call() -> (Vec<(String, Value)>, Vec<String>) {
+    let mut items = Vec::new();
+    let mut unasked = Vec::new();
+    for entry in dageist_catalog::entries() {
+        let function = entry.applies() == dageist_catalog::Applies::Function;
+        if !function && entry.applies() != dageist_catalog::Applies::Expression {
+            continue;
+        }
+        let column = World::get()
+            .column(column_of_an_entry(entry.id().as_str()))
+            .clone();
+        let Ok(settings) = axes::settings(entry, Some(&column)) else {
+            unasked.push(entry.id().as_str().to_owned());
+            continue;
+        };
+        let mut given = BTreeSet::new();
+        for setting in settings
+            .into_iter()
+            .filter(|setting| setting.edge_group.is_none())
+        {
+            for operand in [None, Some(integer_literal(2)), Some(field_x())] {
+                let mut arguments = setting.arguments.clone();
+                if let Some(operand) = &operand {
+                    for parameter in entry.parameters() {
+                        if !matches!(parameter.kind(), dageist_catalog::Kind::Expression(_))
+                            || parameter.body().is_some()
+                        {
+                            continue;
+                        }
+                        arguments[parameter.name()] =
+                            if parameter.shape() == dageist_catalog::Shape::Many {
+                                many(vec![operand.clone()])
+                            } else {
+                                operand.clone()
+                            };
+                    }
+                }
+                let made = call(entry.id().as_str(), arguments);
+                let item = if function {
+                    expression_from(made, Vec::new())
+                } else {
+                    doc::then(field_x(), [made])
+                };
+                for item in [
+                    item.clone(),
+                    doc::then(item, [call("Expr.first", json!({}))]),
+                ] {
+                    if given.insert(item.to_string()) {
+                        items.push((entry.id().as_str().to_owned(), item));
+                    }
+                }
+            }
+        }
+    }
+    (items, unasked)
+}
+
+/// The two entries of struct bodies.
+const STRUCT_BODIES: [&str; 2] = ["Expr.struct.eval", "Expr.struct.with_fields"];
+
+/// `receiver.struct.eval(q=item)`, or `with_fields` of it.
+fn item_beside(body: &str, receiver: &Value, item: &Value) -> Value {
+    doc::then(
+        receiver.clone(),
+        [call(body, json!({ "exprs": many(vec![item.clone()]) }))],
+    )
+}
+
+/// A struct of the literal `value` as `x`, which Polars holds as a literal.
+fn literal_struct_of(value: i64) -> Value {
+    expression_from(
+        call(
+            "polars.struct",
+            json!({ "exprs": many(vec![doc::then(
+                integer_literal(value),
+                [call("Expr.alias", json!({ "name": { "string": "x" } }))],
+            )]) }),
+        ),
+        Vec::new(),
+    )
+}
+
+/// The structs that have not one value for each row: the first, a head of two and a literal.
+fn structs_of_other_values() -> [(&'static str, Value); 3] {
+    let after = |method: Value| doc::then(doc::column("s"), [method]);
+    [
+        ("the first", after(call("Expr.first", json!({})))),
+        (
+            "the head of two",
+            after(call("Expr.head", json!({ "n": integer_literal(2) }))),
+        ),
+        ("a literal struct", literal_struct_of(5)),
+    ]
+}
+
+/// What `engine` gives of the one step of `text` on `table`.
+fn given_by(engine: Engine, text: &str, table: &DataFrame) -> Result<DataFrame, String> {
+    let document =
+        Document::read(text, TimeZonePolicy::Validate).map_err(|refusal| format!("{refusal:?}"))?;
+    let step = &document.steps()[0];
+    let on_k = keys_of_a_pivot().lazy();
+    let tables = |name: &str| (name == "on_k").then(|| on_k.clone());
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        panics::beside(|| ask::collect_on(engine, step, 0, table, Connected::tables(&tables), 10))
+    }))
+    .unwrap_or_else(|_| Err("a panic".to_owned()))
+}
+
+/// The values that a `pivot` of `k` makes columns of.
+fn keys_of_a_pivot() -> DataFrame {
+    df!("k" => [1_i64, 2]).expect("the values")
+}
+
+const ENGINES: [Engine; 2] = [Engine::InMemory, Engine::Streaming];
+
+/// What the walk and Polars say of the step of `text` on `table`, and what each engine gives of it.
+fn in_each_engine(text: &str, table: &DataFrame) -> (Outcome, Vec<Result<DataFrame, String>>) {
+    let case = Case::of_document(text, table.clone(), Connections::new());
+    let outcome = Question::any_refusal().judge(case).outcome().clone();
+    let given = ENGINES
+        .into_iter()
+        .map(|engine| given_by(engine, text, table))
+        .collect();
+    (outcome, given)
+}
+
+/// What the walk refuses the step of `text` on `table` with, where it refuses it, and `None` where
+/// a guard of the harness holds the step back, which no run asks then.
+fn walk_refusal(text: &str, table: &DataFrame) -> Option<Option<RefusalSource>> {
+    let connections = Connections::new().table("on_k", keys_of_a_pivot());
+    Case::of_document(text, table.clone(), connections)
+        .ok()
+        .map(|case| case.refused_by())
+}
+
+/// What a recorded reason writes for a form that a guard of the harness holds back.
+const HELD_BACK: &str = "held back";
+
+/// The name of what refuses a form, as the recorded reasons write it.
+fn name_of(refusal: RefusalSource) -> &'static str {
+    match refusal {
+        RefusalSource::Rule(rule) => rule.name(),
+        RefusalSource::Polars(_) => "the tables",
+        RefusalSource::Structure => "the structure",
+    }
+}
+
+/// The entries of `asked` that are in no form of `kept`, by what refuses their forms.
+fn never_kept(
+    asked: &BTreeMap<String, BTreeSet<&'static str>>,
+    kept: &BTreeSet<String>,
+) -> BTreeMap<String, BTreeSet<String>> {
+    let mut by_refusals: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (entry, refusals) in asked {
+        if !kept.contains(entry) {
+            let refusals: Vec<&str> = refusals.iter().copied().collect();
+            by_refusals
+                .entry(refusals.join(", "))
+                .or_default()
+                .insert(entry.clone());
+        }
+    }
+    by_refusals
+}
+
+/// The recorded `lines` of the entries that the walk keeps in no form, as [`never_kept`] gives
+/// them.
+fn recorded_never_kept(lines: &[(&str, &[&str])]) -> BTreeMap<String, BTreeSet<String>> {
+    lines
+        .iter()
+        .map(|(why, entries)| {
+            let entries = entries.iter().map(|entry| (*entry).to_owned()).collect();
+            ((*why).to_owned(), entries)
+        })
+        .collect()
+}
+
+/// The calls whose values no test compares, each with why two runs of one form can differ. Each
+/// test still holds that both engines succeed or both fail, with one schema and one height.
+const NOT_COMPARED: [(&str, &str); 13] = [
+    (
+        "Expr.bottom_k",
+        "Polars keeps no order of the values that `bottom_k` gives",
+    ),
+    ("Expr.bottom_k_by", "of tied keys Polars keeps no order"),
+    ("Expr.max_by", "of tied keys Polars keeps no order"),
+    ("Expr.min_by", "of tied keys Polars keeps no order"),
+    (
+        "Expr.top_k",
+        "Polars keeps no order of the values that `top_k` gives",
+    ),
+    ("Expr.top_k_by", "of tied keys Polars keeps no order"),
+    (
+        "Expr.dt.second",
+        "the engines compute the fraction of a second in another order, so the last bits differ",
+    ),
+    (
+        "Expr.list.sample",
+        "no seed is set, so each run draws again",
+    ),
+    ("Expr.mode", "of several modes, Polars keeps no order"),
+    ("Expr.sample", "no seed is set, so each run draws again"),
+    ("Expr.shuffle", "no seed is set, so each run draws again"),
+    (
+        "Expr.unique",
+        "Polars keeps no order of the values that `unique` gives",
+    ),
+    (
+        "Expr.value_counts",
+        "Polars keeps no order of the values that `value_counts` counts",
+    ),
+];
+
+/// The calls of which no test compares anything that two runs give, each with why.
+const NOT_COMPARED_AT_ALL: [(&str, &str); 1] = [(
+    "Expr.str.replace_all",
+    "Polars refuses a null value to put in place, outside a struct body too, and whether an \
+     engine meets one depends on the count of threads (#292)",
+)];
+
+/// What a test compares of what two runs of a form of one entry give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Compared {
+    /// The values, the schema and the height.
+    Values,
+    /// The schema and the height: [`NOT_COMPARED`].
+    Shape,
+    /// Nothing: [`NOT_COMPARED_AT_ALL`].
+    Nothing,
+}
+
+fn compared_of(entry: &str) -> Compared {
+    let records = |lines: &[(&str, &str)]| lines.iter().any(|(recorded, _)| *recorded == entry);
+    if records(&NOT_COMPARED_AT_ALL) {
+        Compared::Nothing
+    } else if records(&NOT_COMPARED) {
+        Compared::Shape
+    } else {
+        Compared::Values
+    }
+}
+
+/// Whether the two runs of `given` give the same, as far as `compared` says.
+fn give_the_same(compared: Compared, given: &[Result<DataFrame, String>]) -> bool {
+    match (compared, given) {
+        (Compared::Nothing, _) => true,
+        (Compared::Values, [Ok(one), Ok(other)]) => one.equals_missing(other),
+        (Compared::Shape, [Ok(one), Ok(other)]) => {
+            one.schema() == other.schema() && one.height() == other.height()
+        }
+        // A panic is no error that two runs share.
+        (_, [Err(one), Err(other)]) => one != "a panic" && other != "a panic",
+        _ => false,
+    }
+}
+
+/// Whether both runs of `given` panic.
+fn panic_in_both(given: &[Result<DataFrame, String>]) -> bool {
+    matches!(given, [Err(one), Err(other)] if one == "a panic" && other == "a panic")
+}
+
+/// The calls of the catalogue that the walk keeps in an item beside a struct that has not one value
+/// for each row, and of which the engines give different values, each with why the difference is no
+/// matter of the rows.
+const DIFFERS_BESIDE_OTHER_VALUES: [(&str, &str); 2] = [
+    (
+        "Expr.diff",
+        "the in-memory engine of a debug build overflows where `diff` drops more values than it \
+         has, outside a struct body too, and the release gives a null (#292)",
+    ),
+    (
+        "Expr.rle",
+        "the streaming engine panics on `rle` that `first` follows, outside a struct body too \
+         (#292)",
+    ),
+];
+
+/// The entries of which a kept form panics in both engines, each with why.
+const PANICS_BESIDE_OTHER_VALUES: [(&str, &str); 9] = [
+    (
+        "Expr.arr.head",
+        "`as_array=True` of a column that holds a null array panics, outside a struct body too, a Polars \
+         bug candidate (#292)",
+    ),
+    (
+        "Expr.arr.slice",
+        "`as_array=True` of a column that holds a null array panics, outside a struct body too, a Polars \
+         bug candidate (#292)",
+    ),
+    (
+        "Expr.arr.tail",
+        "`as_array=True` of a column that holds a null array panics, outside a struct body too, a Polars \
+         bug candidate (#292)",
+    ),
+    (
+        "Expr.cat.ends_with",
+        "the walk tells no dtype of a field of a literal number, so the rule \
+         `cat-method-takes-categories` is not applied, as after `struct.field` outside a struct body, \
+         and Polars panics (#459)",
+    ),
+    (
+        "Expr.cat.len_bytes",
+        "the walk tells no dtype of a field of a literal number, so the rule \
+         `cat-method-takes-categories` is not applied, as after `struct.field` outside a struct body, \
+         and Polars panics (#459)",
+    ),
+    (
+        "Expr.cat.len_chars",
+        "the walk tells no dtype of a field of a literal number, so the rule \
+         `cat-method-takes-categories` is not applied, as after `struct.field` outside a struct body, \
+         and Polars panics (#459)",
+    ),
+    (
+        "Expr.cat.slice",
+        "the walk tells no dtype of a field of a literal number, so the rule \
+         `cat-method-takes-categories` is not applied, as after `struct.field` outside a struct body, \
+         and Polars panics (#459)",
+    ),
+    (
+        "Expr.cat.starts_with",
+        "the walk tells no dtype of a field of a literal number, so the rule \
+         `cat-method-takes-categories` is not applied, as after `struct.field` outside a struct body, \
+         and Polars panics (#459)",
+    ),
+    (
+        "Expr.diff",
+        "a debug build overflows where `diff` drops more values than it has, outside a struct body too, \
+         and the release gives a null (#292)",
+    ),
+];
+
+/// The entries of which the walk keeps no form beside such a struct, by what refuses their forms:
+/// rules, `the tables` or `the structure`, `Polars` where the walk and Polars refuse a form
+/// together, and `held back` where a guard of the harness does.
+const NEVER_KEPT_BESIDE_OTHER_VALUES: [(&str, &[&str]); 12] = [
+    (
+        "Polars, field-names-fit-the-struct, held back",
+        &["Expr.struct.rename_fields"],
+    ),
+    (
+        "Polars, held back, holidays-are-a-list-of-dates, the tables",
+        &["polars.business_day_count"],
+    ),
+    ("Polars, strptime-dtype-is-a-time", &["Expr.str.strptime"]),
+    (
+        "Polars, the tables",
+        &[
+            "Expr.arr.join",
+            "Expr.bin.find_many",
+            "Expr.bin.reinterpret",
+            "Expr.list.join",
+            "Expr.name.prefix_fields",
+            "Expr.name.suffix_fields",
+            "Expr.str.contains_any",
+            "Expr.str.extract_many",
+            "Expr.str.find_many",
+            "Expr.str.replace_many",
+        ],
+    ),
+    ("arg-sort-by-names-its-first-key", &["polars.arg_sort_by"]),
+    (
+        "bin-labels-are-one-for-each-bin",
+        &["Expr.bin_intervals", "Expr.bin_quantiles", "Expr.bin_ranks"],
+    ),
+    ("element-only-in-a-body", &["polars.element"]),
+    ("exclude-follows-a-selection", &["Expr.exclude"]),
+    ("held back", &["Expr.rolling"]),
+    (
+        "held back, the tables",
+        &[
+            "polars.date_range",
+            "polars.date_ranges",
+            "polars.datetime_range",
+            "polars.datetime_ranges",
+        ],
+    ),
+    ("name-keep-needs-a-column", &["Expr.name.keep"]),
+    (
+        "struct-body-meets-the-rows",
+        &[
+            "Expr.over",
+            "polars.all",
+            "polars.col",
+            "polars.exclude",
+            "polars.first",
+            "polars.last",
+            "polars.len",
+            "polars.nth",
+            "polars.row_index",
+        ],
+    ),
+];
+
+/// The rule `struct-body-meets-the-rows` refuses an item that reads the rows beside a struct that
+/// may not have one value for each row. Each function, and each method after a field, stands here
+/// as an item of both struct bodies beside the first struct of a column, a head of two and a
+/// literal struct: where the walk keeps it, the in-memory engine and the streaming engine give the
+/// same. Each entry has a form that the walk keeps, or a recorded reason.
+#[test]
+fn each_item_that_the_walk_keeps_beside_a_struct_of_other_values_is_the_same_in_each_engine() {
+    let (items, unasked) = items_of_each_call();
+    assert_eq!(unasked, Vec::<String>::new());
+    let mut differs = BTreeSet::new();
+    let mut panics = BTreeSet::new();
+    let mut asked: BTreeMap<String, BTreeSet<&'static str>> = BTreeMap::new();
+    let mut kept = BTreeSet::new();
+    for (entry, item) in items {
+        let table = structs_of(column_of_an_entry(&entry));
+        let refusals = asked.entry(entry.clone()).or_default();
+        for (receiver, held) in structs_of_other_values() {
+            for body in STRUCT_BODIES {
+                let text = document(vec![step(
+                    "s",
+                    "LazyFrame.select",
+                    json!({ "exprs": many(vec![item_beside(body, &held, &item)]) }),
+                )]);
+                match walk_refusal(&text, &table) {
+                    Some(None) => {}
+                    Some(Some(refusal)) => {
+                        refusals.insert(name_of(refusal));
+                        continue;
+                    }
+                    None => {
+                        refusals.insert(HELD_BACK);
+                        continue;
+                    }
+                }
+                let (outcome, given) = in_each_engine(&text, &table);
+                if outcome != Outcome::BothAllow {
+                    refusals.insert("Polars");
+                    continue;
+                }
+                kept.insert(entry.clone());
+                if panic_in_both(&given) {
+                    println!("a panic in both engines, {receiver} {entry}: {text}");
+                    panics.insert(entry.clone());
+                } else if !give_the_same(compared_of(&entry), &given) {
+                    println!("{receiver} {entry}: {text}\n{given:?}");
+                    differs.insert(entry.clone());
+                }
+            }
+        }
+    }
+    let recorded: BTreeSet<String> = DIFFERS_BESIDE_OTHER_VALUES
+        .iter()
+        .map(|(entry, _)| (*entry).to_owned())
+        .collect();
+    assert_eq!(differs, recorded);
+    let recorded: BTreeSet<String> = PANICS_BESIDE_OTHER_VALUES
+        .iter()
+        .map(|(entry, _)| (*entry).to_owned())
+        .collect();
+    assert_eq!(panics, recorded);
+    // An entry that no kept form compares is recorded for nothing.
+    for (entry, _) in NOT_COMPARED.iter().chain(&NOT_COMPARED_AT_ALL) {
+        assert!(kept.contains(*entry), "{entry} is compared in no form");
+    }
+    assert_eq!(
+        never_kept(&asked, &kept),
+        recorded_never_kept(&NEVER_KEPT_BESIDE_OTHER_VALUES)
+    );
+}
+
+/// Whether `aggregated`, what `agg` by `k` gives of `held`, holds for each group what `held`
+/// gives of the rows of that group alone, in `select`. Where `select` refuses the rows, nothing is
+/// compared.
+fn gives_what_each_group_gives(
+    engine: Engine,
+    compared: Compared,
+    held: &Value,
+    aggregated: &DataFrame,
+    table: &DataFrame,
+) -> bool {
+    let text = document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![held.clone()]) }),
+    )]);
+    [1_i64, 2].into_iter().all(|key| {
+        let of_the_group = |frame: &DataFrame| {
+            frame
+                .clone()
+                .lazy()
+                .filter(col("k").eq(lit(key)))
+                .collect()
+                .expect("the rows of one key")
+        };
+        let Ok(expected) = given_by(engine, &text, &of_the_group(table)) else {
+            return true;
+        };
+        let got = of_the_group(aggregated);
+        // A selection of no column gives the key alone.
+        let (Some(got), Some(expected)) = (got.columns().get(1), expected.columns().first()) else {
+            return got.width() == expected.width() + 1;
+        };
+        let got = got.as_materialized_series();
+        let expected = expected.as_materialized_series();
+        // A value for each row of the group is gathered as one list, and one value is not.
+        let values = match got.dtype() {
+            DataType::List(inner) if **inner == *expected.dtype() => got
+                .explode(ExplodeOptions {
+                    empty_as_null: false,
+                    keep_nulls: true,
+                })
+                .expect("the values of one group"),
+            _ => got.clone(),
+        };
+        let mut values = values;
+        values.rename(expected.name().clone());
+        match compared {
+            Compared::Values => values.equals_missing(expected),
+            Compared::Shape => values.dtype() == expected.dtype() && values.len() == expected.len(),
+            Compared::Nothing => true,
+        }
+    })
+}
+
+/// `item` with the column `column` of the table in place of each field that it reads.
+fn without_fields(item: &Value, column: &str) -> Value {
+    match item {
+        Value::Object(entries) => {
+            if entries.get("entry").and_then(Value::as_str) == Some("polars.field") {
+                return call("polars.col", json!({ "name": { "columns": [column] } }));
+            }
+            Value::Object(
+                entries
+                    .iter()
+                    .map(|(name, value)| (name.clone(), without_fields(value, column)))
+                    .collect(),
+            )
+        }
+        Value::Array(values) => Value::Array(
+            values
+                .iter()
+                .map(|value| without_fields(value, column))
+                .collect(),
+        ),
+        _ => item.clone(),
+    }
+}
+
+/// The document that evaluates `bare`, a form without a struct body, in `context`, where the walk
+/// keeps it and no guard of the harness holds it back, and `None` otherwise. No run asks a form of
+/// which neither has seen.
+fn bare_form(context: &str, bare: Value, table: &DataFrame) -> Option<String> {
+    let text = document(vec![step_of_a_context(context, bare)]);
+    matches!(walk_refusal(&text, table), Some(None)).then_some(text)
+}
+
+/// Whether the document `text` gives over no row another dtype than over rows.
+fn loses_its_dtype_over_no_row(engine: Engine, text: &str, table: &DataFrame) -> bool {
+    let Ok(rows) = given_by(engine, text, table) else {
+        return false;
+    };
+    matches!(
+        given_by(engine, text, &table.clear()),
+        Ok(out) if out.dtypes() != rows.dtypes()
+    )
+}
+
+/// What the runs of the forms in a group found.
+#[derive(Default)]
+struct InGroups {
+    /// What refuses the forms of each entry.
+    asked: BTreeMap<String, BTreeSet<&'static str>>,
+    /// The entries of which a form ran.
+    kept: BTreeSet<String>,
+    /// The forms that lose their dtype over no group, or panic, and whose bare form does not.
+    failed: Vec<String>,
+    /// The entries of which `agg` gives other values than `select` of each group.
+    differs: BTreeSet<String>,
+    /// The entries of which a form loses its dtype as its bare form does.
+    lost_outside: BTreeSet<String>,
+    /// The entries of which a form panics as its bare form does.
+    panics_outside: BTreeSet<String>,
+    /// The entries of which the walk or a guard holds back the bare form of a form that failed.
+    bare_held_back: BTreeSet<String>,
+    /// The entries of which a form panics as [`PANICS_THAT_NO_RULE_REFUSES`] records.
+    unrefused: BTreeSet<String>,
+}
+
+impl InGroups {
+    /// Runs `held`, a form of `entry`, in `agg` and in `rolling` of `table`, where the walk keeps
+    /// it: over rows and over no row, and in `agg` against what `select` gives of each group.
+    /// `bare` is the form without the struct body, which a failure of the call alone shows.
+    fn ask(&mut self, entry: &str, held: &Value, bare: &Value, table: &DataFrame, nested: bool) {
+        let empty = table.clear();
+        self.asked.entry(entry.to_owned()).or_default();
+        for context in ["agg", "rolling"] {
+            let text = document(vec![step_of_a_context(context, held.clone())]);
+            let refusal = match walk_refusal(&text, table) {
+                Some(None) => None,
+                Some(Some(refusal)) => Some(name_of(refusal)),
+                None => Some(HELD_BACK),
+            };
+            if let Some(refusal) = refusal {
+                self.refused(entry, refusal);
+                continue;
+            }
+            for engine in ENGINES {
+                match given_by(engine, &text, table) {
+                    Ok(rows) => {
+                        self.kept.insert(entry.to_owned());
+                        if context == "agg"
+                            && !gives_what_each_group_gives(
+                                engine,
+                                compared_of(entry),
+                                held,
+                                &rows,
+                                table,
+                            )
+                        {
+                            self.differs.insert(entry.to_owned());
+                            println!("by group, {engine:?}: {text}");
+                        }
+                        let over_no_row = given_by(engine, &text, &empty);
+                        let same = matches!(
+                            &over_no_row,
+                            Ok(out) if out.dtypes() == rows.dtypes()
+                        );
+                        // An engine that refuses the call of no row says so.
+                        let refused = matches!(&over_no_row, Err(words) if words != "a panic");
+                        if same || refused {
+                            continue;
+                        }
+                        match bare_form(context, bare.clone(), table) {
+                            Some(bare) if loses_its_dtype_over_no_row(engine, &bare, table) => {
+                                self.lost_outside.insert(entry.to_owned());
+                            }
+                            Some(_) => self.failed.push(format!("{engine:?} {context}: {text}")),
+                            None => {
+                                self.bare_held_back.insert(entry.to_owned());
+                            }
+                        }
+                    }
+                    Err(words) if words == "a panic" && nested && panics_unrefused(entry) => {
+                        self.unrefused.insert(entry.to_owned());
+                    }
+                    Err(words) if words == "a panic" => {
+                        match bare_form(context, bare.clone(), table) {
+                            Some(bare)
+                                if given_by(engine, &bare, table) == Err("a panic".to_owned()) =>
+                            {
+                                self.panics_outside.insert(entry.to_owned());
+                            }
+                            Some(_) => self
+                                .failed
+                                .push(format!("a panic, {engine:?} {context}: {text}")),
+                            None => {
+                                self.bare_held_back.insert(entry.to_owned());
+                            }
+                        }
+                    }
+                    Err(_) => self.refused(entry, "Polars"),
+                }
+            }
+        }
+    }
+
+    fn refused(&mut self, entry: &str, refusal: &'static str) {
+        self.asked
+            .entry(entry.to_owned())
+            .or_default()
+            .insert(refusal);
+    }
+
+    /// Holds what the runs found to what is recorded of them.
+    fn assert_recorded(&self, recorded: &Recorded<'_>) {
+        assert!(
+            self.failed.is_empty(),
+            "{} forms: {:#?}",
+            self.failed.len(),
+            self.failed
+        );
+        let entries = |lines: &[(&str, &str)]| -> BTreeSet<String> {
+            lines.iter().map(|(entry, _)| (*entry).to_owned()).collect()
+        };
+        assert_eq!(self.lost_outside, entries(recorded.lost_outside));
+        assert_eq!(self.panics_outside, entries(recorded.panics_outside));
+        assert_eq!(self.differs, entries(recorded.differs));
+        assert_eq!(self.bare_held_back, entries(recorded.bare_held_back));
+        assert_eq!(self.unrefused, entries(recorded.unrefused));
+        assert_eq!(
+            never_kept(&self.asked, &self.kept),
+            recorded_never_kept(recorded.never_kept)
+        );
+    }
+}
+
+/// What is recorded of the runs of forms in a group, each entry with why.
+struct Recorded<'a> {
+    lost_outside: &'a [(&'a str, &'a str)],
+    panics_outside: &'a [(&'a str, &'a str)],
+    differs: &'a [(&'a str, &'a str)],
+    bare_held_back: &'a [(&'a str, &'a str)],
+    unrefused: &'a [(&'a str, &'a str)],
+    never_kept: &'a [(&'a str, &'a [&'a str])],
+}
+
+/// The entries that no run over no group asks, each with why.
+const NOT_RUN_OVER_NO_GROUP: [(&str, &str); 1] = [(
+    "Expr.cumulative_eval",
+    "Polars computes it wrongly after a value of one for each group, so no test evaluates it in \
+     a group",
+)];
+
+/// The calls that lose their dtype over no group in an item as they do outside a struct body, on a
+/// column of the rows: the loss is no matter of the struct body.
+const LOSES_WITHOUT_A_STRUCT_BODY: [(&str, &str); 2] = [
+    ("Expr.gather", "`gather.rs` collects without a dtype (#886)"),
+    (
+        "Expr.rolling_rank",
+        "`apply.rs` collects a call over no group without a dtype (#886)",
+    ),
+];
+
+/// The calls that panic in an item as they do outside a struct body, on a column of the rows: each
+/// with why. A case that the walk refuses is none of these.
+const PANICS_WITHOUT_A_STRUCT_BODY: [(&str, &str); 3] = [
+    (
+        "Expr.arr.head",
+        "`as_array=True` of a column that holds a null array, a Polars bug candidate (#292)",
+    ),
+    (
+        "Expr.arr.slice",
+        "`as_array=True` of a column that holds a null array, a Polars bug candidate (#292)",
+    ),
+    (
+        "Expr.arr.tail",
+        "`as_array=True` of a column that holds a null array, a Polars bug candidate (#292)",
+    ),
+];
+
+/// The calls of which `agg` gives other values than `select` gives of the rows of each group, each
+/// with why.
+const DIFFERS_BY_GROUP: [(&str, &str); 0] = [];
+
+/// The entries of which the walk keeps no form in a group, by what refuses their forms.
+const NEVER_KEPT_IN_A_GROUP: [(&str, &[&str]); 30] = [
+    (
+        "Polars, duration-is-valid, literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group",
+        &[
+            "Expr.rolling_max_by",
+            "Expr.rolling_mean_by",
+            "Expr.rolling_median_by",
+            "Expr.rolling_min_by",
+            "Expr.rolling_quantile_by",
+            "Expr.rolling_std_by",
+            "Expr.rolling_sum_by",
+            "Expr.rolling_var_by",
+        ],
+    ),
+    (
+        "Polars, duration-is-valid, literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, the tables",
+        &["Expr.rolling_rank_by"],
+    ),
+    (
+        "Polars, literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group",
+        &[
+            "Expr.interpolate_by",
+            "Expr.list.item",
+            "Expr.list.to_array",
+        ],
+    ),
+    (
+        "Polars, literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, the tables",
+        &[
+            "Expr.bin.find_many",
+            "Expr.dt.offset_by",
+            "Expr.dt.truncate",
+            "Expr.str.contains_any",
+            "Expr.str.extract_many",
+            "Expr.str.find_many",
+            "Expr.str.replace_many",
+        ],
+    ),
+    (
+        "Polars, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-body-meets-the-rows, values-meet-in-count",
+        &["Expr.over"],
+    ),
+    (
+        "append-without-upcast-meets-one-dtype, literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, values-meet-in-count",
+        &["Expr.append"],
+    ),
+    ("arg-sort-by-names-its-first-key", &["polars.arg_sort_by"]),
+    (
+        "bin-labels-are-one-for-each-bin",
+        &["Expr.bin_intervals", "Expr.bin_quantiles", "Expr.bin_ranks"],
+    ),
+    (
+        "duration-is-valid, literal-struct-in-a-group-takes-literals",
+        &["Expr.dt.round"],
+    ),
+    ("element-only-in-a-body", &["polars.element"]),
+    ("exclude-follows-a-selection", &["Expr.exclude"]),
+    (
+        "field-names-fit-the-struct, held back, literal-struct-in-a-group-takes-literals",
+        &["Expr.struct.rename_fields"],
+    ),
+    (
+        "format-places-are-the-arguments, literal-struct-in-a-group-takes-literals, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group",
+        &["polars.format"],
+    ),
+    ("held back", &["Expr.rolling"]),
+    (
+        "held back, holidays-are-a-list-of-dates, literal-struct-in-a-group-takes-literals, the tables",
+        &["polars.business_day_count"],
+    ),
+    (
+        "held back, literal-struct-in-a-group-takes-literals, parameter-takes-one-value, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, values-meet-in-count",
+        &["Expr.extend_constant"],
+    ),
+    (
+        "held back, literal-struct-in-a-group-takes-literals, parameter-takes-one-value, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, the tables, values-meet-in-count",
+        &["polars.linear_space"],
+    ),
+    (
+        "held back, literal-struct-in-a-group-takes-literals, parameter-takes-one-value, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, values-meet-in-count",
+        &[
+            "polars.int_range",
+            "polars.ones",
+            "polars.repeat",
+            "polars.zeros",
+        ],
+    ),
+    (
+        "held back, literal-struct-in-a-group-takes-literals, sample-takes-n-or-a-fraction, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, values-meet-in-count",
+        &["Expr.sample"],
+    ),
+    (
+        "held back, the tables",
+        &[
+            "polars.date_range",
+            "polars.date_ranges",
+            "polars.datetime_range",
+            "polars.datetime_ranges",
+        ],
+    ),
+    (
+        "is-in-takes-a-list, literal-struct-in-a-group-takes-literals",
+        &["Expr.is_in"],
+    ),
+    (
+        "json-path-is-valid, literal-struct-in-a-group-takes-literals",
+        &["Expr.str.json_path_match"],
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals, parameter-takes-one-value, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, values-meet-in-count",
+        &[
+            "Expr.bottom_k",
+            "Expr.bottom_k_by",
+            "Expr.slice",
+            "Expr.top_k",
+            "Expr.top_k_by",
+        ],
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals, parameter-takes-one-value, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, the tables, values-meet-in-count",
+        &["polars.time_range"],
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals, strptime-dtype-is-a-time",
+        &["Expr.str.strptime"],
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, the tables, values-meet-in-count",
+        &["Expr.filter"],
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group, values-meet-in-count",
+        &[
+            "Expr.arg_unique",
+            "Expr.arr.explode",
+            "Expr.drop_nans",
+            "Expr.drop_nulls",
+            "Expr.explode",
+            "Expr.gather_every",
+            "Expr.head",
+            "Expr.hist",
+            "Expr.limit",
+            "Expr.list.explode",
+            "Expr.mode",
+            "Expr.reshape",
+            "Expr.rle",
+            "Expr.search_sorted",
+            "Expr.tail",
+            "Expr.unique",
+            "Expr.unique_counts",
+            "Expr.value_counts",
+        ],
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals, the tables",
+        &[
+            "Expr.arg_true",
+            "Expr.arr.join",
+            "Expr.bin.reinterpret",
+            "Expr.cat.to",
+            "Expr.list.join",
+            "Expr.name.prefix_fields",
+            "Expr.name.suffix_fields",
+            "Expr.str.from_code_point",
+            "polars.arg_where",
+            "polars.date_diff",
+        ],
+    ),
+    ("name-keep-needs-a-column", &["Expr.name.keep"]),
+    (
+        "struct-body-keeps-its-dtype-over-no-group, struct-body-meets-the-rows",
+        &["polars.len", "polars.row_index"],
+    ),
+];
+
+/// The three rows of [`structs_of`] the column `label` with `t`, a day for each.
+fn timed_structs(label: &str) -> DataFrame {
+    let days = Series::new("t".into(), [0_i64, 1, 2])
+        .cast(&DataType::Datetime(PolarsTimeUnit::Microseconds, None))
+        .expect("a moment for each row");
+    let mut table = structs_of(label);
+    table
+        .with_column(days.into())
+        .expect("a column of three rows");
+    table
+}
+
+/// The step that evaluates `held` in `context` of the columns of [`timed_structs`].
+fn step_of_a_context(context: &str, held: Value) -> Value {
+    let day = json!({ "duration": "1d" });
+    let windows = json!({ "index_column": { "columns": ["t"] }, "period": day });
+    let aggregated = vec![call(
+        "LazyGroupBy.agg",
+        json!({ "aggs": many(vec![held.clone()]) }),
+    )];
+    let selected = |held: Value| {
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![held]) }),
+        )
+    };
+    match context {
+        "agg" => doc::grouping(
+            "s",
+            json!({ "by": many(vec![doc::column("k")]) }),
+            aggregated,
+        ),
+        "rolling" => doc::window_grouping("s", "LazyFrame.rolling", windows, aggregated),
+        "group_by_dynamic" => doc::window_grouping(
+            "s",
+            "LazyFrame.group_by_dynamic",
+            json!({ "index_column": { "columns": ["t"] }, "every": day }),
+            aggregated,
+        ),
+        "select" => selected(held),
+        // The aggregate reads the values of its groups as `element()`.
+        "pivot" => step(
+            "s",
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": ["s"] },
+                "aggregate_function": doc::then(held, [call("Expr.first", json!({}))]),
+            }),
+        ),
+        _ => unreachable!("no context {context}"),
+    }
+}
+
+/// The rules `struct-body-keeps-its-dtype-over-no-group` and
+/// `struct-body-follows-no-field-of-one-value-in-a-group` keep these forms: each item of each call
+/// in both struct bodies, after a column of structs, its first, a head of two and a literal struct,
+/// and as the receiver of a struct body inside another after the first struct. Where the walk keeps
+/// a form in `agg` or in `rolling`, each engine that runs it over rows gives the same dtype over no
+/// row, and no engine panics. Only dtypes are compared over no row. In `agg`, the values of each
+/// group are those that `select` gives of the rows of the group. Each entry has a form that the
+/// walk keeps, or a recorded reason.
+#[test]
+fn each_struct_body_that_the_walk_keeps_in_a_group_keeps_its_dtype_over_no_group() {
+    let (items, _) = items_of_each_call();
+    let not_run: BTreeSet<&str> = NOT_RUN_OVER_NO_GROUP
+        .iter()
+        .map(|(entry, _)| *entry)
+        .collect();
+    let receivers: Vec<Value> = std::iter::once(doc::column("s"))
+        .chain(structs_of_other_values().map(|(_, held)| held))
+        .collect();
+    let first = doc::then(doc::column("s"), [call("Expr.first", json!({}))]);
+    let mut found = InGroups::default();
+    for (entry, item) in items {
+        if not_run.contains(entry.as_str()) {
+            continue;
+        }
+        // The item as the receiver of a struct body inside one after the first struct.
+        let made = struct_of_x(item.clone());
+        let inner = item_beside("Expr.struct.eval", &made, &field_x());
+        let nested = doc::then(
+            first.clone(),
+            [call(
+                "Expr.struct.with_fields",
+                json!({ "exprs": many(vec![doc::then(
+                    inner,
+                    [call("Expr.alias", json!({ "name": { "string": "q" } }))],
+                )]) }),
+            )],
+        );
+        let bodies = receivers
+            .iter()
+            .flat_map(|held| STRUCT_BODIES.map(|body| item_beside(body, held, &item)))
+            .chain(std::iter::once(nested));
+        let table = timed_structs(column_of_an_entry(&entry));
+        let held_column = World::get().column(column_of_an_entry(&entry)).name.clone();
+        let bare = without_fields(&item, &held_column);
+        for held in bodies {
+            found.ask(&entry, &held, &bare, &table, false);
+        }
+    }
+    found.assert_recorded(&Recorded {
+        lost_outside: &LOSES_WITHOUT_A_STRUCT_BODY,
+        panics_outside: &PANICS_WITHOUT_A_STRUCT_BODY,
+        differs: &DIFFERS_BY_GROUP,
+        bare_held_back: &[],
+        unrefused: &[],
+        never_kept: &NEVER_KEPT_IN_A_GROUP,
+    });
+}
+
+/// A struct of `item` under the name `x`. The item is listed with an `alias`, as the walk takes
+/// no `named_exprs` of `polars.struct`.
+fn struct_of_x(item: Value) -> Value {
+    let named = doc::then(
+        item,
+        [call("Expr.alias", json!({ "name": { "string": "x" } }))],
+    );
+    expression_from(
+        call("polars.struct", json!({ "exprs": many(vec![named]) })),
+        Vec::new(),
+    )
+}
+
+/// The field `x` of `expression`, a struct.
+fn field_of_x(expression: Value) -> Value {
+    doc::then(
+        expression,
+        [call(
+            "Expr.struct.field",
+            json!({ "name": { "field": "x" } }),
+        )],
+    )
+}
+
+/// A value of the dtype of which the walk tells nothing: a field that `struct.field` reads of a
+/// struct of a numeric literal without an explicit dtype.
+fn untold() -> Value {
+    field_of_x(struct_of_x(integer_literal(1)))
+}
+
+/// The column of structs `s` followed by `methods`.
+fn structs_then(methods: Vec<Value>) -> Value {
+    doc::then(doc::column("s"), methods)
+}
+
+/// The arguments of `setting` with each expression that `entry` takes, a body apart, given
+/// `operand`.
+fn given_each_expression(
+    entry: &dageist_catalog::Entry,
+    setting: &Value,
+    operand: &Value,
+) -> Value {
+    let mut arguments = setting.clone();
+    for parameter in entry.parameters() {
+        if !matches!(parameter.kind(), dageist_catalog::Kind::Expression(_))
+            || parameter.body().is_some()
+        {
+            continue;
+        }
+        arguments[parameter.name()] = if parameter.shape() == dageist_catalog::Shape::Many {
+            many(vec![operand.clone()])
+        } else {
+            operand.clone()
+        };
+    }
+    arguments
+}
+
+/// The arguments of `function`, `first`, `last` or `all`, with the name `column`.
+fn named_columns(function: &str, column: &str) -> Value {
+    let parameter = if function == "polars.all" {
+        "names"
+    } else {
+        "columns"
+    };
+    json!({ parameter: { "list": [{ "columns": [column] }] } })
+}
+
+/// Each call of the catalogue after an aggregation, as the receiver of a struct body, with its
+/// entry and the column of the world that the field `x` holds. A method follows the first struct
+/// of `first()`, `first` of the name or `last` of it, or the field `x` of that struct, of which
+/// `polars.struct` makes a struct again. A function is
+/// given one of these two in each expression it takes. Each is at each setting of its options,
+/// and each expression of a method is as the setting gives it, a literal, an aggregated field and
+/// a value of no dtype that the walk tells.
+fn receivers_after_an_aggregation() -> Vec<(String, Value, &'static str)> {
+    const STRUCTS: &str = "Struct(x: Int64, y: String)";
+    let first = || structs_then(vec![call("Expr.first", json!({}))]);
+    let first_of_x = || field_of_x(first());
+    // The roots that give one value of the column of structs.
+    let named = |function: &str, column: &str| {
+        expression_from(call(function, named_columns(function, column)), Vec::new())
+    };
+    let starts = [
+        first(),
+        named("polars.first", "s"),
+        named("polars.last", "s"),
+    ];
+    let mut receivers = Vec::new();
+    let mut given = BTreeSet::new();
+    let mut add = |entry: &str, receiver: Value, column: &'static str| {
+        if given.insert((receiver.to_string(), column)) {
+            receivers.push((entry.to_owned(), receiver, column));
+        }
+    };
+    for entry in dageist_catalog::entries() {
+        let function = entry.applies() == dageist_catalog::Applies::Function;
+        if !function && entry.applies() != dageist_catalog::Applies::Expression {
+            continue;
+        }
+        let id = entry.id().as_str();
+        let column = column_of_an_entry(id);
+        let settings = axes::settings(entry, Some(World::get().column(column)))
+            .expect("the settings of a call");
+        for setting in settings
+            .into_iter()
+            .filter(|setting| setting.edge_group.is_none())
+        {
+            if function {
+                let of_structs = given_each_expression(entry, &setting.arguments, &first());
+                add(
+                    id,
+                    expression_from(call(id, of_structs), Vec::new()),
+                    STRUCTS,
+                );
+                let of_x = given_each_expression(entry, &setting.arguments, &first_of_x());
+                add(
+                    id,
+                    struct_of_x(expression_from(call(id, of_x), Vec::new())),
+                    column,
+                );
+                continue;
+            }
+            let operands = [
+                None,
+                Some(integer_literal(2)),
+                Some(first_of_x()),
+                Some(untold()),
+            ];
+            for operand in operands {
+                let arguments = match &operand {
+                    Some(operand) => given_each_expression(entry, &setting.arguments, operand),
+                    None => setting.arguments.clone(),
+                };
+                for start in &starts {
+                    add(
+                        id,
+                        doc::then(start.clone(), [call(id, arguments.clone())]),
+                        STRUCTS,
+                    );
+                    add(
+                        id,
+                        struct_of_x(doc::then(
+                            field_of_x(start.clone()),
+                            [call(id, arguments.clone())],
+                        )),
+                        column,
+                    );
+                }
+            }
+        }
+    }
+    // Each root that can give one value, with the names of columns and without them, alone and
+    // as the value of a struct.
+    add("polars.first", starts[1].clone(), STRUCTS);
+    add("polars.last", starts[2].clone(), STRUCTS);
+    for (function, column) in [
+        ("polars.first", "Int64"),
+        ("polars.last", "Int64"),
+        ("polars.all", "Boolean"),
+    ] {
+        let name = World::get().column(column).name.clone();
+        add(function, struct_of_x(named(function, &name)), column);
+        let without = expression_from(call(function, json!({})), Vec::new());
+        add(function, struct_of_x(without), column);
+    }
+    let name = World::get().column("Int64").name.clone();
+    let of_two = |function: &str| {
+        let column = || doc::column(&name);
+        call(function, json!({ "a": column(), "b": column() }))
+    };
+    for (function, made) in [
+        ("polars.len", call("polars.len", json!({}))),
+        ("polars.corr", of_two("polars.corr")),
+        ("polars.cov", of_two("polars.cov")),
+    ] {
+        add(
+            function,
+            struct_of_x(expression_from(made, Vec::new())),
+            "Int64",
+        );
+    }
+    add("polars.lit", struct_of_x(integer_literal(1)), "Int64");
+    // Calls in a row that give several values of one.
+    let plain = |method: &str| call(method, json!({}));
+    let exploded = || structs_then(vec![plain("Expr.implode"), plain("Expr.explode")]);
+    add("Expr.explode", exploded(), STRUCTS);
+    add(
+        "Expr.list.explode",
+        structs_then(vec![plain("Expr.implode"), plain("Expr.list.explode")]),
+        STRUCTS,
+    );
+    add(
+        "Expr.struct.field",
+        struct_of_x(field_of_x(exploded())),
+        "Int64",
+    );
+    add(
+        "Expr.head",
+        doc::then(
+            structs_then(vec![plain("Expr.last")]),
+            [call("Expr.head", json!({ "n": integer_literal(1) }))],
+        ),
+        STRUCTS,
+    );
+    receivers
+}
+
+/// The entries of which a struct body in a struct body panics Polars, as no rule refuses: each
+/// with why. The panic follows a selection of several columns that takes a column that is no
+/// struct, in each of its forms: `all`, `exclude`, `col` of several names or a pattern and `nth`
+/// of several indices. The walk cannot tell the fields of what a selection of several columns
+/// gives. This test asks `all` and `exclude`.
+const PANICS_THAT_NO_RULE_REFUSES: [(&str, &str); 2] = [
+    (
+        "polars.all",
+        "a Polars bug candidate: after a selection of several columns the planner reaches \
+         `unreachable!` on a column that is no struct (#292)",
+    ),
+    (
+        "polars.exclude",
+        "a Polars bug candidate: after a selection of several columns the planner reaches \
+         `unreachable!` on a column that is no struct (#292)",
+    ),
+];
+
+/// Whether [`PANICS_THAT_NO_RULE_REFUSES`] records `entry`.
+fn panics_unrefused(entry: &str) -> bool {
+    PANICS_THAT_NO_RULE_REFUSES
+        .iter()
+        .any(|(recorded, _)| *recorded == entry)
+}
+
+/// The entries of which no receiver after an aggregation is kept, by what refuses them.
+const NEVER_KEPT_AFTER_AN_AGGREGATION: [(&str, &[&str]); 22] = [
+    (
+        "Polars, duration-is-valid, rolling-values-are-not-a-struct, struct-body-keeps-its-dtype-over-no-group",
+        &[
+            "Expr.rolling_mean_by",
+            "Expr.rolling_median_by",
+            "Expr.rolling_quantile_by",
+            "Expr.rolling_std_by",
+            "Expr.rolling_var_by",
+        ],
+    ),
+    (
+        "Polars, duration-is-valid, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, the tables",
+        &[
+            "Expr.rolling_max_by",
+            "Expr.rolling_min_by",
+            "Expr.rolling_rank_by",
+            "Expr.rolling_sum_by",
+        ],
+    ),
+    (
+        "Polars, is-in-takes-a-list, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group",
+        &["Expr.is_in"],
+    ),
+    (
+        "Polars, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group",
+        &["Expr.struct.unnest"],
+    ),
+    (
+        "Polars, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, the tables",
+        &[
+            "Expr.arr.join",
+            "Expr.bin.find_many",
+            "Expr.dt.offset_by",
+            "Expr.dt.truncate",
+            "Expr.filter",
+            "Expr.list.join",
+            "Expr.str.contains_any",
+            "Expr.str.extract_many",
+            "Expr.str.find_many",
+            "Expr.str.replace_many",
+        ],
+    ),
+    (
+        "Polars, struct-body-keeps-its-dtype-over-no-group",
+        &["polars.exclude"],
+    ),
+    (
+        "array-width-is-a-literal, held back, the tables",
+        &["polars.linear_spaces"],
+    ),
+    (
+        "bin-labels-are-one-for-each-bin",
+        &["Expr.bin_intervals", "Expr.bin_quantiles", "Expr.bin_ranks"],
+    ),
+    ("cat-to-takes-codes, the tables", &["Expr.cat.to"]),
+    ("duration-is-valid", &["Expr.dt.round"]),
+    ("element-only-in-a-body", &["polars.element"]),
+    ("exclude-follows-a-selection", &["Expr.exclude"]),
+    (
+        "field-is-of-the-struct, the tables",
+        &["Expr.name.prefix_fields", "Expr.name.suffix_fields"],
+    ),
+    (
+        "field-names-fit-the-struct, held back",
+        &["Expr.struct.rename_fields"],
+    ),
+    ("field-stands-in-a-struct-body", &["polars.field"]),
+    ("format-places-are-the-arguments", &["polars.format"]),
+    (
+        "held back, holidays-are-a-list-of-dates",
+        &["polars.business_day_count"],
+    ),
+    (
+        "held back, the tables",
+        &[
+            "polars.date_ranges",
+            "polars.datetime_ranges",
+            "polars.int_ranges",
+        ],
+    ),
+    ("json-path-is-valid", &["Expr.str.json_path_match"]),
+    ("strptime-dtype-is-a-time", &["Expr.str.strptime"]),
+    (
+        "the tables",
+        &[
+            "Expr.arg_true",
+            "Expr.bin.reinterpret",
+            "Expr.str.from_code_point",
+            "polars.arg_where",
+            "polars.date_diff",
+            "polars.date_range",
+            "polars.datetime_range",
+        ],
+    ),
+    ("window-index-is-a-column", &["Expr.rolling"]),
+];
+
+/// The entries after which the engines give other values of a column beside the struct in a
+/// `select`, each with why.
+const DIFFERS_IN_A_SELECT: [(&str, &str); 0] = [];
+
+/// The entries after which a column beside the struct panics in both engines in a `select`, each
+/// with why.
+const PANICS_IN_A_SELECT: [(&str, &str); 0] = [];
+
+const DIFFERS_AFTER_AN_AGGREGATION: [(&str, &str); 0] = [];
+const LOSES_AFTER_AN_AGGREGATION: [(&str, &str); 2] = [
+    (
+        "Expr.gather",
+        "the receiver alone loses its dtype: `gather.rs` collects without one (#886)",
+    ),
+    (
+        "Expr.rolling_rank",
+        "the receiver alone loses its dtype: `apply.rs` collects a call over no group without one \
+         (#886)",
+    ),
+];
+const PANICS_AFTER_AN_AGGREGATION: [(&str, &str); 5] = [
+    (
+        "Expr.arr.head",
+        "`as_array=True` of a column that holds a null array panics, outside a struct body too, a Polars \
+         bug candidate (#292)",
+    ),
+    (
+        "Expr.arr.slice",
+        "`as_array=True` of a column that holds a null array panics, outside a struct body too, a Polars \
+         bug candidate (#292)",
+    ),
+    (
+        "Expr.arr.tail",
+        "`as_array=True` of a column that holds a null array panics, outside a struct body too, a Polars \
+         bug candidate (#292)",
+    ),
+    (
+        "Expr.diff",
+        "a debug build overflows where `diff` drops more values than it has, outside a struct body too, \
+         and the release gives a null (#292)",
+    ),
+    (
+        "Expr.get",
+        "the receiver alone panics: `get` of a `Struct` index in a group, which the walk cannot tell \
+         (#292)",
+    ),
+];
+const BARE_HELD_BACK_AFTER_AN_AGGREGATION: [(&str, &str); 0] = [];
+
+/// The rules of struct bodies keep these forms: a struct body after each call of the catalogue
+/// after an aggregation, beside an aggregated item, a plain one and, after a struct whose field is
+/// a struct, a struct body of that field. Where the walk keeps a form in `agg` or in `rolling`,
+/// each engine that runs it over rows gives the same dtype over no row and no engine panics, and
+/// in `agg` the values of each group are those that `select` gives of the rows of the group. Only
+/// dtypes are compared over no row. Each entry has a form that the walk keeps, or a recorded
+/// reason.
+#[test]
+fn each_struct_body_after_a_call_that_follows_an_aggregation_keeps_its_dtype_and_values() {
+    let aggregated = doc::then(field_x(), [call("Expr.first", json!({}))]);
+    let nested = item_beside("Expr.struct.eval", &field_x(), &field_x());
+    let not_run: BTreeSet<&str> = NOT_RUN_OVER_NO_GROUP
+        .iter()
+        .map(|(entry, _)| *entry)
+        .collect();
+    let mut found = InGroups::default();
+    let mut tables: BTreeMap<&str, DataFrame> = BTreeMap::new();
+    let mut differs_in_a_select = BTreeSet::new();
+    let mut panics_in_a_select = BTreeSet::new();
+    let mut compared_in_a_select = 0;
+    for (entry, receiver, column) in receivers_after_an_aggregation() {
+        if not_run.contains(entry.as_str()) {
+            continue;
+        }
+        let table = tables
+            .entry(column)
+            .or_insert_with(|| timed_structs(column));
+        let mut items = vec![aggregated.clone(), field_x()];
+        if column.starts_with("Struct") {
+            items.push(nested.clone());
+        }
+        for item in items {
+            let held = item_beside("Expr.struct.eval", &receiver, &item);
+            found.ask(&entry, &held, &receiver, table, item == nested);
+        }
+        // A column is another count than a struct of one value: where the walk keeps it in a
+        // `select`, the engines give the same.
+        let held = item_beside("Expr.struct.eval", &receiver, &doc::column("n"));
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![held]) }),
+        )]);
+        if matches!(walk_refusal(&text, table), Some(None)) {
+            let given: Vec<_> = ENGINES
+                .into_iter()
+                .map(|engine| given_by(engine, &text, table))
+                .collect();
+            compared_in_a_select += 1;
+            if panic_in_both(&given) {
+                println!("a panic in both engines in a select: {text}");
+                panics_in_a_select.insert(entry.clone());
+            } else if !give_the_same(compared_of(&entry), &given) {
+                println!("in a select: {text}\n{given:?}");
+                differs_in_a_select.insert(entry.clone());
+            }
+        }
+    }
+    let recorded: BTreeSet<String> = DIFFERS_IN_A_SELECT
+        .iter()
+        .map(|(entry, _)| (*entry).to_owned())
+        .collect();
+    assert_eq!(differs_in_a_select, recorded);
+    let recorded: BTreeSet<String> = PANICS_IN_A_SELECT
+        .iter()
+        .map(|(entry, _)| (*entry).to_owned())
+        .collect();
+    assert_eq!(panics_in_a_select, recorded);
+    assert!(compared_in_a_select > 0, "no form is compared in a select");
+    found.assert_recorded(&Recorded {
+        lost_outside: &LOSES_AFTER_AN_AGGREGATION,
+        panics_outside: &PANICS_AFTER_AN_AGGREGATION,
+        differs: &DIFFERS_AFTER_AN_AGGREGATION,
+        bare_held_back: &BARE_HELD_BACK_AFTER_AN_AGGREGATION,
+        unrefused: &PANICS_THAT_NO_RULE_REFUSES,
+        never_kept: &NEVER_KEPT_AFTER_AN_AGGREGATION,
+    });
+}
+
+/// What holds a struct body in a nesting, the one that stands closest to the body first.
+#[derive(Debug, Clone, Copy)]
+enum Around {
+    /// An `over` of the whole table or of the group.
+    Window,
+    /// An `Expr.rolling` of windows of one day, which hold the rows before them.
+    Rolling,
+    /// An `Expr.rolling` of windows ten days ahead, which each hold no row.
+    EmptyRolling,
+}
+
+impl Around {
+    fn of(self, held: Value) -> Value {
+        let windows = |offset: Option<&str>| {
+            let mut arguments = json!({
+                "index_column": { "columns": ["t"] },
+                "period": { "duration": "1d" },
+            });
+            if let Some(offset) = offset {
+                arguments["offset"] = json!({ "duration": offset });
+            }
+            arguments
+        };
+        let around = match self {
+            Self::Window => call(
+                "Expr.over",
+                json!({ "partition_by": many(vec![integer_literal(1)]) }),
+            ),
+            Self::Rolling => call("Expr.rolling", windows(None)),
+            Self::EmptyRolling => call("Expr.rolling", windows(Some("10d"))),
+        };
+        doc::then(held, [around])
+    }
+}
+
+/// The nestings of a step that groups, or of a `select`, around windows and `Expr.rolling`, each
+/// with whether a form of it that the walk refuses loses its dtype. Polars takes no window over
+/// the rows of the aggregate of a `pivot`, and no `Expr.rolling` there.
+const NESTINGS: [(&str, &[Around], bool); 26] = {
+    use Around::{EmptyRolling, Rolling, Window};
+    [
+        ("agg", &[], true),
+        ("agg", &[Window], true),
+        ("agg", &[Rolling], true),
+        ("agg", &[EmptyRolling], true),
+        ("agg", &[Rolling, Window], true),
+        ("rolling", &[], true),
+        ("rolling", &[Window], true),
+        ("rolling", &[Rolling], true),
+        ("group_by_dynamic", &[], true),
+        ("group_by_dynamic", &[Window], true),
+        ("group_by_dynamic", &[Rolling], true),
+        ("pivot", &[], true),
+        ("pivot", &[Window], false),
+        ("pivot", &[Rolling], false),
+        ("select", &[], false),
+        ("select", &[Window], false),
+        ("select", &[Window, Window], false),
+        ("select", &[Rolling], true),
+        ("select", &[Window, Rolling], true),
+        ("select", &[Rolling, Rolling], true),
+        ("select", &[Window, EmptyRolling], true),
+        // A window of the table is evaluated on no empty table, so these keep their dtype, and
+        // the walk refuses them.
+        ("select", &[Rolling, Window], false),
+        ("select", &[Window, Rolling, Window], false),
+        // The windows of the outer `Expr.rolling` hold no row, so what it holds meets no group on
+        // a table with rows.
+        ("select", &[Window, EmptyRolling, Window], true),
+        ("select", &[Rolling, EmptyRolling, Window], true),
+        ("select", &[Rolling, EmptyRolling], true),
+    ]
+};
+
+/// The forms of the rule `struct-body-keeps-its-dtype-over-no-group` in each nesting of a context
+/// that groups, a window and `Expr.rolling`: over rows and over no row, a form that the walk keeps
+/// has the dtype that the plan gives, and a nesting in which a form that the walk refuses has
+/// another one is recorded.
+#[test]
+fn a_struct_body_keeps_its_dtype_over_no_group_in_each_context() {
+    let table = timed_structs("Int64");
+    let empty = table.clear();
+    let summed = doc::then(field_x(), [call("Expr.sum", json!({}))]);
+    let items = [
+        field_x(),
+        summed.clone(),
+        doc::then(
+            field_x(),
+            [call("Expr.truediv", json!({ "other": summed }))],
+        ),
+        doc::then(field_x(), [call("Expr.sort", json!({}))]),
+        doc::then(field_x(), [call("Expr.cum_sum", json!({}))]),
+        expression_from(call("polars.len", json!({})), Vec::new()),
+        integer_literal(1),
+    ];
+    for (context, around, loses) in NESTINGS {
+        let mut lost_where_refused = 0;
+        let values = if context == "pivot" {
+            doc::element()
+        } else {
+            doc::column("s")
+        };
+        for receiver in [
+            values.clone(),
+            doc::then(values.clone(), [call("Expr.first", json!({}))]),
+        ] {
+            for item in &items {
+                let held = item_beside("Expr.struct.eval", &receiver, item);
+                let held = around.iter().fold(held, |held, around| around.of(held));
+                let text = document(vec![step_of_a_context(context, held)]);
+                let refused = walk_refusal(&text, &table).expect("no guard holds these forms");
+                let Some(planned) = planned_dtypes(&text, &table) else {
+                    continue;
+                };
+                for engine in ENGINES {
+                    let Ok(rows) = given_by(engine, &text, &table) else {
+                        continue;
+                    };
+                    let over_no_row = given_by(engine, &text, &empty);
+                    let lost = rows.dtypes() != planned
+                        || matches!(&over_no_row, Ok(out) if out.dtypes() != planned);
+                    match refused {
+                        None => assert!(!lost, "{engine:?} {context} {around:?}: {text}"),
+                        Some(RefusalSource::Rule(Rule::StructBodyKeepsItsDtypeOverNoGroup)) => {
+                            lost_where_refused += usize::from(lost);
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+        }
+        assert_eq!(lost_where_refused > 0, loses, "{context} {around:?}");
+    }
+}
+
+/// The dtypes that the plan of the step of `text` on `table` gives, where Polars plans it.
+fn planned_dtypes(text: &str, table: &DataFrame) -> Option<Vec<DataType>> {
+    let document = Document::read(text, TimeZonePolicy::Validate).ok()?;
+    let on_k = keys_of_a_pivot().lazy();
+    let tables = |name: &str| (name == "on_k").then(|| on_k.clone());
+    let planned =
+        ask::schema_of(&document.steps()[0], 0, table, Connected::tables(&tables))?.ok()?;
+    Some(planned.iter_values().cloned().collect())
+}
+
+/// The rule `literal-struct-in-a-group-takes-literals` keeps the calls of
+/// `dageist_catalog::LITERAL_CALLS` after a field or a literal. Each of them, over each option,
+/// runs in a group and in a window in both engines and gives the value that it gives of the literal
+/// struct in a `select`.
+#[test]
+fn each_call_that_keeps_a_literal_runs_after_a_literal_struct_in_a_group_and_a_window() {
+    let column = integers_of_the_world();
+    let table = structs_of_three_rows();
+    let literal = expression_from(
+        call(
+            "polars.struct",
+            json!({ "exprs": many(vec![doc::then(
+                integer_literal(5),
+                [call("Expr.alias", json!({ "name": { "string": "x" } }))],
+            )]) }),
+        ),
+        Vec::new(),
+    );
+    for id in dageist_catalog::LITERAL_CALLS {
+        let entry = dageist_catalog::entry(id).expect("a catalogued call");
+        let settings = axes::settings(entry, Some(&column)).expect("the settings of a call");
+        let mut asked = 0;
+        for setting in settings
+            .into_iter()
+            .filter(|setting| setting.edge_group.is_none())
+        {
+            // Each expression that the call is given is a literal, and then the field.
+            for operand in [integer_literal(2), field_x()] {
+                let mut arguments = setting.arguments.clone();
+                for parameter in entry.parameters() {
+                    if !matches!(parameter.kind(), dageist_catalog::Kind::Expression(_)) {
+                        continue;
+                    }
+                    if arguments.get(parameter.name()).is_some() {
+                        arguments[parameter.name()] =
+                            if parameter.shape() == dageist_catalog::Shape::Many {
+                                many(vec![operand.clone()])
+                            } else {
+                                operand.clone()
+                            };
+                    }
+                }
+                let item = doc::then(field_x(), [call(id, arguments)]);
+                for (body, held) in
+                    STRUCT_BODIES.map(|body| (body, item_beside(body, &literal, &item)))
+                {
+                    let grouped = document(vec![doc::grouping(
+                        "s",
+                        json!({ "by": many(vec![doc::column("k")]) }),
+                        vec![call(
+                            "LazyGroupBy.agg",
+                            json!({ "aggs": many(vec![held.clone()]) }),
+                        )],
+                    )]);
+                    let windowed = document(vec![step(
+                        "s",
+                        "LazyFrame.select",
+                        json!({ "exprs": many(vec![doc::then(held, [call(
+                        "Expr.over",
+                        json!({ "partition_by": many(vec![doc::column("k")]) }),
+                    )])]) }),
+                    )]);
+                    for text in [grouped, windowed] {
+                        let (outcome, given) = in_each_engine(&text, &table);
+                        if outcome == Outcome::BothRefuse {
+                            continue;
+                        }
+                        assert_eq!(outcome, Outcome::BothAllow, "{body} {id}: {text}");
+                        assert!(given.iter().all(Result::is_ok), "{body} {id}: {given:?}");
+                        asked += 1;
+                    }
+                }
+                // Followed by an aggregation, the item is none that the rule keeps.
+                let summed = doc::then(item, [call("Expr.first", json!({}))]);
+                let held = item_beside("Expr.struct.eval", &literal, &summed);
+                let grouped = document(vec![doc::grouping(
+                    "s",
+                    json!({ "by": many(vec![doc::column("k")]) }),
+                    vec![call("LazyGroupBy.agg", json!({ "aggs": many(vec![held]) }))],
+                )]);
+                let refusal = walk_refusal(&grouped, &table);
+                assert!(matches!(refusal, Some(Some(_))), "{id}: {grouped}");
+            }
+        }
+        assert!(asked > 0, "no form of {id} is asked");
+    }
+}
+
+/// The rule `aggregated-body-is-no-constant` and the guard of the harness take a struct body by the
+/// struct that it follows: with each call of the catalogue as its item, a body after a literal
+/// struct is constant. No body is evaluated.
+#[test]
+fn an_item_of_each_call_leaves_a_body_after_a_literal_struct_constant() {
+    let (items, _) = items_of_each_call();
+    let literal = literal_struct_of(5);
+    for (entry, item, body) in items
+        .iter()
+        .flat_map(|(entry, item)| STRUCT_BODIES.map(|body| (entry, item, body)))
+    {
+        let held = doc::then(
+            doc::column("s"),
+            [call(
+                "Expr.list.agg",
+                json!({ "expr": item_beside(body, &literal, item) }),
+            )],
+        );
+        let text = document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![held]) }),
+        )]);
+        let Ok(document) = Document::read(&text, TimeZonePolicy::Validate) else {
+            continue;
+        };
+        let body = document.steps()[0]
+            .call()
+            .argument("exprs")
+            .and_then(|value| match value {
+                ArgumentValue::List(items) => items.first(),
+                _ => None,
+            })
+            .and_then(|value| match value {
+                ArgumentValue::Expression(expression) => expression.methods().first(),
+                _ => None,
+            })
+            .cloned()
+            .expect("the call of list.agg");
+        assert!(dageist_catalog::is_given_a_constant_body(&body), "{entry}");
+    }
 }

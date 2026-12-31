@@ -1,0 +1,3 @@
+= - | measured | -
+* - Struct | - | refused schema: struct.eval operation not supported for dtype `{r}`
+Struct | - | allowed Struct() many

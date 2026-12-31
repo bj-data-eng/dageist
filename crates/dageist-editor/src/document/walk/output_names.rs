@@ -92,6 +92,7 @@
 //! The tables refuse `prefix_fields` and `suffix_fields` of an expression that is no struct, as
 //! Polars does, and a list of structs as well.
 
+use super::bodies::field_names;
 use super::literals::is_an_integer_or_float_cast_literal;
 use super::selection::{Against, Picked, is_a_selection, leading_excludes, selected};
 use super::structs::struct_inputs;
@@ -584,6 +585,10 @@ pub(super) fn root_output_name(
             Some(Value::String(name)) => name.clone(),
             _ => "index".to_owned(),
         }),
+        "polars.field" => match field_names(root)[..] {
+            [name] => Some(name.to_owned()),
+            _ => None,
+        },
         "polars.ones" => Some("ones".to_owned()),
         "polars.zeros" => Some("zeros".to_owned()),
         // The column a selection takes is named as it is, where it is one and is known.

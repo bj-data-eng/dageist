@@ -109,6 +109,9 @@ review accepts the change.
      the `measure` profile stay long checks.
 3. **List the long checks.** Put them in the report, under "Checks after the
    review". Name each mutation with the grid or the test that must fail on it.
+   The list includes the checks of each package that depends on a changed one,
+   such as the core, the engine client, the host with the real worker and the
+   worker dispatch.
 4. **Review and correct.** A fresh reviewer reads the change and each round of
    corrections, until a review accepts the change. A long check that is missing
    from the list is a finding. At this point, the missing log of a long check is
@@ -343,6 +346,12 @@ timeout ends it.
   lists every reader of this state, each with a grid axis or a test. The
   readers include each expression walked twice (a join's `on`) and each one
   named before it is walked (a condition).
+- Where a rule keeps a crash or a wrong value out, find its class in the source before the first
+  review: tests that ask samples of a class miss a form in each round. Write the condition of
+  Polars that decides the path in the module doc or the comment of the rule. Hold the class by a
+  test that asks each catalogued call as a part, over each option, and fails for an entry or an
+  option that no form asks and that no recorded reason leaves out. Prefer a rule that names what is
+  known to be safe.
 - A claim about one of Polars' engines names it: the in-memory engine or the
   streaming engine. The streaming engine runs a lazy frame by default.
 - When `main` moves and its lock names crates that are not in the offline cache,

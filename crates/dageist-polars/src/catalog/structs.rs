@@ -111,6 +111,18 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
         )));
     }
     lazily(arguments)?;
+    let exprs = expressions_and_named(arguments)?;
+    if exprs.is_empty() {
+        return Err(BuildError::Missing {
+            parameter: "exprs".into(),
+        });
+    }
+    Ok(as_struct(exprs))
+}
+
+/// The expressions of `exprs`, and those of `named_exprs` each under its name, as Python passes
+/// both to Polars.
+fn expressions_and_named(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
     let mut exprs = arguments.expressions("exprs")?;
     for (name, value) in arguments.pairs("named_exprs")? {
         match (name, value) {
@@ -126,12 +138,34 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
             }
         }
     }
-    if exprs.is_empty() {
+    Ok(exprs)
+}
+
+pub(super) fn struct_eval(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.struct_().eval(expressions_and_named(arguments)?))
+}
+
+pub(super) fn struct_with_fields(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr
+        .struct_()
+        .with_fields(expressions_and_named(arguments)?))
+}
+
+/// `field(names)`: the fields of the names, of the struct that a `struct.eval` or a
+/// `struct.with_fields` around it follows.
+pub(super) fn polars_field(arguments: &Arguments) -> Built {
+    if arguments.get("name").is_none() {
         return Err(BuildError::Missing {
-            parameter: "exprs".into(),
+            parameter: "name".into(),
         });
     }
-    Ok(as_struct(exprs))
+    Ok(Expr::Field(
+        arguments
+            .fields("name")?
+            .into_iter()
+            .map(PlSmallStr::from)
+            .collect(),
+    ))
 }
 
 pub(super) fn str_split_exact(expr: Expr, arguments: &Arguments) -> Built {

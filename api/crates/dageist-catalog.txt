@@ -771,6 +771,7 @@ pub dageist_catalog::Body::ArrayElements
 pub dageist_catalog::Body::GroupValues
 pub dageist_catalog::Body::ListElements
 pub dageist_catalog::Body::PrefixElements
+pub dageist_catalog::Body::StructFields
 impl dageist_catalog::Body
 pub const fn dageist_catalog::Body::is_over_elements(self) -> bool
 pub enum dageist_catalog::BodyGives
@@ -1064,6 +1065,10 @@ pub dageist_catalog::ValueType::Integer
 pub dageist_catalog::ValueType::String
 impl dageist_catalog::ValueType
 pub const dageist_catalog::ValueType::ALL: [Self; 6]
+pub enum dageist_catalog::ValuesHeld
+pub dageist_catalog::ValuesHeld::Literal
+pub dageist_catalog::ValuesHeld::NotShown
+pub dageist_catalog::ValuesHeld::OneForEachGroup
 pub enum dageist_catalog::Variadic
 pub dageist_catalog::Variadic::Args
 pub dageist_catalog::Variadic::Kwargs
@@ -1091,6 +1096,7 @@ pub const fn dageist_catalog::Entry::kind(&self) -> dageist_catalog::EntryKind
 pub const fn dageist_catalog::Entry::laziness(&self) -> dageist_catalog::Laziness
 pub fn dageist_catalog::Entry::parameter(&self, name: &str) -> core::option::Option<&'static dageist_catalog::Parameter>
 pub const fn dageist_catalog::Entry::parameters(&self) -> &'static [dageist_catalog::Parameter]
+pub fn dageist_catalog::Entry::takes_struct_items(&self) -> bool
 pub struct dageist_catalog::EntryId(_)
 impl dageist_catalog::EntryId
 pub const fn dageist_catalog::EntryId::as_str(self) -> &'static str
@@ -1147,6 +1153,7 @@ pub const fn dageist_catalog::Parameter::writes(&self) -> dageist_catalog::Write
 pub const dageist_catalog::AGGREGATIONS: [&str; 45]
 pub const dageist_catalog::CALLS_THAT_KEEP_A_DTYPE: [&str; 408]
 pub const dageist_catalog::EXPR_ROLLING: &str
+pub const dageist_catalog::LITERAL_CALLS: [&str; 32]
 pub trait dageist_catalog::ArgumentValue: core::marker::Sized
 pub fn dageist_catalog::ArgumentValue::is_null(&self) -> bool
 pub fn dageist_catalog::ArgumentValue::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
@@ -1159,15 +1166,25 @@ pub fn dageist_catalog::columns_of_both<T>(first: impl core::iter::traits::colle
 pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire::compatibility::CompatibilityDigest
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>
+pub fn dageist_catalog::gives_one_value_for_each_group(root: &dageist_engine_contract::call::Root, methods: &[dageist_engine_contract::call::Call]) -> bool
 pub fn dageist_catalog::is_given_a_constant_body(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::is_given_as_list(call: &dageist_engine_contract::call::Call) -> bool
+pub fn dageist_catalog::is_made_row_by_row(root: &dageist_engine_contract::call::Root, methods: &[dageist_engine_contract::call::Call], is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> bool
 pub fn dageist_catalog::keeps_its_dtype(body: &dageist_engine_contract::call::Expression, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> bool
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]
 pub fn dageist_catalog::may_be_constant(body: &dageist_engine_contract::call::Expression) -> bool
+pub fn dageist_catalog::may_give_one_value(root: &dageist_engine_contract::call::Root, methods: &[dageist_engine_contract::call::Call]) -> bool
 pub fn dageist_catalog::omitted_forms() -> &'static [dageist_catalog::OmittedForm]
 pub fn dageist_catalog::parses_strings_to_temporal(entry: &str) -> bool
 pub fn dageist_catalog::planned_height(expression: &dageist_engine_contract::call::Expression, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> dageist_catalog::Height
+pub fn dageist_catalog::planned_height_of_the_start(root: &dageist_engine_contract::call::Root, methods: &[dageist_engine_contract::call::Call], in_a_body: bool, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> dageist_catalog::Height
 pub fn dageist_catalog::python_repr(number: f64) -> alloc::string::String
+pub fn dageist_catalog::reads_a_field(root: &dageist_engine_contract::call::Root, methods: &[dageist_engine_contract::call::Call]) -> bool
+pub fn dageist_catalog::reads_the_rows(item: &dageist_engine_contract::call::Expression) -> bool
 pub fn dageist_catalog::refuses_a_constant_body(call: &dageist_engine_contract::call::Call) -> bool
+pub fn dageist_catalog::stays_a_literal(item: &dageist_engine_contract::call::Expression, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> bool
+pub fn dageist_catalog::stays_one_value(item: &dageist_engine_contract::call::Expression, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> bool
+pub fn dageist_catalog::struct_items(call: &dageist_engine_contract::call::Call) -> alloc::vec::Vec<(&'static str, usize, &dageist_engine_contract::call::Expression)>
 pub fn dageist_catalog::validate_argument(entry: &dageist_catalog::Entry, name: &str, argument: &impl dageist_catalog::ArgumentValue, seen: impl core::ops::function::FnOnce(&'static str) -> bool) -> core::result::Result<&'static str, dageist_catalog::ArgumentError>
 pub fn dageist_catalog::validate_arguments(entry: &dageist_catalog::Entry, given: &[(&str, impl dageist_catalog::ArgumentValue)]) -> core::result::Result<(), dageist_catalog::ArgumentError>
+pub fn dageist_catalog::values_held(root: &dageist_engine_contract::call::Root, methods: &[dageist_engine_contract::call::Call], field: dageist_catalog::ValuesHeld, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> dageist_catalog::ValuesHeld

@@ -7032,6 +7032,24 @@
       "unsetParameters": []
     },
     {
+      "entry": "Expr.struct.eval",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.struct.eval` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
       "entry": "Expr.struct.field",
       "verdict": {
         "kind": "refused",
@@ -7094,6 +7112,24 @@
             "by": "structure"
           },
           "reason": "`Expr.struct.unnest` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "Expr.struct.with_fields",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`Expr.struct.with_fields` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7914,6 +7950,24 @@
             "by": "structure"
           },
           "reason": "`polars.exclude` can only be the root of an expression and cannot follow one",
+          "statement": null,
+          "detail": null,
+          "polars": null
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "unsetParameters": []
+    },
+    {
+      "entry": "polars.field",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "`polars.field` can only be the root of an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null

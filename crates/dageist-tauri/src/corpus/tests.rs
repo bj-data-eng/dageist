@@ -491,6 +491,26 @@ const WRITER_RULE: &str = "a rule of a writer refuses a writer, and no report of
 /// replacement and two `Datetime`s of different time zones, for each of which a document is made by
 /// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
+    (
+        "field-stands-in-no-element-body",
+        "no document the corpus plans gives an item of a struct body a body of elements; the grids of the struct bodies hold each cell of it to Polars",
+    ),
+    (
+        "literal-struct-in-a-group-takes-literals",
+        "no document the corpus plans gives a literal `Struct` items in a group or a window; the grids of the struct bodies hold each cell of it to Polars",
+    ),
+    (
+        "struct-body-follows-no-field-of-one-value-in-a-group",
+        "no document the corpus plans gives a struct body in an item of another one in a group or a window; the grids of the struct bodies hold each cell of it to Polars",
+    ),
+    (
+        "struct-body-keeps-its-dtype-over-no-group",
+        "no document the corpus plans gives a struct body in a group; the grids of the struct bodies and `ask.rs` of the harness hold each cell of it to Polars",
+    ),
+    (
+        "struct-of-one-value-takes-operators-in-a-group",
+        "no document the corpus plans gives a struct body in a group; the grids of the struct bodies and `ask.rs` of the harness hold each cell of it to Polars",
+    ),
     ("compression-level-fits-the-compression", WRITER_RULE),
     ("size-in-rows-fits-the-index", WRITER_RULE),
     ("data-page-size-is-unsigned", WRITER_RULE),

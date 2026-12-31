@@ -962,7 +962,9 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ExternalCompressionLevelFitsTheCompression => Some(Rule::FieldIndexIsInTheStruct),
         Rule::FieldIndexIsInTheStruct => Some(Rule::FieldIsOfTheStruct),
         Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
-        Rule::FieldNamesFitTheStruct => Some(Rule::FillNullLimitNeedsADirection),
+        Rule::FieldNamesFitTheStruct => Some(Rule::FieldStandsInAStructBody),
+        Rule::FieldStandsInAStructBody => Some(Rule::FieldStandsInNoElementBody),
+        Rule::FieldStandsInNoElementBody => Some(Rule::FillNullLimitNeedsADirection),
         Rule::FillNullLimitNeedsADirection => Some(Rule::FillNullTakesAValueOrAStrategy),
         Rule::FillNullTakesAValueOrAStrategy => Some(Rule::FilterPredicateIsBoolean),
         Rule::FilterPredicateIsBoolean => Some(Rule::FirstSortedColumnIsInTheTable),
@@ -1000,7 +1002,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::KeyMatchesTheValues => Some(Rule::LineTerminatorEndsARow),
         Rule::LineTerminatorEndsARow => Some(Rule::ListFilterPredicateIsBoolean),
         Rule::ListFilterPredicateIsBoolean => Some(Rule::LiteralBesideValuesInAGroup),
-        Rule::LiteralBesideValuesInAGroup => Some(Rule::LookupListIsTyped),
+        Rule::LiteralBesideValuesInAGroup => Some(Rule::LiteralStructInAGroupTakesLiterals),
+        Rule::LiteralStructInAGroupTakesLiterals => Some(Rule::LookupListIsTyped),
         Rule::LookupListIsTyped => Some(Rule::MatchedColumnCastsToItsDtype),
         Rule::MatchedColumnCastsToItsDtype => Some(Rule::MetadataKeepsArrowSchema),
         Rule::MetadataKeepsArrowSchema => Some(Rule::MetadataKeysAreNamedOnce),
@@ -1060,10 +1063,18 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::EnumFillTakesNoStringLiteral => Some(Rule::SizeInRowsFitsTheIndex),
         Rule::SizeInRowsFitsTheIndex => Some(Rule::StrptimeDtypeIsATime),
         Rule::StrptimeDtypeIsATime => Some(Rule::StructArithmeticNeedsNumbers),
-        Rule::StructArithmeticNeedsNumbers => Some(Rule::StructIsFilledForwardOrBackward),
+        Rule::StructArithmeticNeedsNumbers => {
+            Some(Rule::StructBodyFollowsNoFieldOfOneValueInAGroup)
+        }
+        Rule::StructBodyFollowsNoFieldOfOneValueInAGroup => {
+            Some(Rule::StructBodyKeepsItsDtypeOverNoGroup)
+        }
+        Rule::StructBodyKeepsItsDtypeOverNoGroup => Some(Rule::StructBodyMeetsTheRows),
+        Rule::StructBodyMeetsTheRows => Some(Rule::StructIsFilledForwardOrBackward),
         Rule::StructIsFilledForwardOrBackward => Some(Rule::StructIsNoBoundOfALiteral),
         Rule::StructIsNoBoundOfALiteral => Some(Rule::StructKeyIsNotFilledWithANumber),
-        Rule::StructKeyIsNotFilledWithANumber => Some(Rule::TableColumnsAreInTheSchema),
+        Rule::StructKeyIsNotFilledWithANumber => Some(Rule::StructOfOneValueTakesOperatorsInAGroup),
+        Rule::StructOfOneValueTakesOperatorsInAGroup => Some(Rule::TableColumnsAreInTheSchema),
         Rule::TableColumnsAreInTheSchema => Some(Rule::TemporalFormatNeedsNoQuotes),
         Rule::TemporalFormatNeedsNoQuotes => Some(Rule::TimeFormatIsReadable),
         Rule::TimeFormatIsReadable => Some(Rule::TimeRangeBoundIsNoStruct),

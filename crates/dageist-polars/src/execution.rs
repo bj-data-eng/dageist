@@ -403,6 +403,7 @@ fn run_step_with_schema(
         blind: trace && step.unjudged,
         element: None,
         in_a_body_of_elements: false,
+        struct_body: None,
         given: Vec::new(),
         base: base.clone(),
         path: Vec::new(),
@@ -661,6 +662,9 @@ struct Builder<'a> {
     /// Whether the expression being built is a part of a body over the elements, whether or not
     /// the dtypes are wanted.
     in_a_body_of_elements: bool,
+    /// Where the innermost body around the expression being built is one over the fields of a
+    /// struct, the dtype of that struct, `None` where it is not known.
+    struct_body: Option<Option<DataType>>,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, Dtype)>,
@@ -777,6 +781,10 @@ impl Builder<'_> {
         // A body over the elements is a scope of its own, in which `element` stands in any
         // context.
         if entry.id().as_str() == "polars.element" && self.in_a_body_of_elements {
+            return Ok(());
+        }
+        // A struct body is a scope too, in which `field` stands in any context.
+        if entry.id().as_str() == "polars.field" && self.struct_body.is_some() {
             return Ok(());
         }
         match allowed::rule_forbids(entry, context) {
@@ -1127,6 +1135,8 @@ impl Builder<'_> {
             Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
                 Some(ElementScope::of_the_elements(body, receivers, table))
             }
+            // A struct body gives no element of its own.
+            Body::StructFields => None,
         }
     }
 
@@ -1196,14 +1206,27 @@ impl Builder<'_> {
             // A body is built in its own scope, of the table that it reads, and then the scope
             // around it is that of the calls that follow.
             let outside = body.map(|body| {
+                let in_a_struct = self.struct_body.take();
+                if body == Body::StructFields {
+                    // The scopes of elements around the body stay, and `field` reads the struct.
+                    self.struct_body = Some(match receivers {
+                        [dtype @ DataType::Struct(_)] => Some(dtype.clone()),
+                        _ => None,
+                    });
+                    return (None, in_a_struct);
+                }
                 let scope = self.scope_of_a_body(body, entry, call, receivers);
                 let in_a_list =
                     std::mem::replace(&mut self.in_a_body_of_elements, body.is_over_elements());
-                (std::mem::replace(&mut self.element, scope), in_a_list)
+                let elements = std::mem::replace(&mut self.element, scope);
+                (Some((elements, in_a_list)), in_a_struct)
             });
             let built = self.argument(argument.value());
-            if let Some((scope, in_a_list)) = outside {
-                (self.element, self.in_a_body_of_elements) = (scope, in_a_list);
+            if let Some((elements, in_a_struct)) = outside {
+                if let Some((scope, in_a_list)) = elements {
+                    (self.element, self.in_a_body_of_elements) = (scope, in_a_list);
+                }
+                self.struct_body = in_a_struct;
             }
             if let Some(own) = own {
                 self.probe = own;
@@ -1560,7 +1583,13 @@ impl Builder<'_> {
                 _ => Vec::new(),
             };
         }
-        let (Some(scope), Built::Expr(expr)) = (&self.element, state) else {
+        let Built::Expr(expr) = state else {
+            return Vec::new();
+        };
+        if self.struct_body.is_some() {
+            return self.in_a_struct_body(expr).unwrap_or_default();
+        }
+        let Some(scope) = &self.element else {
             return Vec::new();
         };
         scope.dtypes_of(expr).into_iter().flatten().collect()
@@ -1574,6 +1603,9 @@ impl Builder<'_> {
         };
         match argument {
             Argument::Expression(expr) => {
+                if self.struct_body.is_some() {
+                    return self.in_a_struct_body(expr).unwrap_or_default();
+                }
                 if let Some(dtypes) = self.element.as_ref().and_then(|scope| scope.resolved(expr)) {
                     return dtypes;
                 }
@@ -1605,7 +1637,7 @@ impl Builder<'_> {
             Some(Outer::Aggregate | Outer::Having)
         );
         // A part of a body over the elements is not evaluated on the groups.
-        let in_a_group = in_a_group && !self.in_a_body_of_elements;
+        let in_a_group = in_a_group && !self.in_a_body_of_elements && self.struct_body.is_none();
         let (Some(grouping), Some(probe), true, false) =
             (&self.grouping, &self.probe, in_a_group, from_element)
         else {
@@ -1649,12 +1681,21 @@ impl Builder<'_> {
     /// The dtypes `state`, a part of a body, has over the values of the body's scope, where it
     /// stands in one and Polars resolves it there.
     fn in_the_scope(&self, state: &Built) -> Option<Vec<DataType>> {
-        let scope = self.element.as_ref()?;
         let expr = match state {
             Built::Expr(expr) => expr.clone(),
             Built::Condition(condition) => condition.clone().into_expr().ok()?,
         };
-        scope.resolved(&expr)
+        if self.struct_body.is_some() {
+            return self.in_a_struct_body(&expr);
+        }
+        self.element.as_ref()?.resolved(&expr)
+    }
+
+    /// The dtypes `part`, a part of a struct body, has, where the dtype of the struct is known
+    /// and Polars resolves it.
+    fn in_a_struct_body(&self, part: &Expr) -> Option<Vec<DataType>> {
+        let fields = self.struct_body.as_ref()?.as_ref()?;
+        ElementScope::over_a_struct(self.element.as_ref(), self.probe.as_ref()?, fields, part)
     }
 
     /// The dtype `state` has, when the dtypes are wanted.
@@ -1674,11 +1715,14 @@ impl Builder<'_> {
         };
         // A part of a body is what Polars resolves it to over the values of the body's scope,
         // whatever its root is, where Polars does.
-        if let Some(mut dtypes) = self
-            .element
-            .as_ref()
-            .and_then(|scope| scope.resolved(&expr))
-        {
+        let in_a_body = if self.struct_body.is_some() {
+            self.in_a_struct_body(&expr)
+        } else {
+            self.element
+                .as_ref()
+                .and_then(|scope| scope.resolved(&expr))
+        };
+        if let Some(mut dtypes) = in_a_body {
             return Some(if dtypes.len() == 1 {
                 NativeResolution::Dtype(dtypes.remove(0))
             } else {
@@ -1687,7 +1731,7 @@ impl Builder<'_> {
         }
         // What Polars refuses in the body it refuses at the call that holds it, so no part of the
         // body is refused here, and none is asked on the table alone.
-        if self.in_a_body_of_elements {
+        if self.in_a_body_of_elements || self.struct_body.is_some() {
             return Some(NativeResolution::NoContext);
         }
         let mut frame = probe.clone().select([expr]);

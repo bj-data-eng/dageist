@@ -40,7 +40,7 @@ pub struct Field {
 
 impl Field {
     /// The dtype of the field as a result, `None` where it is not known.
-    fn result_dtype(&self) -> Option<ResultDtype> {
+    pub(crate) fn result_dtype(&self) -> Option<ResultDtype> {
         let result = ResultDtype::of_dtype(self.dtype.clone()?);
         // A dynamic literal takes the dtype of the numeric value it is combined with,
         // which the tables do not say.
@@ -99,7 +99,7 @@ impl Field {
     }
 
     /// Whether the field was made of a numeric literal without an explicit dtype, which stays open.
-    pub(super) const fn is_from_literal_without_dtype(&self) -> bool {
+    pub(crate) const fn is_from_literal_without_dtype(&self) -> bool {
         self.from_literal_without_dtype
     }
 
@@ -675,59 +675,24 @@ pub(super) fn gives(
             },
             None => Gives::Columns(None),
         }),
-        "polars.struct" | "polars.cum_sum_horizontal" => {
-            let made: Option<Vec<Field>> = chosen
-                .struct_arguments
-                .iter()
-                .map(|input| {
-                    input.name.map(|name| {
-                        // A value of no class is written with the dtype that the walk carries, as
-                        // a stored field is.
-                        let mut field = match (input.class, input.dtype) {
-                            (None, Some(dtype)) => Field::of_dtype(name, dtype),
-                            (Some(class), Some(dtype)) if class.holds_categories() => {
-                                Field::of_dtype(name, dtype)
-                            }
-                            _ => Field::of_class(name, input.class),
-                        };
-                        field.from_literal_without_dtype = input.literal_without_dtype;
-                        if let (Some(width), Some(Representative::Array(_))) =
-                            (input.width, input.class)
-                        {
-                            field = field.at_width(width);
-                        }
-                        if let (Some(fields), Some(Representative::Struct)) =
-                            (input.fields, input.class)
-                        {
-                            field.dtype = Some(fields.dtype());
-                            field.fields = Some(fields.clone());
-                        }
-                        field
-                    })
-                })
-                .collect();
-            match made.map(Fields::new) {
-                Some(Ok(fields)) => Ok(Gives::Struct(Some(fields))),
-                Some(Err(error)) => Err(duplicate_field_name(error.name())),
-                // A value whose name the expression does not know, as the columns an unnest writes,
-                // may be named as another is, which Polars refuses; two whose names are known and
-                // alike are refused whatever it is named.
-                None => {
-                    let mut seen: Vec<&str> = Vec::new();
-                    for name in chosen
-                        .struct_arguments
-                        .iter()
-                        .filter_map(|input| input.name)
-                    {
-                        if seen.contains(&name) {
-                            return Err(duplicate_field_name(name));
-                        }
-                        seen.push(name);
-                    }
-                    Ok(Gives::Undecided)
-                }
-            }
-        }
+        "Expr.struct.eval" if follows_a_struct => made_of(chosen),
+        // Each item takes the place of the field of its name, and the others follow the fields.
+        "Expr.struct.with_fields" if follows_a_struct => Ok(match made_of(chosen)? {
+            Gives::Struct(Some(made)) => Gives::Struct(held.and_then(|held| {
+                let mut fields: Vec<Field> = held
+                    .iter()
+                    .map(|field| made.get(field.name()).unwrap_or(field).clone())
+                    .collect();
+                fields.extend(
+                    made.iter()
+                        .filter(|field| held.get(field.name()).is_none())
+                        .cloned(),
+                );
+                Fields::new(fields).ok()
+            })),
+            other => other,
+        }),
+        "polars.struct" | "polars.cum_sum_horizontal" => made_of(chosen),
         "Expr.str.split_exact" => {
             let fields =
                 integer(chosen, "n").and_then(|parts| string_fields(parts.saturating_add(1)));
@@ -891,6 +856,57 @@ fn value_field(name: &str, receiver: Option<Representative>, chosen: &Chosen<'_>
         value = value.at_width(width);
     }
     value
+}
+
+/// The struct that a call makes of the values it is given, each under its name.
+fn made_of(chosen: &Chosen<'_>) -> Result<Gives, Said> {
+    let made: Option<Vec<Field>> = chosen
+        .struct_arguments
+        .iter()
+        .map(|input| {
+            input.name.map(|name| {
+                // A value of no class is written with the dtype that the walk carries, as
+                // a stored field is.
+                let mut field = match (input.class, input.dtype) {
+                    (None, Some(dtype)) => Field::of_dtype(name, dtype),
+                    (Some(class), Some(dtype)) if class.holds_categories() => {
+                        Field::of_dtype(name, dtype)
+                    }
+                    _ => Field::of_class(name, input.class),
+                };
+                field.from_literal_without_dtype = input.literal_without_dtype;
+                if let (Some(width), Some(Representative::Array(_))) = (input.width, input.class) {
+                    field = field.at_width(width);
+                }
+                if let (Some(fields), Some(Representative::Struct)) = (input.fields, input.class) {
+                    field.dtype = Some(fields.dtype());
+                    field.fields = Some(fields.clone());
+                }
+                field
+            })
+        })
+        .collect();
+    match made.map(Fields::new) {
+        Some(Ok(fields)) => Ok(Gives::Struct(Some(fields))),
+        Some(Err(error)) => Err(duplicate_field_name(error.name())),
+        // A value whose name the expression does not know, as the columns an unnest writes,
+        // may be named as another is, which Polars refuses; two whose names are known and
+        // alike are refused whatever it is named.
+        None => {
+            let mut seen: Vec<&str> = Vec::new();
+            for name in chosen
+                .struct_arguments
+                .iter()
+                .filter_map(|input| input.name)
+            {
+                if seen.contains(&name) {
+                    return Err(duplicate_field_name(name));
+                }
+                seen.push(name);
+            }
+            Ok(Gives::Undecided)
+        }
+    }
 }
 
 /// The fields of a struct made from a pattern's capture groups.

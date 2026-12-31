@@ -121,6 +121,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.field"
+    },
+    {
+      "kind": "function",
       "entry": "polars.first"
     },
     {
@@ -825,7 +829,7 @@
     },
     {
       "name": "arg-sort-by-names-its-first-key",
-      "statement": "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and the element has none. Give that expression an `alias`."
+      "statement": "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and neither the element nor a field gives it one. Give that expression an `alias`."
     },
     {
       "name": "asof-by-column-is-not-nested-alone",
@@ -985,7 +989,7 @@
     },
     {
       "name": "cumulative-eval-follows-no-scalar-in-a-group",
-      "statement": "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal or a connected value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`."
+      "statement": "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal, a connected value or a field of a `Struct` of one value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`."
     },
     {
       "name": "cumulative-eval-min-samples-is-unsigned",
@@ -1053,11 +1057,19 @@
     },
     {
       "name": "field-is-of-the-struct",
-      "statement": "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
+      "statement": "`struct.field`, `struct.drop` and `pl.field()` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`."
     },
     {
       "name": "field-names-fit-the-struct",
-      "statement": "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field."
+      "statement": "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct`, the items of `struct.eval` and `struct.with_fields` included, must have distinct names. Give one distinct name per field."
+    },
+    {
+      "name": "field-stands-in-a-struct-body",
+      "statement": "`pl.field()` stands only in an item of `struct.eval` or `struct.with_fields`, whose `Struct` it reads a field of. Read a field elsewhere with `struct.field`."
+    },
+    {
+      "name": "field-stands-in-no-element-body",
+      "statement": "`pl.field()` is not read in a body over elements inside a struct body: Polars gives it the fields of other rows there, or refuses it. Read the field in an item outside that body."
     },
     {
       "name": "fill-null-limit-needs-a-direction",
@@ -1210,6 +1222,10 @@
     {
       "name": "literal-beside-values-in-a-group",
       "statement": "In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column."
+    },
+    {
+      "name": "literal-struct-in-a-group-takes-literals",
+      "statement": "After a literal `Struct` in a group or a window, each item of `struct.eval` or `struct.with_fields` is made of fields, literals and connected values, with arithmetic, comparisons, logic, casts, output names and null tests alone: Polars can panic on another item, or its engines differ. Compute it in a step before."
     },
     {
       "name": "lookup-list-is-typed",
@@ -1444,6 +1460,18 @@
       "statement": "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`."
     },
     {
+      "name": "struct-body-follows-no-field-of-one-value-in-a-group",
+      "statement": "In a group or a window, `struct.eval` and `struct.with_fields` follow no field of a `Struct` that has one value for each group, and no value made of one that Polars does not plan as a scalar: Polars can panic. Apply them before the `Struct` has one value for each group."
+    },
+    {
+      "name": "struct-body-keeps-its-dtype-over-no-group",
+      "statement": "In `agg`, `having`, `pivot`, `rolling`, the time groupings and `Expr.rolling`, and in an `over` inside one of them or inside a body of a list or an array, a `Struct` that is no literal and no aggregation followed by operators alone (arithmetic but `**`, comparisons, logic, casts, output names (`name.keep` apart) and null tests) takes no item of one value for each group, and there, in `rolling`, the time groupings and `Expr.rolling`, such a `Struct` and its items take only columns, fields, `element()`, literals, connected values, `polars.struct`, `struct.field`, struct bodies and those operators: otherwise Polars can give `Null` values in place of the `Struct` over no group. Compute it in a step before."
+    },
+    {
+      "name": "struct-body-meets-the-rows",
+      "statement": "Where the `Struct` may not have one value for each row, no item of `struct.eval` or `struct.with_fields` reads the rows of the table, as a column, `element()`, `len()`, `row_index()`, `arg_sort_by` or a window does: Polars' engines can refuse it or give values that differ. Add the value to the `Struct` first."
+    },
+    {
       "name": "struct-is-filled-forward-or-backward",
       "statement": "`strategy` of `fill_null` on a `Struct` must be `forward` or `backward`. Set `strategy` to one of them, or give a `value`."
     },
@@ -1454,6 +1482,10 @@
     {
       "name": "struct-key-is-not-filled-with-a-number",
       "statement": "An integer or float literal without an explicit dtype, or an expression of such literals, given as `value` of `fill_null` on a `Struct` `group_by` key must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does."
+    },
+    {
+      "name": "struct-of-one-value-takes-operators-in-a-group",
+      "statement": "In a group or a window, each item of `struct.eval` or `struct.with_fields` after a `Struct` of one value for each group is made of fields, literals and aggregations, with arithmetic but `**`, comparisons, logic, casts, output names and null tests alone: on another call Polars can panic or give wrong values. Apply the call before the `Struct` has one value for each group."
     },
     {
       "name": "table-columns-are-in-the-schema",

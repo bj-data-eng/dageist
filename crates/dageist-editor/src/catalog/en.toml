@@ -3757,6 +3757,14 @@ hint = "raise an error for an out-of-bounds index instead of ignoring it"
 name = "element"
 hint = "element being evaluated in an eval or filter expression"
 
+[entries."polars.field"]
+name = "field"
+hint = "field of the Struct in struct.eval or struct.with_fields"
+
+[entries."polars.field".parameters.name]
+name = "name"
+hint = "names of the fields to read"
+
 [entries."polars.union"]
 name = "union"
 hint = "tables put together as concat puts them, with no order of the rows kept"
@@ -5441,6 +5449,30 @@ hint = "Struct field at the index, retrieved as a new column"
 [entries."Expr.struct.__getitem__".parameters.item]
 name = "item"
 hint = "index of the Struct field, counted from the end where negative"
+
+[entries."Expr.struct.eval"]
+name = "struct.eval"
+hint = "fields selected by expressions on the fields of the Struct"
+
+[entries."Expr.struct.eval".parameters.exprs]
+name = "exprs"
+hint = "fields to select, read with field()"
+
+[entries."Expr.struct.eval".parameters.named_exprs]
+name = "named_exprs"
+hint = "more fields to select, each named by its keyword"
+
+[entries."Expr.struct.with_fields"]
+name = "struct.with_fields"
+hint = "Struct with fields added or overwritten"
+
+[entries."Expr.struct.with_fields".parameters.exprs]
+name = "exprs"
+hint = "fields to add, read with field()"
+
+[entries."Expr.struct.with_fields".parameters.named_exprs]
+name = "named_exprs"
+hint = "more fields to add, each named by its keyword"
 
 [entries."Expr.struct.field"]
 name = "struct.field"

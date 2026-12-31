@@ -16,6 +16,9 @@
 //! so the judge takes an aggregation to vary only where the value that it follows does, and `corr`
 //! and `cov` only where an operand does.
 //!
+//! An item of `struct.eval` or `struct.with_fields` makes no body vary, whatever it reads: Polars
+//! computes what such a call gives from the struct that it follows.
+//!
 //! A body is not constant where a part that Polars evaluates reads the element or `len`, or
 //! aggregates, or where the body reads a column. A key that only orders a value is no part of it,
 //! as that of `sort_by` is. Polars rewrites some bodies to a constant, which the judge follows:
@@ -668,29 +671,47 @@ fn reads_a_column(expression: &Expression, aggregated: Aggregated) -> bool {
                 )
     };
     match aggregated {
-        Aggregated::ForEachPart => any_call(expression, &reads),
+        Aggregated::ForEachPart => any_call_outside(expression, &is_an_item, &reads),
         // In a body of `cumulative_eval`, a column that only orders a value or partitions a window
         // makes nothing vary.
-        Aggregated::ForTheColumn => any_call_outside_keys(expression, &reads),
+        Aggregated::ForTheColumn => {
+            let outside = |call: &Call, parameter: &str| {
+                is_an_item(call, parameter)
+                    || is_an_order_key(call, parameter)
+                    || call.entry_id() == "Expr.over"
+                        && matches!(parameter, "partition_by" | "more_exprs")
+            };
+            any_call_outside(expression, &outside, &reads)
+        }
     }
 }
 
-/// [`any_call`], in which the keys that order a value and the partitions of a window are left out.
-fn any_call_outside_keys(expression: &Expression, test: &dyn Fn(&Call, bool) -> bool) -> bool {
+/// Whether `parameter` of `call` holds the items of a struct body. Polars computes what such a call
+/// gives from the struct that it follows, and drops an item that no later call reads, so no column
+/// of an item keeps a body from being constant.
+fn is_an_item(call: &Call, parameter: &str) -> bool {
+    entry(call.entry_id())
+        .and_then(|entry| entry.parameter(parameter))
+        .and_then(crate::Parameter::body)
+        == Some(crate::Body::StructFields)
+}
+
+/// [`any_call`], in which the parameters of a call that `outside` names are left out.
+fn any_call_outside(
+    expression: &Expression,
+    outside: &dyn Fn(&Call, &str) -> bool,
+    test: &dyn Fn(&Call, bool) -> bool,
+) -> bool {
     let holds = |call: &Call, is_the_root: bool| {
         test(call, is_the_root)
             || call.arguments().iter().any(|argument| {
-                let parameter = argument.parameter();
-                if is_an_order_key(call, parameter)
-                    || call.entry_id() == "Expr.over"
-                        && matches!(parameter, "partition_by" | "more_exprs")
-                {
+                if outside(call, argument.parameter()) {
                     return false;
                 }
                 let mut held = Vec::new();
                 expressions(argument.value(), &mut held);
                 held.into_iter()
-                    .any(|expression| any_call_outside_keys(expression, test))
+                    .any(|expression| any_call_outside(expression, outside, test))
             })
     };
     let root = match expression.root() {
