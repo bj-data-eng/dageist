@@ -14,7 +14,7 @@ use dageist_engine_contract::{Dtype, Rule};
 
 use super::categories::{categories_clash, clash_of};
 use super::context::{Context, Nested, Outer};
-use super::dtype::{Representative, ResultDtype};
+use super::dtype::{Representative, ResultDtype, is_of_unknown_categories};
 use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
 use crate::parsing::{
@@ -46,10 +46,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ArrayPlaceIsInTheWidth => {
             "`index` of `arr.get` must be within the width of the `Array`. Use an index within it, or set `null_on_oob=True`."
         }
-        // Polars gives the inner dtype at schema resolution and the integers it stores the values
-        // as at execution.
+        // Polars builds the slice from the Arrow values alone (`unary_kernel` in `array_slice`),
+        // so the column has the dtype that the values are stored as, at every depth, where the
+        // schema says the inner dtype: in the in-memory and the streaming engine, of a table with
+        // no rows too. The rule goes when the Polars that dageist builds keeps the inner dtype
+        // (#831).
         Rule::ArrayCutKeepsItsDtype => {
-            "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype."
+            "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Set `as_array=False`, or cast the inner dtype."
         }
         // Polars panics at execution where it unwraps the failed cast of the Struct to an integer.
         Rule::PlaceIsNotAStruct => {
@@ -3191,32 +3194,53 @@ pub fn width_of_an_array_slice(
     usize::try_from(end - start).ok()
 }
 
-/// The rule that forbids `entry`, with `options` chosen, to slice an array of `receiver` with
-/// `as_array=True`, if one does: where its inner dtype is stored as another dtype, Polars gives the
-/// inner dtype at schema resolution and the dtype it is stored as at execution. The tables hold no
-/// line for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which
-/// the case line shows.
+/// Whether `dtype` is or holds, at any depth, a dtype that Polars stores as another dtype: a
+/// temporal dtype, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. A column that
+/// Polars builds from the stored values alone has the dtype that they are stored as. A dtype that
+/// is not known holds none, so that a rule does not refuse what it does not know.
+fn holds_a_dtype_stored_as_another(dtype: &Dtype) -> bool {
+    match dtype {
+        Dtype::Date
+        | Dtype::Time
+        | Dtype::Datetime(..)
+        | Dtype::Duration(_)
+        | Dtype::Decimal(..)
+        | Dtype::Categorical(_)
+        | Dtype::Enum(_) => true,
+        Dtype::List(inner) | Dtype::Array(inner, _) => holds_a_dtype_stored_as_another(inner),
+        Dtype::Struct(fields) => fields
+            .iter()
+            .any(|field| holds_a_dtype_stored_as_another(field.dtype())),
+        // dageist has no variant of these: Polars' own name says which it is.
+        Dtype::Unclassified { name, .. } => {
+            name == "Map" || name == "Extension" || is_of_unknown_categories(dtype)
+        }
+        _ => false,
+    }
+}
+
+/// The rule that forbids `entry`, with `options` chosen, to follow a value of the dtype
+/// `receiver`, where Polars would give a value of another dtype than its schema says: a slice of an
+/// array with `as_array=True` whose inner dtype is stored as another dtype. The tables hold no line
+/// for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which the
+/// case line shows.
 #[must_use]
-pub fn forbids_an_array_slice_of(
+pub fn forbids_receiver_with_options(
     entry: &str,
     options: &[(&str, &str)],
     receiver: &Dtype,
 ) -> Option<Rule> {
-    if !matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
-        || !options
-            .iter()
-            .any(|(n, w)| *n == "as_array" && *w == "true")
-    {
-        return None;
-    }
-    let Dtype::Array(element, _) = receiver else {
+    let Dtype::Array(inner, _) = receiver else {
         return None;
     };
-    matches!(
-        **element,
-        Dtype::Date | Dtype::Time | Dtype::Datetime(..) | Dtype::Duration(_) | Dtype::Decimal(..)
-    )
-    .then_some(Rule::ArrayCutKeepsItsDtype)
+    let given = |name: &str, word: &str| options.iter().any(|(n, w)| *n == name && *w == word);
+    let rule = match entry {
+        "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice" if given("as_array", "true") => {
+            Rule::ArrayCutKeepsItsDtype
+        }
+        _ => return None,
+    };
+    holds_a_dtype_stored_as_another(inner).then_some(rule)
 }
 
 /// The rule that forbids a key that holds an aggregate beside a column, or a

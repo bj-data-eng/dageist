@@ -2241,6 +2241,21 @@ fn shared_among(lines: Vec<Known<Kind>>) -> Vec<Known<Kind>> {
     lines.into_iter().map(Known::shared).collect()
 }
 
+/// The columns of the arrays of each class whose inner dtype Polars stores as another dtype.
+fn arrays_stored_as_another_dtype() -> [String; 8] {
+    [
+        Inner::Date,
+        Inner::Time,
+        Inner::Datetime,
+        Inner::DatetimeZoned,
+        Inner::Duration,
+        Inner::Decimal,
+        Inner::Categorical,
+        Inner::Enum,
+    ]
+    .map(|inner| column_of(Representative::Array(inner)))
+}
+
 /// The calls that take an index or a count: the first and the last values, a slice, a shift, a
 /// step, an index read and the width of an array.
 const INDEX_AND_COUNT_PARAMETERS: [&str; 5] = ["(n)", "(index)", "(offset)", "(length)", "(width)"];
@@ -2442,13 +2457,15 @@ fn known_values() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("context", ["FilterContinued", "WindowThatJoins"])
-                    .contains_one_of("call", ["as_array true"]),
-                "an array of dates, times, datetimes or durations sliced as an array is sliced in \
-                 a filter's predicate, which only tests it for a null, so that the dtype of its \
-                 rows reaches no column, and in the window of a join, which gives a list of the \
-                 arrays whose dtype is wrong one level down, where the tables count the rows \
-                 against the schema by class and take a list for a list; Polars accepts both and \
-                 the walk refuses the slice wherever it stands",
+                    .contains_one_of("call", ["as_array true"])
+                    .one_of("column", arrays_stored_as_another_dtype()),
+                "an array of a dtype that Polars stores as another dtype, such as one of dates or \
+                 of categories, sliced as an array is sliced in a filter's predicate, which only \
+                 tests it for a null, so that the dtype of its rows reaches no column, and in the \
+                 window of a join, which gives a list of the arrays whose dtype is wrong one \
+                 level down, where the tables count the rows against the schema by class and take \
+                 a list for a list; Polars accepts both and the walk refuses the slice wherever it \
+                 stands",
             )
             .saying("array-cut-keeps-its-dtype"),
         ),
@@ -3038,6 +3055,15 @@ fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says(
     .assert_agree(&known, 5_520);
 }
 
+/// The columns of [`world::arrays_of_nested_values`], whose inner dtype holds no dtype that
+/// Polars stores as another dtype: the walk has no class of them and no rule refuses their slices.
+const KEPT_NESTED_ARRAYS: [&str; 4] = [
+    "Array(List(Int64), 1)",
+    "Array(List(Binary), 1)",
+    "Array(Array(String, 2), 1)",
+    "Array(Struct(x: Int64), 1)",
+];
+
 /// The arrays of a list, an array or a struct, which have no class of the tables, and the slices
 /// of them that make an array: what `array-cut-keeps-its-dtype` reads of an inner dtype at any
 /// depth.
@@ -3050,8 +3076,48 @@ fn nested_arrays() -> Choices<Held> {
     )
 }
 
+/// The slices of the arrays of [`KEPT_NESTED_ARRAYS`], which the walk cannot tell, by what Polars
+/// does of each: it panics where a row holds no array and the slice holds values, and answers
+/// elsewhere.
+fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
+    let kept = || Pattern::new().one_of("column", KEPT_NESTED_ARRAYS.map(world::name_of));
+    let of_values = ["(n)", "(length)"];
+    [
+        Known::new(
+            Kind::Unknown,
+            kept()
+                .one_of("receiver", ["Column", "Scalar"])
+                .contains_one_of("call", of_values),
+            "the walk has no measured class for an array of lists, arrays or structs, and no rule \
+             refuses a slice of one whose inner dtype Polars stores as it is. Polars panics where \
+             a row holds no array and the slice holds values: the null row of the column, and, for \
+             its first value, the null of a table with no rows (#742)",
+        )
+        .saying("Polars Refuses(\"Polars panicked\")"),
+        Known::new(
+            Kind::Unknown,
+            kept()
+                .one_of("receiver", ["Column", "Scalar"])
+                .contains_one_of("call", ["(offset)"]),
+            "the walk has no measured class for an array of lists, arrays or structs, and Polars \
+             answers: a slice from offset 1 of arrays of width 1 holds no value, which a null row \
+             does not stop",
+        )
+        .saying("Polars Accepts"),
+        Known::new(
+            Kind::Unknown,
+            kept().is("receiver", "FirstRow"),
+            "the walk has no measured class for an array of lists, arrays or structs, and Polars \
+             answers: the first row of the column holds an array where the table has rows",
+        )
+        .saying("Polars Accepts"),
+    ]
+}
+
 #[test]
 fn an_array_of_nested_values_sliced_as_an_array_is_what_polars_says() {
+    let mut known = known_slices();
+    known.extend(known_of_the_kept_nested_arrays());
     literal_grid(
         "list-and-array-slices-of-nested-values",
         &[Context::Select],
@@ -3064,7 +3130,7 @@ fn an_array_of_nested_values_sliced_as_an_array_is_what_polars_says() {
         Choices::of("dtype", [("none", None)]),
     )
     .judge(judge_value)
-    .assert_agree(&known_slices(), 100);
+    .assert_agree(&known, 100);
 }
 
 #[test]

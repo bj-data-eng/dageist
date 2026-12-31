@@ -3,14 +3,14 @@
 
 use dageist_catalog::allowed::{
     Context, Outer, Representative, ResultLength, ShiftFill, forbids_argument_of_classes,
-    forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
+    forbids_constants, forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
     rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
-    rule_forbids_a_receiver, rule_refusal, rule_refusal_because,
+    rule_forbids_a_receiver, rule_forbids_a_receiver_as_called, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::binning::{category_slice_length_refused, category_target_refused};
 use dageist_catalog::call::{
-    hist_bin_count_refused, hist_given_refused, hist_list_null_refused, hist_list_type_refused,
-    week_mask_refused,
+    constants, hist_bin_count_refused, hist_given_refused, hist_list_null_refused,
+    hist_list_type_refused, week_mask_refused,
 };
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
@@ -41,6 +41,7 @@ impl Walker<'_> {
             categories: receiver_categories,
             string: receiver_string,
             carried,
+            width,
             alone,
             followed_by_an_aggregation,
             reads_no_column,
@@ -76,6 +77,24 @@ impl Walker<'_> {
             && entry.id().as_str() == "Expr.struct.json_encode"
             && let Some(dtype) = carried
             && let Err(refusal) = rule_forbids_a_receiver(entry, dtype)
+        {
+            return Ok(Some(refusal));
+        }
+        // What an option makes of a value of no class is refused by the dtype that the walk
+        // carries. Polars reads the constants of a slice as it builds it, before the dtype, so
+        // the walk does not apply the dtype rule to a slice whose constants Polars refuses. A
+        // run that reads the dtypes of the values applies it there, before it builds the
+        // constants.
+        if matches!(cur, Cur::Value { dtype: None, .. })
+            && let Some(dtype) = carried
+            && forbids_constants(
+                entry.id().as_str(),
+                &constants(method, entry),
+                &[("as_array", "true")],
+                width,
+            )
+            .is_none()
+            && let Err(refusal) = rule_forbids_a_receiver_as_called(method, dtype)
         {
             return Ok(Some(refusal));
         }

@@ -329,10 +329,11 @@ pub enum Rule {
     /// `null_on_oob`, is within the width of the `Array`: Polars refuses an index out of
     /// bounds, as `get(3)` and `get(-4)` of arrays of width 3, at schema resolution.
     ArrayPlaceIsInTheWidth,
-    /// `arr.head`, `arr.tail` and `arr.slice` of an `Array` whose inner dtype is `Datetime`,
-    /// `Date`, `Time`, `Duration` or `Decimal` do not set `as_array`: Polars gives the `Array` it
-    /// builds that inner dtype at schema resolution, and at execution the integers the values are
-    /// stored as.
+    /// `arr.head`, `arr.tail` and `arr.slice` of an `Array` whose inner dtype is or holds, at any
+    /// depth, a dtype that Polars stores as another dtype (`Date`, `Datetime`, `Duration`, `Time`,
+    /// `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype) do not set `as_array`: Polars
+    /// gives the `Array` it builds that inner dtype at schema resolution, and at execution the
+    /// dtype the values are stored as. Temporary, until Polars keeps the inner dtype (#831).
     ArrayCutKeepsItsDtype,
     /// The index that `get` reads of each `List` or `Array` is an integer, the dtype Polars
     /// casts what it is given to: a `Struct` is the one dtype it panics on, at execution, by an

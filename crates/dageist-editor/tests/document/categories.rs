@@ -883,31 +883,27 @@ fn a_function_that_gathers_arrays_or_lists_holds_the_categories_of_its_values() 
     }
 }
 
-/// Python Polars 2.2.0 plans an array of an `Enum` of the width of the value after `first`, and of
-/// the width of the values that `arr.head` takes with `as_array`, where the tables measured arrays
-/// at the width 2.
+/// Python Polars 2.2.0 plans an array of an `Enum` of the width of the value after `first`, where
+/// the tables measured arrays at the width 2. It plans the width of the values that `arr.head`
+/// takes with `as_array` too, and gives their codes, so that rule refuses the slice.
 #[test]
 fn an_array_of_categories_is_told_at_its_width() {
-    for (method, width) in [
-        (call("Expr.first", json!({})), 3),
-        (
-            call(
-                "Expr.arr.head",
-                json!({ "n": { "expression": {
-                "root": call("polars.lit", json!({ "value": { "integer": 1 } })),
-                "methods": [],
-            } }, "as_array": { "boolean": true } }),
-            ),
-            1,
-        ),
-    ] {
-        let walk = selected(col_call("wide"), vec![method.clone()]);
-        assert_eq!(
-            told_by(&walk, 1),
-            Some(Dtype::Array(Box::new(enumeration()), width)),
-            "{method}"
-        );
-    }
+    let walk = selected(col_call("wide"), vec![call("Expr.first", json!({}))]);
+    assert_eq!(
+        told_by(&walk, 1),
+        Some(Dtype::Array(Box::new(enumeration()), 3))
+    );
+    let sliced = call(
+        "Expr.arr.head",
+        json!({ "n": { "expression": {
+            "root": call("polars.lit", json!({ "value": { "integer": 1 } })),
+            "methods": [],
+        } }, "as_array": { "boolean": true } }),
+    );
+    assert_eq!(
+        rule_after(col_call("wide"), &[sliced]),
+        Some("array-cut-keeps-its-dtype")
+    );
     // `concat_arr` of three values gives an array of three.
     let first = || json!({ "expression": { "root": col_call("e"), "methods": [call("Expr.first", json!({}))] } });
     let gathered = call(

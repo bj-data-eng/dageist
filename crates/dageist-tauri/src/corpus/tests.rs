@@ -727,7 +727,7 @@ const NOT_HELD: &[(&str, &str)] = &[
     ),
     (
         "array-cut-keeps-its-dtype",
-        "no document the corpus plans slices an `Array` of `Date`, `Time`, `Datetime`, `Duration` or `Decimal` with `as_array`, for it gives `as_array` only with literals; the grids of the slices hold each cell of it to Polars",
+        "no document the corpus plans slices an `Array` of a dtype that Polars stores as another dtype with `as_array`, for it gives `as_array` only with literals; the grids of the slices hold each cell of it to Polars",
     ),
     (
         "bound-needs-a-dtype",

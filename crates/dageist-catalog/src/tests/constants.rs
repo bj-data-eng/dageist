@@ -6,7 +6,9 @@ use dageist_engine_contract::{
     TimeZonePolicy, Value,
 };
 
-use crate::allowed::{forbids_an_array_slice_of, forbids_constants, width_of_an_array_slice};
+use crate::allowed::{
+    ResultDtype, forbids_constants, forbids_receiver_with_options, width_of_an_array_slice,
+};
 use crate::call::{Constant, constants};
 use crate::entry;
 use dageist_engine_contract::Rule;
@@ -349,14 +351,19 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         )]))),
         unclassified("Map"),
         unclassified("Extension"),
+        of_unknown_categories(array(Dtype::Categorical(Categories::global()))),
     ] {
         assert_eq!(
-            forbids_an_array_slice_of("Expr.arr.head", &set, &array(element.clone())),
+            forbids_receiver_with_options("Expr.arr.head", &set, &array(element.clone())),
             Some(Rule::ArrayCutKeepsItsDtype),
             "{element:?}"
         );
         assert_eq!(
-            forbids_an_array_slice_of("Expr.arr.head", &[("as_array", "false")], &array(element)),
+            forbids_receiver_with_options(
+                "Expr.arr.head",
+                &[("as_array", "false")],
+                &array(element)
+            ),
             None
         );
     }
@@ -367,6 +374,7 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         Dtype::Float32,
         Dtype::Binary,
         Dtype::Null,
+        unclassified("?"),
         Dtype::List(Box::new(Dtype::Int64)),
         array(Dtype::String),
         Dtype::Struct(vec![
@@ -375,14 +383,26 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         ]),
     ] {
         assert_eq!(
-            forbids_an_array_slice_of("Expr.arr.slice", &set, &array(element)),
+            forbids_receiver_with_options("Expr.arr.slice", &set, &array(element)),
             None
         );
     }
     assert_eq!(
-        forbids_an_array_slice_of("Expr.arr.get", &set, &array(Dtype::Date)),
+        forbids_receiver_with_options("Expr.arr.get", &set, &array(Dtype::Date)),
         None
     );
+}
+
+/// `dtype` as the walk holds it where the categories that it holds are not known.
+fn of_unknown_categories(dtype: Dtype) -> Dtype {
+    ResultDtype::of_dtype(Dtype::Array(Box::new(dtype), 2))
+        .with_unknown_categories()
+        .into_dtype()
+        .and_then(|shape| match shape {
+            Dtype::Array(inner, _) => Some(*inner),
+            _ => None,
+        })
+        .expect("the shape of an array of arrays of categories")
 }
 
 /// A dtype that dageist has no variant of, by the name Polars gives it.

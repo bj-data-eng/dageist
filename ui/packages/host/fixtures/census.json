@@ -817,7 +817,7 @@
     },
     {
       "name": "array-cut-keeps-its-dtype",
-      "statement": "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype."
+      "statement": "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Set `as_array=False`, or cast the inner dtype."
     },
     {
       "name": "arrays-meet-at-one-width",
