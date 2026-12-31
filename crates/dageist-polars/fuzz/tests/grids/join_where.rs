@@ -1581,11 +1581,21 @@ fn parse_of(entry: &Entry) -> Option<(&'static str, [&'static str; 2])> {
         .map(|(_, format, strings)| (*format, *strings))
 }
 
+/// The calls that decode each string or binary value, of which no column of the world holds a
+/// valid one: without `strict` Polars gives a null for such a value in place of its refusal.
+const DECODES: [&str; 2] = ["Expr.bin.decode", "Expr.str.decode"];
+
+/// The calls whose body Polars takes from the elements and not from a column: a body of another
+/// height than the sub-arrays, and a predicate that is no `Boolean`.
+const BODIES_OF_THE_ELEMENTS: [&str; 2] = ["Expr.arr.eval", "Expr.list.filter"];
+
 /// Whether the run gives `parameter` of `entry` an argument in `run_call`: each needed one; the
 /// days of `duration`, whose parts are all optional, and whose call of literals alone Polars folds
-/// into a literal, which a rule refuses; and the format of a call of [`PARSES`] that is given one.
+/// into a literal, which a rule refuses; `strict` of a call of [`DECODES`]; and the format of a
+/// call of [`PARSES`] that is given one.
 fn is_given_by_the_run(entry: &Entry, parameter: &Parameter, run_call: &RunCall) -> bool {
     parameter.is_needed()
+        || (DECODES.contains(&entry.id().as_str()) && parameter.name() == "strict")
         || (entry.id().as_str() == "polars.duration" && parameter.name() == "days")
         || (run_call.parsed && parameter.name() == "format" && parse_of(entry).is_some())
 }
@@ -1594,7 +1604,8 @@ fn is_given_by_the_run(entry: &Entry, parameter: &Parameter, run_call: &RunCall)
 /// literal of [`axes::filler_of`] for what is no expression, for a count, an offset, a length or a
 /// share, which the guards of a size read, and for the patterns a string method matches many of at
 /// once, which are one list for the whole column. A count is `1` where the call takes counts of
-/// one. Values that no filler and no column of the world give: a duration string where the
+/// one, and the body of a call of [`BODIES_OF_THE_ELEMENTS`]. Values that no filler and no column
+/// of the world give: `strict` of `False` for a call of [`DECODES`], a duration string where the
 /// catalogue says the parameter holds one, a JSON path where it says it holds one, two names for
 /// the fields of the world's `Struct`, which Polars takes as many names of as it has fields, the
 /// dtype `Date` of `str.strptime`, whose dtype is temporal, and the format of [`PARSES`].
@@ -1611,6 +1622,9 @@ fn written_by_the_run(
         && parameter.name() == "format"
     {
         return Some(Ok(string(format)));
+    }
+    if DECODES.contains(&entry.id().as_str()) && parameter.name() == "strict" {
+        return Some(Ok(doc::boolean(false)));
     }
     if parameter.is_json_path() {
         return Some(Ok(string("$.a")));
@@ -1637,6 +1651,7 @@ fn written_by_the_run(
         || parameter.role().is_a_count()
         || matches!(parameter.role(), Role::Length | Role::Share)
         || parameter.name() == "offset"
+        || (parameter.body().is_some() && BODIES_OF_THE_ELEMENTS.contains(&entry.id().as_str()))
         || (entry.id().as_str().starts_with("Expr.str.")
             && matches!(parameter.name(), "patterns" | "replace_with"));
     is_literal.then(|| axes::filler_of(entry, parameter, Some(receiver)))
