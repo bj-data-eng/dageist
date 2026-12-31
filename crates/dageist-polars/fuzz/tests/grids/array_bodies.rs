@@ -1828,6 +1828,7 @@ fn known_of_methods_run() -> Vec<Known<Kind>> {
         Known::new(Kind::PolarsRefusesOnly, of(methods), reason).saying(words)
     };
     vec![
+        super::interpolate::known_of_a_refused_array("inner dtype", &of(&["Expr.interpolate"])),
         data(
             &["Expr.dt.add_business_days"],
             "a date of the arrays is no business day, which `add_business_days` refuses: decided \
@@ -1893,10 +1894,9 @@ fn known_of_methods_run() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsPanicked,
-            of(&["Expr.interpolate"]),
-            "the linear `interpolate` of a `Boolean`, or of an `Array` of temporal values or of \
-             categories, gives values of another dtype than its schema says, which Polars cannot \
-             gather (a Polars bug, #292)",
+            of(&["Expr.interpolate"]).is("inner dtype", "Boolean"),
+            "the linear `interpolate` of a `Boolean` gives values of another dtype than its schema \
+             says, which Polars cannot gather (a Polars bug, #292)",
         )
         .saying_one_of(&[
             "cannot build list with different dtypes",

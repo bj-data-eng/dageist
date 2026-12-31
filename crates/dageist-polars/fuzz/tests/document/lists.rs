@@ -1516,15 +1516,88 @@ fn a_call_after_element_is_refused_by_the_dtype_of_the_values_of_a_pivot_that_na
     assert_diff_of_element_is_refused(pivot_of_g(None), &table);
 }
 
+/// The walk tells nothing of `element()` where a pivot takes its values from two columns of two
+/// dtypes. The run holds a slice of it to each of them: an `Array` of dates is not sliced with
+/// `as_array`, which the tables, asked of the dtypes they measured, do not say.
+#[test]
+fn a_slice_of_element_as_an_array_is_refused_by_the_dtype_of_an_array_of_dates() {
+    let integers = column_of(Representative::Array(Inner::Int64));
+    let dates = column_of(Representative::Array(Inner::Date));
+    let slice = call(
+        "Expr.arr.head",
+        json!({ "n": integer_literal(1), "as_array": { "boolean": true } }),
+    );
+    let report = Document::read(
+        &document(vec![pivot_of_g_by(Some(&[&integers, &dates]), slice)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+    .run_on(
+        &inputs(),
+        &working_rows(&frame()),
+        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+            3600,
+        ))),
+    )
+    .expect("the table has a schema");
+    assert_eq!(report.steps()[0].walk().refusal(), None);
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!("not refused: {:?}", report.steps()[0].outcome());
+    };
+    let RunCause::NotAllowed(not_allowed) = refusal.cause() else {
+        panic!("not a rule: {refusal}");
+    };
+    assert_eq!(
+        not_allowed.source(),
+        RefusalSource::Rule(Rule::ArrayCutKeepsItsDtype)
+    );
+}
+
+#[test]
+fn an_interpolate_of_element_is_refused_by_the_dtype_of_an_array_of_dates() {
+    let integers = column_of(Representative::Array(Inner::Int64));
+    let dates = column_of(Representative::Array(Inner::Date));
+    let report = Document::read(
+        &document(vec![pivot_of_g_by(
+            Some(&[&integers, &dates]),
+            call("Expr.interpolate", json!({})),
+        )]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+    .run_on(
+        &inputs(),
+        &working_rows(&frame()),
+        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+            3600,
+        ))),
+    )
+    .expect("the table has a schema");
+    assert_eq!(report.steps()[0].walk().refusal(), None);
+    let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+        panic!("not refused: {:?}", report.steps()[0].outcome());
+    };
+    let RunCause::NotAllowed(not_allowed) = refusal.cause() else {
+        panic!("not a rule: {refusal}");
+    };
+    let RefusalSource::Rule(rule) = not_allowed.source() else {
+        panic!("not a rule: {not_allowed:?}");
+    };
+    assert_eq!(rule.name(), "array-interpolate-keeps-its-dtype");
+}
+
 /// The pivot of `g` by `k` whose aggregate is `element().list.diff().first()`, with `values` where
 /// it names them.
 fn pivot_of_g(values: Option<&[&str]>) -> Value {
+    pivot_of_g_by(values, call("Expr.list.diff", json!({})))
+}
+
+/// The pivot of `g` by `k` whose aggregate is `element().<method>.first()`, with `values` where it
+/// names them.
+fn pivot_of_g_by(values: Option<&[&str]>, method: Value) -> Value {
     let aggregate = expression_from(
         call("polars.element", json!({})),
-        vec![
-            call("Expr.list.diff", json!({})),
-            call("Expr.first", json!({})),
-        ],
+        vec![method, call("Expr.first", json!({}))],
     );
     let mut arguments = json!({
         "on": { "columns": ["g"] },

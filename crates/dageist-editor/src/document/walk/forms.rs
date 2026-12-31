@@ -3,14 +3,14 @@
 
 use dageist_catalog::allowed::{
     Context, Outer, Representative, ResultLength, ShiftFill, forbids_argument_of_classes,
-    forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
+    forbids_constants, forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
     rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
-    rule_forbids_a_receiver, rule_refusal, rule_refusal_because,
+    rule_forbids_a_receiver, rule_forbids_a_receiver_as_called, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::binning::{category_slice_length_refused, category_target_refused};
 use dageist_catalog::call::{
-    hist_bin_count_refused, hist_given_refused, hist_list_null_refused, hist_list_type_refused,
-    week_mask_refused,
+    constants, hist_bin_count_refused, hist_given_refused, hist_list_null_refused,
+    hist_list_type_refused, week_mask_refused,
 };
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
@@ -41,6 +41,7 @@ impl Walker<'_> {
             categories: receiver_categories,
             string: receiver_string,
             carried,
+            width,
             alone,
             followed_by_an_aggregation,
             reads_no_column,
@@ -76,6 +77,24 @@ impl Walker<'_> {
             && entry.id().as_str() == "Expr.struct.json_encode"
             && let Some(dtype) = carried
             && let Err(refusal) = rule_forbids_a_receiver(entry, dtype)
+        {
+            return Ok(Some(refusal));
+        }
+        // What an option makes of a value of no class is refused by the dtype that the walk
+        // carries. Polars reads the constants of a slice as it builds it, before the dtype, so
+        // the walk does not apply the dtype rule to a slice whose constants Polars refuses. A
+        // run that reads the dtypes of the values applies it there, before it builds the
+        // constants.
+        if matches!(cur, Cur::Value { dtype: None, .. })
+            && let Some(dtype) = carried
+            && forbids_constants(
+                entry.id().as_str(),
+                &constants(method, entry),
+                &[("as_array", "true")],
+                width,
+            )
+            .is_none()
+            && let Err(refusal) = rule_forbids_a_receiver_as_called(method, dtype)
         {
             return Ok(Some(refusal));
         }
@@ -248,18 +267,25 @@ impl Walker<'_> {
         if follows_a_dynamic_value && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
-        // A dynamic literal, divided by a null that has no numeric dtype, floor
-        // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
-        // borrows the null as a series of the dtype the dynamic literal falls back to, and panics
-        // where it is none.
-        if matches!(*cur, Cur::Value { .. })
+        // A dynamic literal, floor divided, or with the quotient rounded toward zero, by a value
+        // that Polars casts to no number beside it: a `Null`, a `Categorical`, an `Enum` or a
+        // `Binary`, and a `Boolean` beside a float literal, which it casts beside an integer one.
+        // Polars casts neither operand and panics where its kernel borrows the divisor as a series
+        // of the dtype the dynamic literal falls back to.
+        if let Cur::Value { dtype, .. } = *cur
             && follows_dynamic_in_supertype
             && matches!(method.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
             && arguments.iter().any(|(name, operand)| {
-                name == "other" && operand.known && operand.dtype == Some(Representative::Null)
+                name == "other"
+                    && operand.known
+                    && operand
+                        .dtype
+                        .is_some_and(|divisor| is_no_floor_divisor(divisor, dtype))
             })
         {
-            return Ok(Some(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull)));
+            return Ok(Some(rule_refusal(
+                Rule::OpenNumberFloorDivisorBecomesNumeric,
+            )));
         }
         // A date, a `Datetime`, a `Duration` or a `Time` shifted with a fill that is a numeric
         // literal without an explicit dtype: Polars resolves the shift as the dtype of what it
@@ -365,6 +391,22 @@ impl Walker<'_> {
             return Ok(Some(rule_refusal(Rule::StructKeyIsNotFilledWithANumber)));
         }
         Ok(None)
+    }
+}
+
+/// Whether Polars casts `divisor` to no number beside a dynamic literal of the class `literal`,
+/// where the walk knows it: a `Boolean` is cast beside an integer literal, not beside a float one.
+fn is_no_floor_divisor(divisor: Representative, literal: Option<Representative>) -> bool {
+    match divisor {
+        Representative::Null
+        | Representative::Categorical
+        | Representative::Enum
+        | Representative::Binary => true,
+        Representative::Boolean => matches!(
+            literal,
+            Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
+        ),
+        _ => false,
     }
 }
 

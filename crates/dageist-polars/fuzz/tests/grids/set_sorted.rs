@@ -1346,13 +1346,17 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("step", "interpolate")
                 .one_of("engine", ["streaming", "the one Polars picks"]),
-            "the linear `interpolate` of a table gives the `Boolean` column `f`, and a column of an \
-             `Array` of temporal values or of decimals, as its `Boolean` or physical values under \
-             the schema's dtypes, and the streaming engine, which the one Polars picks may be, \
-             can panic where it reads them, such as beside a null that stands before a value that \
-             is not null; whether it does depends on the count of threads and the rows (#292)",
+            "the linear `interpolate` of a table gives the `Boolean` column `f` as its `Boolean` \
+             values under the `Float64` of the schema, and the streaming engine, which the one \
+             Polars picks may be, can panic where it reads them, such as beside a null that \
+             stands before a value that is not null; whether it does depends on the count of \
+             threads and the rows (#292)",
         )
         .saying("SchemaMismatch"),
+        super::interpolate::known_of_a_refused_array(
+            "column",
+            &Pattern::new().is("step", "interpolate"),
+        ),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1853,5 +1857,9 @@ fn known_of_a_lacking_column() -> Vec<Known<Kind>> {
     ]
     .into_iter()
     .map(|line| line.saying(rule))
+    .chain([super::interpolate::known_of_a_refused_array(
+        "column",
+        &Pattern::new().is("step", "interpolate"),
+    )])
     .collect()
 }

@@ -1545,21 +1545,6 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
         .saying("invalid or out-of-range datetime")
         .shared(),
         Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new()
-                .is("column", "Boolean")
-                .one_of(
-                    "parameter",
-                    ["Expr.floordiv(other)", "Expr.truncdiv(other)"],
-                )
-                .is("order", "the literal first"),
-            "a float floor divided, or divided with the quotient rounded toward zero, by a column \
-             of `Boolean`, which Polars panics on where its kernel borrows the column as a series \
-             of floats, in every cell, which the walk does not refuse yet (#370)",
-        )
-        .saying("cannot get ref Float64 from Boolean")
-        .shared(),
-        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of(
@@ -3237,22 +3222,6 @@ fn known_binary_by_role_at_the_rows() -> Vec<Known<Kind>> {
              the duration literal to String, which it does not support; the walk allows it (#280)",
         )
         .saying("casting from Duration('μs') to String not supported"),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new()
-                .is("column", "Binary")
-                .is("dtype", "none")
-                .is("order", "the literal first")
-                .one_of(
-                    "parameter",
-                    ["Expr.floordiv(other)", "Expr.truncdiv(other)"],
-                ),
-            "a number floor divided, or divided with the quotient rounded toward zero, by a column \
-             of `Binary`, which Polars panics on where its kernel borrows the column as a series \
-             of numbers; the walk cannot tell the dtype of the number beside a `Binary` (#227; a \
-             Polars bug candidate, #292)",
-        )
-        .saying("from Binary"),
     ]
 }
 

@@ -436,7 +436,6 @@ pub fn dageist_catalog::allowed::dtype_name(dtype: &dageist_engine_contract::typ
 pub fn dageist_catalog::allowed::fills_with_a_string(entry: &str, parameter: &str, shift_of_a_list: bool) -> bool
 pub fn dageist_catalog::allowed::forbids(entry: &str, context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_a_folded_function_in_a_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
-pub fn dageist_catalog::allowed::forbids_an_array_slice_of(entry: &str, options: &[(&str, &str)], receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, receiver: &dageist_engine_contract::types::Dtype, argument: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_argument_of_classes(entry: &str, parameter: &str, receiver: dageist_catalog::allowed::Representative, argument: dageist_catalog::allowed::Representative) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_asof_by_dtypes(left: &dageist_engine_contract::types::Dtype, right: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -464,6 +463,7 @@ pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_ca
 pub fn dageist_catalog::allowed::forbids_overlapping_with_leftmost(entry: &str, options: &[(&str, &str)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_per_key_booleans(parameter: &str, of: &str, booleans: &[core::option::Option<bool>], keys: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::forbids_receiver_with_options(entry: &str, options: &[(&str, &str)], receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_reinterpret_given(given: dageist_catalog::allowed::ReinterpretGiven) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_replacement_lists(patterns: dageist_catalog::allowed::StringListLiteral, replacements: dageist_catalog::allowed::StringListLiteral) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -526,6 +526,7 @@ pub fn dageist_catalog::allowed::rule_forbids_a_name_written_twice(name: &str) -
 pub fn dageist_catalog::allowed::rule_forbids_a_parameter_given_more_than_one_value(parameter: &str, given: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_range_that_cannot_be_made(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_receiver(entry: &dageist_catalog::Entry, receiver: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_a_receiver_as_called(method: &dageist_engine_contract::call::Call, receiver: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names(context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_an_item_of_another_count(result_length: dageist_catalog::allowed::ResultLength, count: dageist_catalog::allowed::Count, allow_empty: bool) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_governs(rule: dageist_engine_contract::refusal::Rule, entry: &str, context: dageist_catalog::allowed::Context) -> bool

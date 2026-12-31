@@ -251,6 +251,14 @@ fn arr_eval_without_as_list_takes_a_body_of_the_height_of_a_column_alone() {
         sum_of_the_elements(),
         body(call("polars.len", json!({})), Vec::new()),
         body(col_call("a"), Vec::new()),
+        // `first` of names reads the columns that it names, and not the elements.
+        body(
+            call(
+                "polars.first",
+                json!({ "columns": many(vec![json!({ "columns": ["a"] })]) }),
+            ),
+            Vec::new(),
+        ),
         elements(vec![head(3)]),
         elements(vec![bare("Expr.drop_nulls")]),
         elements(vec![filtered]),

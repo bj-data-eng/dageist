@@ -14,7 +14,7 @@ use dageist_engine_contract::{Dtype, Rule};
 
 use super::categories::{categories_clash, clash_of};
 use super::context::{Context, Nested, Outer};
-use super::dtype::{Representative, ResultDtype};
+use super::dtype::{Representative, ResultDtype, is_of_unknown_categories};
 use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
 use crate::parsing::{
@@ -46,10 +46,24 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ArrayPlaceIsInTheWidth => {
             "`index` of `arr.get` must be within the width of the `Array`. Use an index within it, or set `null_on_oob=True`."
         }
-        // Polars gives the inner dtype at schema resolution and the integers it stores the values
-        // as at execution.
+        // Polars builds the slice from the Arrow values alone (`unary_kernel` in `array_slice`),
+        // so the column has the dtype that the values are stored as, at every depth, where the
+        // schema says the inner dtype: in the in-memory and the streaming engine, of a table with
+        // no rows too. The rule goes when the Polars that dageist builds keeps the inner dtype
+        // (#831).
         Rule::ArrayCutKeepsItsDtype => {
-            "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` of `Date`, `Datetime`, `Duration`, `Time` or `Decimal`. Set `as_array=False`, or cast the inner dtype."
+            "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Set `as_array=False`, or cast the inner dtype."
+        }
+        // Polars' linear kernel gives an `Array` back as it is stored (`to_physical_repr` in
+        // `interpolate_linear`), at every depth, where the schema says the dtype it had. Its
+        // in-memory engine gives that column with no error, of a table with no rows too; its
+        // streaming engine panics where the column holds a null and gives the dtype of the schema
+        // where it holds none. Polars keeps the dtype of an extension dtype that an `Array` holds
+        // with no `List` or `Struct` between, but dageist holds no dtype that such a type is
+        // stored as, so it is refused there too. The rule goes when the Polars that dageist builds
+        // keeps the dtype (#846).
+        Rule::ArrayInterpolateKeepsItsDtype => {
+            "Linear `interpolate`, also as `LazyFrame.interpolate` runs it, does not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Cast the inner dtype, or interpolate other columns only."
         }
         // Polars panics at execution where it unwraps the failed cast of the Struct to an integer.
         Rule::PlaceIsNotAStruct => {
@@ -561,11 +575,16 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::BoundNeedsADtype => {
             "An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column."
         }
-        // Polars divides it through a kernel that borrows the null as a Series of the dtype the
-        // literal falls back to, and panics where that is Null, in the in-memory and the streaming
-        // engine. A null given the dtype Null, or made of such nulls, is such a null too.
-        Rule::OpenNumberIsNotFloorDividedByANull => {
-            "An integer or float literal, or an expression of such literals, divided by a `Null` with `floordiv` or `truncdiv` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or give the null a dtype."
+        // Polars' type coercion finds no dtype for a dynamic literal and a `Null`, a
+        // `Categorical`, an `Enum` or a `Binary`, nor for a float one and a `Boolean`: it casts
+        // neither operand, and the kernel of floor division (`int_div_series`) borrows the divisor
+        // as a Series of the dtype that the literal falls back to, which panics, in the in-memory
+        // and the streaming engine, on a table with rows and on an empty one. A null given the
+        // dtype Null, or made of such nulls, is such a null too. A typed literal beside a
+        // `Categorical`, an `Enum` or a `Binary` is refused at schema resolution. The `Boolean`
+        // divisor of a float literal goes when the Polars that dageist builds casts it (#723).
+        Rule::OpenNumberFloorDivisorBecomesNumeric => {
+            "`floordiv` and `truncdiv` of an integer or float literal without an explicit dtype, or of an expression of such literals, take no `Null`, `Categorical`, `Enum` or `Binary` divisor, and a float literal takes no `Boolean` one. Use a numeric divisor; for a `Null` or a `Boolean` divisor, you can also give the literal that you divide an explicit dtype, as `pl.lit(1, dtype=pl.Int64)` does."
         }
         // At schema resolution Polars gives the shift the shifted dtype and builds the fill as
         // another; the streaming engine panics where it reads the fill, in some contexts only, so
@@ -1270,6 +1289,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
+        | Rule::ArrayInterpolateKeepsItsDtype
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::MomentsShareAZone
@@ -1331,7 +1351,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::StructIsNoBoundOfALiteral
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
-        | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::OpenNumberFloorDivisorBecomesNumeric
         | Rule::ReinterpretTakesSignedOrADtype
         | Rule::OpenNumberIsNotReinterpreted
         | Rule::OneColumnIsNeeded
@@ -3191,32 +3211,56 @@ pub fn width_of_an_array_slice(
     usize::try_from(end - start).ok()
 }
 
-/// The rule that forbids `entry`, with `options` chosen, to slice an array of `receiver` with
-/// `as_array=True`, if one does: where its inner dtype is stored as another dtype, Polars gives the
-/// inner dtype at schema resolution and the dtype it is stored as at execution. The tables hold no
-/// line for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which
-/// the case line shows.
+/// Whether `dtype` is or holds, at any depth, a dtype that Polars stores as another dtype: a
+/// temporal dtype, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. A column that
+/// Polars builds from the stored values alone has the dtype that they are stored as. A dtype that
+/// is not known holds none, so that a rule does not refuse what it does not know.
+fn holds_a_dtype_stored_as_another(dtype: &Dtype) -> bool {
+    match dtype {
+        Dtype::Date
+        | Dtype::Time
+        | Dtype::Datetime(..)
+        | Dtype::Duration(_)
+        | Dtype::Decimal(..)
+        | Dtype::Categorical(_)
+        | Dtype::Enum(_) => true,
+        Dtype::List(inner) | Dtype::Array(inner, _) => holds_a_dtype_stored_as_another(inner),
+        Dtype::Struct(fields) => fields
+            .iter()
+            .any(|field| holds_a_dtype_stored_as_another(field.dtype())),
+        // dageist has no variant of these: Polars' own name says which it is.
+        Dtype::Unclassified { name, .. } => {
+            name == "Map" || name == "Extension" || is_of_unknown_categories(dtype)
+        }
+        _ => false,
+    }
+}
+
+/// The rule that forbids `entry`, with `options` chosen, to follow a value of the dtype
+/// `receiver`, where Polars would give a value of another dtype than its schema says: a slice of an
+/// array with `as_array=True`, or a linear `interpolate` of an array, whose inner dtype is stored
+/// as another dtype. The tables hold no line for `as_array` and none for the inner dtypes of an
+/// array that `interpolate` follows. The refusal is the rule alone: the dtype at fault is the
+/// receiver's, which the case line shows.
 #[must_use]
-pub fn forbids_an_array_slice_of(
+pub fn forbids_receiver_with_options(
     entry: &str,
     options: &[(&str, &str)],
     receiver: &Dtype,
 ) -> Option<Rule> {
-    if !matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
-        || !options
-            .iter()
-            .any(|(n, w)| *n == "as_array" && *w == "true")
-    {
-        return None;
-    }
-    let Dtype::Array(element, _) = receiver else {
+    let Dtype::Array(inner, _) = receiver else {
         return None;
     };
-    matches!(
-        **element,
-        Dtype::Date | Dtype::Time | Dtype::Datetime(..) | Dtype::Duration(_) | Dtype::Decimal(..)
-    )
-    .then_some(Rule::ArrayCutKeepsItsDtype)
+    let given = |name: &str, word: &str| options.iter().any(|(n, w)| *n == name && *w == word);
+    let rule = match entry {
+        "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice" if given("as_array", "true") => {
+            Rule::ArrayCutKeepsItsDtype
+        }
+        // `linear` is the method where none is given.
+        "Expr.interpolate" if !given("method", "nearest") => Rule::ArrayInterpolateKeepsItsDtype,
+        _ => return None,
+    };
+    holds_a_dtype_stored_as_another(inner).then_some(rule)
 }
 
 /// The rule that forbids a key that holds an aggregate beside a column, or a
@@ -3388,7 +3432,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::StructIsNoBoundOfALiteral
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
-        | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::OpenNumberFloorDivisorBecomesNumeric
         | Rule::ReinterpretTakesSignedOrADtype
         | Rule::OpenNumberIsNotReinterpreted
         | Rule::AngleIsNotOfAStruct
@@ -3413,6 +3457,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
+        | Rule::ArrayInterpolateKeepsItsDtype
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::PatternIsValid

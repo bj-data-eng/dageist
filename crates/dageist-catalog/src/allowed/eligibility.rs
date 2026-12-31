@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use dageist_engine_contract::{Dtype, Refusal, RefusalSource, Rule, Stage};
+use dageist_engine_contract::{Call, Dtype, Refusal, RefusalSource, Rule, Stage, Value};
 
 use crate::{self as catalog, DefaultValue, Entry, Kind};
 
@@ -279,6 +279,33 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 /// The rule that forbids it, alone: the dtype at fault is the receiver's, which the case shows.
 pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
     match rules::forbids_receiver(entry.id().as_str(), receiver) {
+        Some(rule) => Err(rule_refusal(rule)),
+        None => Ok(()),
+    }
+}
+
+/// The refusal of a rule that forbids the call `method`, by the options it sets, to follow a
+/// value of the dtype `receiver`, if one does, without the tables, as
+/// [`forbids_receiver_with_options`](rules::forbids_receiver_with_options) does of a call that the
+/// tables are asked of.
+///
+/// # Errors
+/// The rule that forbids it, alone: the dtype at fault is the receiver's, which the case shows.
+pub fn rule_forbids_a_receiver_as_called(method: &Call, receiver: &Dtype) -> Result<(), Refusal> {
+    let options: Vec<(&str, &str)> = method
+        .arguments()
+        .iter()
+        .filter_map(|given| {
+            let word = match given.value() {
+                Value::Boolean(Some(true)) => "true",
+                Value::Boolean(Some(false)) => "false",
+                Value::Choice(word) => word.as_str(),
+                _ => return None,
+            };
+            Some((given.parameter(), word))
+        })
+        .collect();
+    match rules::forbids_receiver_with_options(method.entry_id(), &options, receiver) {
         Some(rule) => Err(rule_refusal(rule)),
         None => Ok(()),
     }

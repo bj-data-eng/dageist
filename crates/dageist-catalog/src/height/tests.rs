@@ -95,6 +95,10 @@ fn a_column_is_one_value_and_an_element_as_many_as_the_elements() {
     // An `exclude` after it reads the column instead.
     let excluded = then(&first, call("Expr.exclude", vec![]));
     assert_eq!(height(&excluded), Height::Scalar);
+    // `first` of names is no element: it is one value of each column that it names.
+    let named = Value::List(vec![Value::Columns(vec!["n".to_owned()])]);
+    let first_of_names = expression(call("polars.first", vec![("columns", named)]), vec![]);
+    assert_eq!(height(&first_of_names), Height::Scalar);
     let last = expression(call("polars.last", vec![]), vec![]);
     assert_eq!(height(&last), Height::Scalar);
     let listed = Expression::from_parts(Root::Input("list".to_owned()), vec![]);

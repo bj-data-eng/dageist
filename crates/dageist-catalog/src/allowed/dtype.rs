@@ -520,6 +520,11 @@ fn unknown_categories() -> Dtype {
     }
 }
 
+/// Whether `dtype` stands for a `Categorical` or an `Enum` whose categories the walk does not know.
+pub(super) fn is_of_unknown_categories(dtype: &Dtype) -> bool {
+    *dtype == unknown_categories()
+}
+
 /// `dtype` with [`unknown_categories`] in the place of every `Categorical` and `Enum` it holds.
 fn without_categories(dtype: &Dtype) -> Dtype {
     match dtype {

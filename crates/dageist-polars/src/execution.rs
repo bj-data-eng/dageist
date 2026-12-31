@@ -1472,6 +1472,8 @@ impl Builder<'_> {
                 } else {
                     allowed::rule_forbids_a_receiver(method_entry, receiver)
                 };
+                let judged = judged
+                    .and_then(|()| allowed::rule_forbids_a_receiver_as_called(method, receiver));
                 let refused = judged.and_then(|()| {
                     if self.blind {
                         allowed::refuse_a_receiver_not_judged(method_entry, receiver)

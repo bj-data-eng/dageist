@@ -393,14 +393,21 @@ fn given(call: &Call, aggregated: Aggregated) -> Vec<(&str, Seen<'_>)> {
     found
 }
 
-/// The names that `call` gives for `parameter` and the parameters after it that take names.
-fn names(call: &Call) -> impl Iterator<Item = &str> {
-    call.arguments()
-        .iter()
-        .flat_map(|argument| match argument.value() {
-            Value::Columns(names) => names.iter().map(String::as_str).collect(),
-            _ => Vec::new(),
-        })
+/// The names of columns that `call` is given, at any depth of its lists: `first`, `last` and `all`
+/// take theirs in a list, as `col` takes those after its first.
+pub(crate) fn names(call: &Call) -> Vec<&str> {
+    fn held<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+        match value {
+            Value::Columns(names) => found.extend(names.iter().map(String::as_str)),
+            Value::List(items) => items.iter().for_each(|item| held(item, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for argument in call.arguments() {
+        held(argument.value(), &mut found);
+    }
+    found
 }
 
 /// Whether the root `call` is the element of a body: `element()`, `first()`, `nth(0)` or
@@ -408,12 +415,12 @@ fn names(call: &Call) -> impl Iterator<Item = &str> {
 pub(crate) fn is_the_element(call: &Call) -> bool {
     match call.entry_id() {
         "polars.element" => true,
-        "polars.first" => names(call).next().is_none(),
+        "polars.first" => names(call).is_empty(),
         "polars.nth" => matches!(
             call.argument("indices"),
             Some(Value::List(items)) if matches!(items.as_slice(), [Value::Integer(0)])
         ),
-        "polars.col" => names(call).eq([""]),
+        "polars.col" => names(call) == [""],
         _ => false,
     }
 }
@@ -744,7 +751,7 @@ fn may_leave_no_column(expression: &Expression) -> bool {
                 )
         }
         // Several names are several columns, each of which Polars finds or refuses.
-        "polars.col" => names(call).next().is_none() || names(call).any(pattern),
+        "polars.col" => names(call).is_empty() || names(call).into_iter().any(pattern),
         "Expr.struct.field" => {
             call.argument("more_names").is_some()
                 || !matches!(
@@ -752,7 +759,7 @@ fn may_leave_no_column(expression: &Expression) -> bool {
                     Some(Value::Field(name)) if !pattern(name)
                 )
         }
-        _ => names(call).any(pattern),
+        _ => names(call).into_iter().any(pattern),
     })
 }
 

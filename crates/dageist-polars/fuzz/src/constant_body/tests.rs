@@ -1220,8 +1220,18 @@ fn a_scalar_before_cumulative_eval_is_held_back_in_a_group() {
             ],
         )
     };
+    // `first` and `last` of names give one value of each column that they name, as a document
+    // writes them: the names in a list.
+    let of_names = |entry: &str| {
+        call(
+            entry,
+            json!({ "columns": many(vec![named_columns(&["k"])]) }),
+        )
+    };
     let scalars = [
         ("first()", followed(k(), vec![method("Expr.first")])),
+        ("first('k')", followed(of_names("polars.first"), Vec::new())),
+        ("last('k')", followed(of_names("polars.last"), Vec::new())),
         (
             "sum().head(2)",
             followed(k(), vec![method("Expr.sum"), method("Expr.head")]),
@@ -1276,6 +1286,10 @@ fn a_scalar_before_cumulative_eval_is_held_back_in_a_group() {
     assert!(held(&selecting(of_a_row)), "a column in a body");
     let given = [
         ("a column", followed(k(), Vec::new())),
+        (
+            "the first column of the table",
+            followed(call("polars.first", json!({})), Vec::new()),
+        ),
         ("a running sum", followed(k(), vec![method("Expr.cum_sum")])),
         ("first() over k", {
             followed(

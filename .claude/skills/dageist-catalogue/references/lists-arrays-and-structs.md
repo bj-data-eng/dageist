@@ -155,6 +155,7 @@ rules apply to lists and arrays:
 | `arrays-meet-at-one-width` | Arrays of two widths in arithmetic, `arr.dot` and `list.concat` |
 | `flat-number-is-no-list` | A numeric literal without an explicit dtype where a list or an array is needed |
 | `array-cut-is-of-a-constant`, `array-cut-keeps-its-dtype` | The offset and length of `arr.head`, `arr.tail` and `arr.slice` with `as_array` |
+| `array-interpolate-keeps-its-dtype` | A linear `interpolate` of an `Array`, as `Expr.interpolate` and `LazyFrame.interpolate` run it |
 | `array-place-is-in-the-width`, `place-is-not-a-struct` | The index that `get` reads |
 | `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-element-body`, `arg-sort-by-names-its-first-key` | `element()` and the bodies of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` and `cumulative_eval` |
 | `array-eval-body-is-length-preserving` | A body of `arr.eval` without `as_list` whose [planned height](../../../../crates/dageist-catalog/src/height.rs) is not that of a column |

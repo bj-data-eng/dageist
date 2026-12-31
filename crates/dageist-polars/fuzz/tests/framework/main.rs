@@ -12,9 +12,7 @@ use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
 use dageist_polars_fuzz::contexts;
-use dageist_polars_fuzz::doc::{
-    call, column_then, expression_from, float_literal, integer_literal, many, then,
-};
+use dageist_polars_fuzz::doc::{call, column_then, expression_from, integer_literal, many, then};
 use dageist_polars_fuzz::files::{Contents, Folder};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -643,16 +641,18 @@ fn a_cell_that_panics_polars() -> Result<Case, String> {
     )
 }
 
-/// A step that makes Polars panic whatever the values are: a float floor divided by a `Boolean`
-/// column, whose kernel borrows the column as a series of floats. Polars turns the panic into an
-/// error on a thread of its own, so it reads as a refusal at execution.
+/// A step that makes Polars panic whatever the values are: `interpolate` with `nearest` of a null
+/// `Boolean` literal, which reads no value of the table and of which Polars has no kernel (a Polars
+/// bug, #292). The walk allows it. In the streaming engine, which Polars picks for this query,
+/// Polars raises the panic on a thread of its own, catches it there and raises it again on the
+/// thread that asked.
 fn a_step_that_panics_polars() -> Result<Case, String> {
-    let column = World::get().column("Boolean");
+    let null = literals::null_of(Representative::Boolean).expect("a null of `Boolean`");
     Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![then(
-            float_literal(2.5),
-            vec![call("Expr.floordiv", json!({ "other": column_then(&column.name, vec![]) }))],
+            null.expression(),
+            vec![call("Expr.interpolate", json!({ "method": { "choice": "nearest" } }))],
         )]) }),
         World::get().of(&["Boolean"]),
         Connections::new(),
@@ -667,9 +667,7 @@ fn a_panic_polars_catches_on_a_thread_of_its_own_is_the_outcome_polars_panicked_
     let outcome = judged.outcome();
     assert_eq!(outcome.kind().words(), "Polars panicked", "{outcome:?}");
     assert!(
-        outcome
-            .said()
-            .contains("cannot get ref Float64 from Boolean"),
+        outcome.said().contains("not implemented for Boolean"),
         "the words say what Polars panicked on: {}",
         outcome.said()
     );

@@ -71,7 +71,7 @@ const UNANSWERED: [(&str, &str); 2] = [
 ];
 
 /// Where a call has no case that the walk accepts, with the reason.
-const REFUSED_THROUGHOUT: [(&str, &str, &str); 5] = [
+const REFUSED_THROUGHOUT: [(&str, &str, &str); 6] = [
     (
         "agg",
         "polars.element",
@@ -97,6 +97,12 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 5] = [
         "polars.element",
         "`element` stands in the aggregate of a `pivot` alone",
     ),
+    (
+        "step",
+        "LazyFrame.interpolate",
+        "it runs over every column, and the table of the cases holds arrays of categories, which \
+         `array-interpolate-keeps-its-dtype` refuses",
+    ),
 ];
 
 /// What refuses a case at its start: a table that records a refusal of Polars, or a rule. Each
@@ -104,12 +110,14 @@ const REFUSED_THROUGHOUT: [(&str, &str, &str); 5] = [
 /// give every column and every choice, so that some give what each refuses. A refused call gives
 /// no value for statement 2, and statement 1 is held of its walk. A form of a document that the
 /// walk refuses is not listed here: it fails the test.
-const REFUSALS: [&str; 63] = [
+const REFUSALS: [&str; 65] = [
     "Polars at rows",
     "Polars at schema",
     "aggregated-body-is-no-constant",
     "angle-is-not-of-a-struct",
     "array-cut-is-of-a-constant",
+    "array-cut-keeps-its-dtype",
+    "array-interpolate-keeps-its-dtype",
     "array-eval-body-is-length-preserving",
     "array-width-is-a-literal",
     "arrays-meet-at-one-width",

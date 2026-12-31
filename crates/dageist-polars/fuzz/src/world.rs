@@ -246,6 +246,101 @@ fn nested_values(dtype: &DataType, name: &str) -> Option<Series> {
         .ok()
 }
 
+/// The labels of [`arrays_of_nested_values`] whose inner dtype holds no dtype that Polars stores as
+/// another dtype: no rule refuses a call of them for the dtype it would lose.
+pub const KEPT_NESTED_ARRAYS: [&str; 4] = [
+    "Array(List(Int64), 1)",
+    "Array(List(Binary), 1)",
+    "Array(Array(String, 2), 1)",
+    "Array(Struct(x: Int64), 1)",
+];
+
+/// The arrays of one list, array or struct each, which have no class of the tables: every dtype
+/// that Polars stores as another dtype stands in one of them, behind a list, an array and a field,
+/// and each way of nesting also holds a dtype that Polars stores as it is. A row holds one such
+/// value, a null or another. No column of the world is one of them, so a grid that asks of them
+/// adds them to its own table.
+///
+/// # Panics
+///
+/// Where Polars does not build one of them, which is a fault of the list.
+#[must_use]
+pub fn arrays_of_nested_values() -> Vec<(String, Series)> {
+    let scalar = |inner: Inner| values_of(inner.class(), "x").expect("a column of the element");
+    let list = |inner: Inner| {
+        values_of(Representative::List(inner), "x").expect("a column of lists of the element")
+    };
+    let array = |inner: Inner| {
+        values_of(Representative::Array(inner), "x").expect("a column of arrays of the element")
+    };
+    let structure = |inner: Inner| {
+        StructChunked::from_series("x".into(), 3, [scalar(inner)].iter())
+            .expect("a struct of one field")
+            .into_series()
+    };
+    // The first row of `values`, a null and its third row, each as a list of one value.
+    let one_of_each_row = |values: &Series| {
+        ListChunked::from_iter([
+            Some(values.slice((0_usize, 1))),
+            None,
+            Some(values.slice((2_usize, 1))),
+        ])
+        .into_series()
+    };
+    let map = |values: Series| {
+        values
+            .cast(&DataType::Map(
+                Box::new(DataType::String),
+                Box::new(DataType::Int64),
+            ))
+            .expect("a list of entries cast to a map")
+    };
+    let entries = StructChunked::from_series(
+        "".into(),
+        3,
+        [
+            Series::new("key".into(), ["a", "b", "c"]),
+            Series::new("value".into(), [1_i64, 2, 3]),
+        ]
+        .iter(),
+    )
+    .expect("the entries of a map")
+    .into_series();
+    [
+        ("Array(List(Date), 1)", list(Inner::Date)),
+        ("Array(List(Categorical), 1)", list(Inner::Categorical)),
+        ("Array(Array(Enum, 2), 1)", array(Inner::Enum)),
+        ("Array(Array(Decimal(10, 2), 2), 1)", array(Inner::Decimal)),
+        ("Array(Struct(x: Time), 1)", structure(Inner::Time)),
+        (
+            "Array(Struct(x: Categorical), 1)",
+            structure(Inner::Categorical),
+        ),
+        (
+            "Array(List(Struct(x: Duration(us))), 1)",
+            one_of_each_row(&structure(Inner::Duration)),
+        ),
+        (
+            "Array(Map(String, Int64), 1)",
+            map(one_of_each_row(&entries)),
+        ),
+        ("Array(List(Int64), 1)", list(Inner::Int64)),
+        ("Array(List(Binary), 1)", list(Inner::Binary)),
+        ("Array(Array(String, 2), 1)", array(Inner::String)),
+        ("Array(Struct(x: Int64), 1)", structure(Inner::Int64)),
+    ]
+    .into_iter()
+    .map(|(label, held)| {
+        let dtype = DataType::Array(Box::new(held.dtype().clone()), 1);
+        let column = one_of_each_row(&held)
+            .cast(&dtype)
+            .expect("lists of one value cast to arrays of one")
+            .with_name(name_of(label).into());
+        (label.to_owned(), column)
+    })
+    .collect()
+}
+
 /// The columns besides those of the classes, which group, key and test: `k`, strings with a repeat;
 /// `n`, integers with a repeat; `m`, integers all different; `f`, Booleans with a null.
 const HELPERS: [&str; 4] = ["k", "n", "m", "f"];

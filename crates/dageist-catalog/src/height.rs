@@ -130,9 +130,8 @@ fn of_expression(
 
 /// The height of the root call `call`.
 fn of_the_root(call: &Call, columns: Columns, is_a_list: &dyn Fn(&str) -> bool) -> Height {
-    // `first`, `last` and `all` of names give one value of each column that they name, before a
-    // struct body. The judge of the bodies of lists takes such a `first` for the element.
-    if columns != Columns::Row && reads_one_value_of_each_named_column(call) {
+    // `first`, `last` and `all` of names give one value of each column that they name.
+    if reads_one_value_of_each_named_column(call) {
         return Height::Scalar;
     }
     if crate::constant_body::is_the_element(call) && columns != Columns::Table {

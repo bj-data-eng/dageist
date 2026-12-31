@@ -329,11 +329,19 @@ pub enum Rule {
     /// `null_on_oob`, is within the width of the `Array`: Polars refuses an index out of
     /// bounds, as `get(3)` and `get(-4)` of arrays of width 3, at schema resolution.
     ArrayPlaceIsInTheWidth,
-    /// `arr.head`, `arr.tail` and `arr.slice` of an `Array` whose inner dtype is `Datetime`,
-    /// `Date`, `Time`, `Duration` or `Decimal` do not set `as_array`: Polars gives the `Array` it
-    /// builds that inner dtype at schema resolution, and at execution the integers the values are
-    /// stored as.
+    /// `arr.head`, `arr.tail` and `arr.slice` of an `Array` whose inner dtype is or holds, at any
+    /// depth, a dtype that Polars stores as another dtype (`Date`, `Datetime`, `Duration`, `Time`,
+    /// `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype) do not set `as_array`: Polars
+    /// gives the `Array` it builds that inner dtype at schema resolution, and at execution the
+    /// dtype the values are stored as. Temporary, until Polars keeps the inner dtype (#831).
     ArrayCutKeepsItsDtype,
+    /// The linear `interpolate`, which a call with no `method` and `LazyFrame.interpolate` run,
+    /// does not take an `Array` whose inner dtype is or holds, at any depth, a dtype that Polars
+    /// stores as another dtype (`Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`,
+    /// `Enum`, `Map` or an extension dtype): Polars gives the values as they are stored under the
+    /// dtype of its schema. Its in-memory engine gives them with no error, and its streaming
+    /// engine panics where the column holds a null. Temporary, until Polars keeps the dtype (#846).
+    ArrayInterpolateKeepsItsDtype,
     /// The index that `get` reads of each `List` or `Array` is an integer, the dtype Polars
     /// casts what it is given to: a `Struct` is the one dtype it panics on, at execution, by an
     /// unwrap of the cast that failed.
@@ -798,14 +806,15 @@ pub enum Rule {
     /// zeros through a formatting width of 16 bits, and panics where the padding is wider than
     /// 65,535 characters, in every build.
     ZfillWidthFits,
-    /// A numeric literal without an explicit dtype, or an expression that keeps it dynamic, is not
-    /// divided by a null with `floordiv` or `truncdiv`, whether the null is a literal without an
-    /// explicit dtype, given the dtype `Null` or built of such nulls: Polars divides it through a
-    /// kernel that borrows the null as a `Series` of the dtype the dynamic literal falls back to,
-    /// and panics where that is `Null`, in the in-memory and the streaming engine. Divide a value
-    /// of a resolved dtype, which the sum of a dynamic literal is, a column or an aggregation, or
-    /// give the null a dtype.
-    OpenNumberIsNotFloorDividedByANull,
+    /// `floordiv` and `truncdiv` of a numeric literal without an explicit dtype, or of an
+    /// expression that keeps it dynamic, take no `Null`, `Categorical`, `Enum` or `Binary` divisor,
+    /// and a float literal takes no `Boolean` one: Polars finds no dtype for both operands of these
+    /// pairs, casts neither, and divides through a kernel that borrows the divisor as a `Series` of
+    /// the dtype the dynamic literal falls back to, which panics in the in-memory and the streaming
+    /// engine. Divide by a numeric value; for a `Null` or a `Boolean` divisor, the literal that is
+    /// divided can also take an explicit dtype. The refusal of a `Boolean` is temporary, until
+    /// Polars casts it beside a float literal (#723).
+    OpenNumberFloorDivisorBecomesNumeric,
     /// A `Date`, a `Datetime`, a `Duration` or a `Time` is not shifted with `shift` and filled with
     /// a numeric literal without an explicit dtype, or an expression that keeps it dynamic, in any
     /// context: Polars resolves the shift as the dtype of the expression it shifts, builds the fill
@@ -1296,7 +1305,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 206] = [
+    pub const ALL: [Self; 207] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1306,6 +1315,7 @@ impl Rule {
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
+        Self::ArrayInterpolateKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::ArrayWidthIsALiteral,
         Self::ArgSortByNamesItsFirstKey,
@@ -1422,7 +1432,7 @@ impl Rule {
         Self::NullValueNeedsNoQuotes,
         Self::OneColumnIsNeeded,
         Self::OneOrZeroFitsTheDtype,
-        Self::OpenNumberIsNotFloorDividedByANull,
+        Self::OpenNumberFloorDivisorBecomesNumeric,
         Self::OpenNumberIsNotReinterpreted,
         Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
@@ -1547,6 +1557,7 @@ impl Rule {
             Self::ArrayCutIsOfAConstant => "array-cut-is-of-a-constant",
             Self::ArrayPlaceIsInTheWidth => "array-place-is-in-the-width",
             Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",
+            Self::ArrayInterpolateKeepsItsDtype => "array-interpolate-keeps-its-dtype",
             Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
             Self::AsofByColumnIsNotNestedAlone => "asof-by-column-is-not-nested-alone",
@@ -1724,8 +1735,8 @@ impl Rule {
             Self::StructKeyIsNotFilledWithANumber => "struct-key-is-not-filled-with-a-number",
             Self::StructIsNoBoundOfALiteral => "struct-is-no-bound-of-a-literal",
             Self::MomentIsNotShiftedInAnOpenNumber => "moment-is-not-shifted-in-an-open-number",
-            Self::OpenNumberIsNotFloorDividedByANull => {
-                "open-number-is-not-floor-divided-by-a-null"
+            Self::OpenNumberFloorDivisorBecomesNumeric => {
+                "open-number-floor-divisor-becomes-numeric"
             }
             Self::ReinterpretTakesSignedOrADtype => "reinterpret-takes-signed-or-a-dtype",
             Self::OpenNumberIsNotReinterpreted => "open-number-is-not-reinterpreted",
