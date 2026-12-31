@@ -1050,3 +1050,26 @@ fn a_key_that_orders_a_value_is_no_part_of_it() {
         ],
     );
 }
+
+#[test]
+fn an_item_of_a_struct_body_makes_no_body_vary() {
+    let in_a_struct = |receiver: Expression, item: Expression| {
+        then(
+            receiver,
+            "Expr.struct.eval",
+            vec![("exprs", list(vec![item]))],
+        )
+    };
+    let field = || {
+        root(
+            "polars.field",
+            vec![("name", Value::List(vec![Value::Field("x".to_owned())]))],
+        )
+    };
+    // Polars computes what a struct body gives from the struct it follows, and drops an item that
+    // no later call reads.
+    for item in [method(field(), "Expr.sum"), col("k"), element()] {
+        assert!(may_be_constant(&in_a_struct(one(), item)));
+    }
+    assert!(!may_be_constant(&in_a_struct(element(), one())));
+}

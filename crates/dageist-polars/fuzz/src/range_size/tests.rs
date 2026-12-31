@@ -1902,3 +1902,79 @@ fn cumulative_eval_of_a_document_of_several_steps_is_held_back() {
     ));
     assert!(!held_of_five(vec![accumulated(column("a"), element())]));
 }
+
+/// Three rows: `s`, a struct with the field `x` of the integers 1, 2 and `most`.
+fn structs(most: i64) -> DataFrame {
+    let fields = df!("x" => [1_i64, 2, most]).expect("a table");
+    let column = fields.into_struct("s".into()).into_series().into_column();
+    DataFrame::new(3, vec![column]).expect("a table")
+}
+
+/// `receiver.struct.eval(item)`.
+fn struct_item(receiver: Value, item: Value) -> Value {
+    then(
+        receiver,
+        [call(
+            "Expr.struct.eval",
+            json!({ "exprs": many(vec![item]) }),
+        )],
+    )
+}
+
+/// `int_range(0, end)`.
+fn up_to(end: Value) -> Value {
+    range(
+        "polars.int_range",
+        json!({ "start": integer_literal(0), "end": end }),
+    )
+}
+
+fn field_x() -> Value {
+    expression_from(
+        call(
+            "polars.field",
+            json!({ "name": { "list": [{ "field": "x" }] } }),
+        ),
+        Vec::new(),
+    )
+}
+
+fn holds_of(table: &DataFrame, item: Value) -> bool {
+    past_what_is_asked(&selecting(vec![item]), &[table], &[])
+}
+
+#[test]
+fn a_range_in_an_item_of_a_struct_body_is_counted() {
+    // Polars builds the whole item before it checks its length.
+    let table = structs(3);
+    let long = struct_item(column("s"), up_to(integer_literal(1 << 40)));
+    assert!(holds_of(&table, long));
+    let short = struct_item(column("s"), up_to(integer_literal(3)));
+    assert!(!holds_of(&table, short));
+}
+
+#[test]
+fn len_in_an_item_is_the_larger_of_the_rows_and_the_struct() {
+    let table = structs(3);
+    let length = || up_to(range("polars.len", json!({})));
+    assert!(!holds_of(&table, struct_item(column("s"), length())));
+    // A struct of ten million values, in a table of three rows.
+    let longer = column_then(
+        "s",
+        vec![call(
+            "Expr.extend_constant",
+            json!({ "value": integer_literal(1), "n": integer_literal(10_000_000) }),
+        )],
+    );
+    assert!(holds_of(&table, struct_item(longer, length())));
+}
+
+#[test]
+fn a_count_that_a_field_gives_is_read_from_a_struct_column() {
+    let item = || struct_item(column("s"), up_to(field_x()));
+    assert!(!holds_of(&structs(3), item()));
+    assert!(holds_of(&structs(1 << 40), item()));
+    // The guard reads no field of a struct that the document makes.
+    let made = range("polars.struct", json!({ "exprs": many(vec![column("s")]) }));
+    assert!(holds_of(&structs(3), struct_item(made, up_to(field_x()))));
+}

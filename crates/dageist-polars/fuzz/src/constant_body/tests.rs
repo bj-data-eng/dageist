@@ -5,7 +5,9 @@
 use polars::prelude::{DataFrame, df};
 use serde_json::{Value, json};
 
-use super::{AGGREGATIONS, AGGREGATIONS_THAT_LOSE_A_DTYPE, KEEPS_ITS_DTYPE, can_be_constant};
+use super::{
+    AGGREGATIONS, AGGREGATIONS_THAT_LOSE_A_DTYPE, KEEPS_ITS_DTYPE, can_be_constant, is_in_a_group,
+};
 use crate::doc::{
     CONSTANT_BODY_NOT_ASKED, call, column, column_then, columns, document, element, evaluating,
     expression_from, grouping, integer_literal, many, named, step, then, window_grouping,
@@ -1538,4 +1540,44 @@ fn a_condition_of_parts_that_are_not_plainly_of_one_kind_is_held_back_in_a_group
     ] {
         assert!(!held(&in_a_group(accumulate(kept_body))), "{label}");
     }
+}
+
+/// `receiver.struct.eval(items)`.
+fn struct_body(receiver: Value, items: Vec<Value>) -> Value {
+    then(
+        receiver,
+        [call("Expr.struct.eval", json!({ "exprs": many(items) }))],
+    )
+}
+
+/// `field(name)`, followed by `methods`.
+fn field(methods: Vec<Value>) -> Value {
+    expression_from(
+        call(
+            "polars.field",
+            json!({ "name": { "list": [{ "field": "x" }] } }),
+        ),
+        methods,
+    )
+}
+
+#[test]
+fn an_item_of_a_struct_body_makes_no_body_vary() {
+    // Polars computes what a struct body gives from the struct it follows, and drops an item that
+    // no later call reads: a body after a literal struct is constant whatever its items read.
+    for item in [
+        field(vec![call("Expr.sum", json!({}))]),
+        column("k"),
+        expression_from(element(), Vec::new()),
+    ] {
+        let body = struct_body(integer_literal(1), vec![item.clone()]);
+        let text = in_a_group(aggregated(body));
+        assert!(is_in_a_group(&text), "{item}");
+    }
+    // The struct that the call follows decides it.
+    let body = struct_body(
+        expression_from(element(), Vec::new()),
+        vec![integer_literal(1)],
+    );
+    assert!(!is_in_a_group(&in_a_group(aggregated(body))));
 }
