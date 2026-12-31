@@ -1,6 +1,7 @@
-//! The grid of this file asks about a floor division and a division that rounds toward zero, each
-//! by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars
-//! keeps dynamic, and every other receiver beside it.
+//! The grids of this file ask about a floor division and a division that rounds toward zero, each
+//! by what Polars casts to no number beside a numeric literal without an explicit dtype. The first
+//! grid divides by a null. The receivers are a numeric literal without an explicit dtype, whose
+//! dtype Polars keeps dynamic, and every other receiver beside it.
 //!
 //! Polars divides a dynamic literal by a null through a kernel that borrows the null as a series
 //! of the dtype the dynamic literal falls back to, and panics where there is no such dtype, in the
@@ -9,6 +10,11 @@
 //! same null and give a null. The grid crosses every receiver with every divisor, for `floordiv`
 //! and for `truncdiv`, in a select and in the aggregates of a group by, and holds the walk to what
 //! Polars does with each.
+//!
+//! The second grid divides by a column of each dtype of the world, and by a literal, a null and the
+//! first value of the dtypes at the edges of what Polars casts. The third asks the other operators
+//! of a dynamic literal, and the floor division in the other order, by the dtypes that the second
+//! grid refuses.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
@@ -17,6 +23,7 @@ use dageist_polars_fuzz::doc::{
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
+use dageist_polars_fuzz::world::World;
 
 use super::literals_without_dtype;
 use polars::prelude::{DataFrame, NamedFrom, Series};
@@ -241,6 +248,339 @@ fn case(point: &Point) -> Result<Case, String> {
             Connections::new(),
         ),
     }
+}
+
+/// The classes of which the second grid also divides by a literal, a null and the first value of a
+/// column: those that the walk refuses, and those beside them that Polars casts or refuses with an
+/// error.
+const EDGE_CLASSES: [Representative; 8] = [
+    Representative::Boolean,
+    Representative::Categorical,
+    Representative::Enum,
+    Representative::Binary,
+    Representative::Null,
+    Representative::Int64,
+    Representative::String,
+    Representative::Date,
+];
+
+/// A divisor, and the label of the column of the world that its table holds.
+#[derive(Clone)]
+struct Divisor {
+    expression: Value,
+    column: String,
+}
+
+fn divisors_of_each_dtype() -> Choices<Divisor> {
+    let world = World::get();
+    let mut axis = Choices::new("divisor");
+    let edge = EDGE_CLASSES.map(Representative::name);
+    // A quick run keeps one column of each dtype group, which drops the columns of some of the
+    // edge classes: each of them is added below at every scale.
+    for (label, found) in world
+        .columns_of_run("divisor")
+        .iter()
+        .filter(|(label, _)| !edge.contains(label))
+    {
+        axis = axis.with(
+            format!("a column of {label}"),
+            Divisor {
+                expression: column(&found.name),
+                column: found.label.clone(),
+            },
+        );
+    }
+    for class in EDGE_CLASSES {
+        let found = world.column(class.name());
+        let of = |expression| Divisor {
+            expression,
+            column: found.label.clone(),
+        };
+        axis = axis
+            .with(
+                format!("a column of {}", class.name()),
+                of(column(&found.name)),
+            )
+            .with(
+                format!("the first value of a column of {}", class.name()),
+                of(column_then(
+                    &found.name,
+                    vec![call("Expr.first", json!({}))],
+                )),
+            )
+            .with(
+                format!("a null of {}", class.name()),
+                of(null_with_dtype(class)),
+            );
+        if class != Representative::Null {
+            axis = axis.with(
+                format!("a literal of {}", class.name()),
+                of(literal_with_dtype(class)),
+            );
+        }
+    }
+    axis
+}
+
+/// What stands before the division in the second grid: a dynamic literal, alone, through every call
+/// that follows it in the grid of the literals without an explicit dtype and in the expressions of
+/// two of them, and beside them what has a dtype.
+fn receivers_of_each_kind() -> Choices<Value> {
+    let mut axis = Choices::new("receiver");
+    for (label, number) in [
+        ("a dynamic integer", integer_literal(1)),
+        ("a dynamic float", float_literal(2.5)),
+    ] {
+        for (calls, methods) in literals_without_dtype::calls()
+            .into_iter()
+            .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
+        {
+            let label = format!("{label}, {calls}");
+            if label.starts_with("a dynamic float")
+                && matches!(calls.as_str(), "Expr.product" | "Expr.cum_prod")
+            {
+                axis = axis.leave_out(
+                    label,
+                    "Polars resolves the product of a float literal without an explicit dtype to \
+                     Int64 at schema resolution and executes it as Float64, and panics where a \
+                     kernel reads the resolved dtype: a panic of its own, which the walk does not \
+                     refuse yet",
+                );
+                continue;
+            }
+            if calls.ends_with(" a column") {
+                axis = axis.leave_out(
+                    label,
+                    "its operand is a column of the table of the grid of the literals without an \
+                     explicit dtype, which this grid's table does not hold",
+                );
+                continue;
+            }
+            axis = axis.with(label, then(number.clone(), methods));
+        }
+    }
+    let condition = |value: Value, other: Value| {
+        then(
+            json!({ "expression": { "root": call("polars.when", json!({
+                "predicates": { "list": [column("f")] },
+            })), "methods": [] } }),
+            [
+                call("When.then", json!({ "statement": value })),
+                call("Then.otherwise", json!({ "statement": other })),
+            ],
+        )
+    };
+    for (label, value) in [
+        (
+            "a dynamic integer added to a dynamic float",
+            then(
+                integer_literal(1),
+                [call("Expr.add", json!({ "other": float_literal(2.5) }))],
+            ),
+        ),
+        (
+            "a condition of dynamic floats",
+            condition(float_literal(1.5), float_literal(2.5)),
+        ),
+        (
+            "a condition of dynamic integers",
+            condition(integer_literal(1), integer_literal(2)),
+        ),
+        (
+            "an Int64 literal",
+            literal_with_dtype(Representative::Int64),
+        ),
+        (
+            "a Float64 literal",
+            literal_with_dtype(Representative::Float64),
+        ),
+        ("a column of Int64", column("m")),
+        (
+            "an aggregate of a column",
+            column_then("m", vec![call("Expr.sum", json!({}))]),
+        ),
+    ] {
+        axis = axis.with(label, value);
+    }
+    axis
+}
+
+#[derive(Default)]
+struct OfDtype {
+    division: Option<Division>,
+    context: Option<Context>,
+    receiver: Option<Value>,
+    divisor: Option<Divisor>,
+}
+
+/// The case of the division `by` of `receiver` by `divisor` in `context`, on the table of the
+/// column of `held` and the helpers.
+fn case_of_dtype(
+    by: &str,
+    context: Context,
+    receiver: Value,
+    divisor: Value,
+    held: &str,
+) -> Result<Case, String> {
+    let table = World::get().of(&[held]);
+    let division = then(receiver, [call(by, json!({ "other": divisor }))]);
+    match context {
+        Context::Select => Case::of_step(
+            "LazyFrame.select",
+            json!({ "named_exprs": named(vec![("out", division)]) }),
+            table,
+            Connections::new(),
+        ),
+        Context::Aggregate => Case::of_grouping(
+            json!({ "by": json!({ "list": [column("k")] }) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![("out", division)]) }),
+            )],
+            table,
+            Connections::new(),
+        ),
+    }
+}
+
+fn known_of_each_dtype() -> Vec<Known<Kind>> {
+    Vec::new()
+}
+
+#[test]
+fn a_floor_division_by_each_dtype_is_what_polars_says_for_every_receiver() {
+    // A cell that the walk cannot tell is taken as allowed, so that a panic of Polars there is a
+    // cell of its own.
+    let question = Question::any_refusal().at(Depth::Execution);
+    Grid::<OfDtype>::new("floor-division-by-each-dtype")
+        .axis(divisions(), |point, division| {
+            point.division = Some(*division)
+        })
+        .axis(contexts(), |point, context| point.context = Some(*context))
+        .axis(receivers_of_each_kind(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(divisors_of_each_dtype(), |point, divisor| {
+            point.divisor = Some(divisor.clone());
+        })
+        .judge(|point| {
+            let divisor = point.divisor.as_ref().expect("a divisor");
+            question.judge(case_of_dtype(
+                point.division.expect("a division").id(),
+                point.context.expect("a context"),
+                point.receiver.clone().expect("a receiver"),
+                divisor.expression.clone(),
+                &divisor.column,
+            ))
+        })
+        .assert_agree(&known_of_each_dtype(), 10_000);
+}
+
+/// The columns by which the third grid divides, and which it divides by a dynamic literal: those of
+/// the dtypes that the walk refuses as divisors of a dynamic literal.
+const REFUSED_CLASSES: [Representative; 5] = [
+    Representative::Boolean,
+    Representative::Categorical,
+    Representative::Enum,
+    Representative::Binary,
+    Representative::Null,
+];
+
+/// An operator of a dynamic literal and a column, in one order.
+#[derive(Clone, Copy)]
+struct Operation {
+    id: &'static str,
+    parameter: &'static str,
+    literal_first: bool,
+}
+
+fn operations() -> Choices<Operation> {
+    let mut axis = Choices::new("operation");
+    for (id, parameter) in [
+        ("Expr.add", "other"),
+        ("Expr.sub", "other"),
+        ("Expr.mul", "other"),
+        ("Expr.truediv", "other"),
+        ("Expr.mod", "other"),
+        ("Expr.pow", "exponent"),
+    ] {
+        axis = axis.with(
+            format!("{id}, the literal first"),
+            Operation {
+                id,
+                parameter,
+                literal_first: true,
+            },
+        );
+    }
+    for id in ["Expr.floordiv", "Expr.truncdiv"] {
+        axis = axis.with(
+            format!("{id}, the column first"),
+            Operation {
+                id,
+                parameter: "other",
+                literal_first: false,
+            },
+        );
+    }
+    axis
+}
+
+#[derive(Default)]
+struct OfOperator {
+    operation: Option<Operation>,
+    literal: Option<Value>,
+    class: Option<Representative>,
+}
+
+fn known_of_the_other_operators() -> Vec<Known<Kind>> {
+    Vec::new()
+}
+
+#[test]
+fn the_other_operators_of_a_dynamic_literal_are_what_polars_says() {
+    // A cell that the walk cannot tell is taken as allowed, so that a panic of Polars there is a
+    // cell of its own.
+    let question = Question::any_refusal().at(Depth::Execution);
+    Grid::<OfOperator>::new("operators-of-a-dynamic-literal")
+        .axis(operations(), |point, operation| {
+            point.operation = Some(*operation)
+        })
+        .axis(
+            Choices::of(
+                "literal",
+                [
+                    ("a dynamic integer", integer_literal(2)),
+                    ("a dynamic float", float_literal(2.5)),
+                ],
+            ),
+            |point, literal| point.literal = Some(literal.clone()),
+        )
+        .axis(
+            Choices::of("column", REFUSED_CLASSES.map(|class| (class.name(), class))),
+            |point, class| point.class = Some(*class),
+        )
+        .judge(|point| {
+            let operation = point.operation.expect("an operation");
+            let found = World::get().column(point.class.expect("a column").name());
+            let literal = point.literal.clone().expect("a literal");
+            let (first, second) = if operation.literal_first {
+                (literal, column(&found.name))
+            } else {
+                (column(&found.name), literal)
+            };
+            let item = then(
+                first,
+                [call(operation.id, json!({ operation.parameter: second }))],
+            );
+            question.judge(Case::of_step(
+                "LazyFrame.select",
+                json!({ "named_exprs": named(vec![("out", item)]) }),
+                World::get().of(&[&found.label]),
+                Connections::new(),
+            ))
+        })
+        .assert_agree(&known_of_the_other_operators(), 80);
 }
 
 fn known() -> Vec<Known<Kind>> {

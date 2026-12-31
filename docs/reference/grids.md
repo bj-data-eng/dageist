@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 104 grid files with 652 grids. The engine worker judges the cells of 586 of them.
+The folder has 104 grid files with 654 grids. The engine worker judges the cells of 588 of them.
 
 ## Grid files
 
@@ -31,7 +31,7 @@ The folder has 104 grid files with 652 grids. The engine worker judges the cells
 | [`explode_elements.rs`](../../crates/dageist-polars/fuzz/tests/grids/explode_elements.rs) | 5 | Yes | The grids of this file hold `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode` to Polars. These methods give each element of a `List` or an `Array` as a value of its own. The grids check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | 12 | Yes | The grids of this file hold to Polars `Expr.rolling`, which aggregates an expression over one window for each row of an index column. They check that the walk and Polars both allow or both refuse the step of each cell, in each of Polars' engines, and that where the walk says a dtype, Polars plans it. |
 | [`expression_rolling_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling_schema.rs) | 3 | Yes | The grids of this file hold to Polars the dtype that the walk says `Expr.rolling` gives: that of its receiver where schema resolution takes the receiver for a scalar, and a `List` of it elsewhere. |
-| [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | 1 | Yes | The grid of this file asks about a floor division and a division that rounds toward zero, each by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other receiver beside it. |
+| [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | 3 | Yes | The grids of this file ask about a floor division and a division that rounds toward zero, each by what Polars casts to no number beside a numeric literal without an explicit dtype. The first grid divides by a null. The receivers are a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic, and every other receiver beside it. |
 | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | 9 | Yes | The grids of this file hold the ten frame aggregates to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`frame_fills.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_fills.rs) | 11 | Yes | The grids of this file hold the frame steps `LazyFrame.shift`, `fill_null`, `clear` and `unique` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`frame_reshape.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_reshape.rs) | 28 | Yes | The grids of this file hold the frame steps `LazyFrame.cast`, `explode`, `unnest` and `unpivot` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -258,6 +258,7 @@ The folder has 104 grid files with 652 grids. The engine worker judges the cells
 | `expression-rolling-roots` | [`expression_rolling.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling.rs) | Yes |
 | `expression-rolling-scalar-options` | [`expression_rolling_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/expression_rolling_schema.rs) | Yes |
 | `floor-division-by-a-null` | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | Yes |
+| `floor-division-by-each-dtype` | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | Yes |
 | `frame-aggregates` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
 | `frame-aggregates-after` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
 | `frame-aggregates-ddof` | [`frame_aggregates.rs`](../../crates/dageist-polars/fuzz/tests/grids/frame_aggregates.rs) | Yes |
@@ -573,6 +574,7 @@ The folder has 104 grid files with 652 grids. The engine worker judges the cells
 | `named-and-indexed-units-after-a-call` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
 | `named-and-indexed-units-and-zones` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
 | `named-and-indexed-what-gives-none` | [`named_and_indexed.rs`](../../crates/dageist-polars/fuzz/tests/grids/named_and_indexed.rs) | Yes |
+| `operators-of-a-dynamic-literal` | [`floor_division.rs`](../../crates/dageist-polars/fuzz/tests/grids/floor_division.rs) | Yes |
 | `output-names-classes` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
 | `output-names-concat-methods` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
 | `output-names-contexts` | [`output_names.rs`](../../crates/dageist-polars/fuzz/tests/grids/output_names.rs) | Yes |
