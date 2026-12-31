@@ -96,10 +96,10 @@ impl BodyKind {
             Some(entry) => match entry.body_parameter()?.1 {
                 Body::ListElements => Some(Self::List),
                 Body::ArrayElements => Some(Self::Array),
+                Body::PrefixElements => Some(Self::Cumulative),
                 Body::GroupValues => None,
             },
-            // The calls that have no entry yet, which the text of a document may name.
-            None => (entry == "Expr.cumulative_eval").then_some(Self::Cumulative),
+            None => None,
         }
     }
 
@@ -147,6 +147,11 @@ pub(crate) struct Placed<'a> {
     /// `None` where a receiver around it holds what the guards cannot count, or where it stands in
     /// a body of an expression that reads fields of a struct that they do not read.
     pub(crate) runs: Option<Runs>,
+    /// The most times the body of a call that holds one runs, or an element in it, for one
+    /// evaluation of the calls outside every body around it, which is the elements that a
+    /// `cumulative_eval` reads. `None` where the call holds no body, or where the runs are not
+    /// known.
+    pub(crate) body_runs: Option<u128>,
     /// The column of lists or arrays whose elements `element()` stands for, in the body that it
     /// stands in directly, where that body follows one column by its name.
     element: Option<&'a str>,
@@ -260,7 +265,6 @@ impl<'a: 't, 't> Walk<'a, 't> {
             let made = match entry.and_then(|entry| Some((entry, BodyKind::of(entry)?))) {
                 Some((entry, kind)) => {
                     let arguments = method.get("arguments").unwrap_or(&Value::Null);
-                    self.record(entry, arguments, around);
                     let runs = around.runs.zip(growth).map(|(runs, growth)| {
                         let values = runs.values.saturating_mul(growth);
                         let width = self.widest.saturating_mul(growth);
@@ -269,6 +273,7 @@ impl<'a: 't, 't> Walk<'a, 't> {
                             times: runs.times.saturating_mul(kind.runs(values, width)),
                         }
                     });
+                    self.record(entry, arguments, around, runs.map(|runs| runs.times));
                     let inside = Around {
                         in_a_body: true,
                         runs,
@@ -285,21 +290,27 @@ impl<'a: 't, 't> Walk<'a, 't> {
         growth
     }
 
-    fn record(&mut self, entry: &'a str, arguments: &'a Value, around: Around<'a>) {
+    fn record(
+        &mut self,
+        entry: &'a str,
+        arguments: &'a Value,
+        around: Around<'a>,
+        body_runs: Option<u128>,
+    ) {
+        let unread = around.in_a_body && around.beside_unread_fields;
         self.found.push(Placed {
             entry,
             arguments,
             in_a_body: around.in_a_body,
             in_an_aggregate_of_a_pivot: around.in_an_aggregate_of_a_pivot,
-            runs: around
-                .runs
-                .filter(|_| !(around.in_a_body && around.beside_unread_fields)),
+            runs: around.runs.filter(|_| !unread),
+            body_runs: body_runs.filter(|_| !unread),
             element: around.element,
         });
     }
 
     fn call(&mut self, entry: &'a str, arguments: &'a Value, around: Around<'a>) -> Option<u128> {
-        self.record(entry, arguments, around);
+        self.record(entry, arguments, around, None);
         let made = match arguments {
             Value::Object(given) if entry == PIVOT => {
                 self.together(given.iter().map(|(name, argument)| {

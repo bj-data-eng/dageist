@@ -306,6 +306,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.cum_min", Build::Expression(aggregates::cum_min)),
     ("Expr.cum_prod", Build::Expression(aggregates::cum_prod)),
     ("Expr.cum_sum", Build::Expression(aggregates::cum_sum)),
+    (
+        "Expr.cumulative_eval",
+        Build::Expression(aggregates::cumulative_eval),
+    ),
     ("Expr.degrees", Build::Expression(unary::degrees)),
     ("Expr.diff", Build::Expression(ordering::diff)),
     ("Expr.dot", Build::Expression(arithmetic::dot)),

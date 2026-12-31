@@ -718,8 +718,8 @@ fn extension_is_past_what_is_asked(case: &Case) -> bool {
         })
 }
 
-/// Whether a group or a window evaluates a constant body of `list.agg`, `arr.agg` or `arr.eval` in
-/// the case, which Polars is not asked of.
+/// Whether a group or a window evaluates a constant body of `list.agg`, `arr.agg`, `arr.eval` or
+/// `cumulative_eval` in the case, which Polars is not asked of.
 pub(super) fn constant_body_is_in_a_group(case: &Case) -> bool {
     dageist_polars_fuzz::constant_body::is_in_a_group(&case.document.write())
 }

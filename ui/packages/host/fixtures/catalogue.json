@@ -3617,6 +3617,62 @@
       ]
     },
     {
+      "id": "Expr.cumulative_eval",
+      "applies": "expression",
+      "grouped": null,
+      "family": "cumulative",
+      "name": "cumulative_eval",
+      "hint": "value of an expression over each growing prefix of the values",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "expr",
+          "shown": "expr",
+          "hint": "expression that gives one value of each prefix, read with element()",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": false,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "hint": "values that are not null a prefix must hold before the expression is evaluated on it",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "contextPosition": null,
+          "columnsOf": null,
+          "keywordOnly": true,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.degrees",
       "applies": "expression",
       "grouped": null,

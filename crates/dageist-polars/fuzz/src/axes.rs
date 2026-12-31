@@ -182,22 +182,20 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
 ///
 /// The words of why, for a parameter of a kind no grid gives a value of: a path, a table, pairs.
 pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
-    // A body is given the elements as they are, and the predicate of `list.filter`, which is a
-    // `Boolean`, a test that each dtype takes.
+    // A body is given the elements as they are, the predicate of `list.filter`, which is a
+    // `Boolean`, a test that each dtype takes, and the body of `cumulative_eval`, which is a
+    // scalar, the last value of the prefix.
     if param
         .body()
         .is_some_and(dageist_catalog::Body::is_over_elements)
     {
-        return Ok(
-            if param.body_gives() == dageist_catalog::BodyGives::Filtered {
-                doc::then(
-                    doc::element(),
-                    [doc::call("Expr.is_not_null", serde_json::json!({}))],
-                )
-            } else {
-                doc::element()
-            },
-        );
+        let of_each_element =
+            |name: &str| doc::then(doc::element(), [doc::call(name, serde_json::json!({}))]);
+        return Ok(match param.body_gives() {
+            dageist_catalog::BodyGives::Filtered => of_each_element("Expr.is_not_null"),
+            dageist_catalog::BodyGives::ValuePerPrefix => of_each_element("Expr.last"),
+            _ => doc::element(),
+        });
     }
     let one = match param.kind() {
         Kind::Expression(_) => {

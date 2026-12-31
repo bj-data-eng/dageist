@@ -227,13 +227,14 @@ pub const MOST_SAMPLED_IN_WINDOWS: f64 = 100_000.0;
 pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a document whose samples with replacement can draw more than 16 times the values they follow, a fraction above 3, a size the guard cannot read or a third such sample, or with such a sample in a body that runs too often, follows a receiver that the guard cannot count or stands in a document of several steps, is no cell to run";
 
 /// The most values the ranges for each row of one document, and its ranges and repeats in bodies,
-/// may make together, on every row, group, window or run of a body that evaluates them.
+/// may make together, on every row, group, window or run of a body that evaluates them, with the
+/// elements that its calls of `cumulative_eval` read.
 pub const MOST_RANGE_VALUES: u128 = 100_000;
 
-/// The words of why a case is not asked: it holds a range for each row, or a range or a repeat in
-/// a body, that can make more than [`MOST_RANGE_VALUES`] values, or one whose size the guard
-/// cannot read.
-pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, counted with the ranges and repeats in its bodies, or have a size the guard cannot read, is no cell to run";
+/// The words of why a case is not asked: it holds a range for each row, a range or a repeat in a
+/// body, or a `cumulative_eval`, that can make or read more than [`MOST_RANGE_VALUES`] values, or
+/// one whose size the guard cannot read.
+pub const RANGE_NOT_ASKED: &str = "Polars makes the list of each row of a range for each row, and reads every prefix of the values for `cumulative_eval`, and refuses no size first, so a document whose ranges for each row can make more than 100,000 values, counted with the ranges and repeats in its bodies and the elements that `cumulative_eval` reads, or have a size the guard cannot read, is no cell to run";
 
 /// The most values, characters or fields that the calls of `repeat_by` of one case may make, as
 /// [`repeat_size`](crate::repeat_size) counts them.
@@ -263,8 +264,9 @@ pub const MOST_ROWS_IN_WINDOWS: u128 = 100_000;
 pub const WINDOW_NOT_ASKED: &str = "Polars makes the windows of `rolling` and `group_by_dynamic` and reserves memory for them before it refuses anything, and on groups it checks no period of `Expr.rolling`, so a document whose windows can be more than 10,000 in a group, hold more than 100,000 rows together, wrap, have no end or have a size the guard cannot read is no cell to run";
 
 /// The words of why a case is not asked: a group or a window evaluates a constant body of
-/// `list.agg`, `arr.agg` or `arr.eval`.
-pub const CONSTANT_BODY_NOT_ASKED: &str = "Polars evaluates a constant body of `list.agg`, `arr.agg` or `arr.eval` once for each element and, in a group or a window, reads memory that nothing wrote, panics or ends the process, so a document where a group or a window evaluates one is no cell to run";
+/// `list.agg`, `arr.agg`, `arr.eval` or `cumulative_eval`, or `cumulative_eval` after what may be a
+/// scalar.
+pub const CONSTANT_BODY_NOT_ASKED: &str = "Polars evaluates a constant body of `list.agg`, `arr.agg` or `arr.eval` once for each element, and one of `cumulative_eval` once for the whole column, and in a group or a window it can read memory that nothing wrote, panic or end the process, as it can after `cumulative_eval` of a scalar there and of a body that loses its dtype where no prefix is selected, so a document where a group or a window evaluates one, or a call reads such a body, is no cell to run";
 
 /// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;

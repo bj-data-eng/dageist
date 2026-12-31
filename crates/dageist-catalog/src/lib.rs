@@ -48,6 +48,7 @@ mod group_values;
 mod height;
 pub mod interval;
 mod joined;
+mod kept_dtype;
 mod kind_name;
 mod left_out;
 mod omitted;
@@ -63,13 +64,16 @@ pub use arguments::{
     validate_arguments,
 };
 pub use comparison::Comparison;
-pub use constant_body::{is_given_as_list, may_be_constant, refuses_a_constant_body};
+pub use constant_body::{
+    is_given_a_constant_body, is_given_as_list, may_be_constant, refuses_a_constant_body,
+};
 pub use counting::Counting;
 pub use decay::{Decay, alpha_of, python_repr};
 pub use defaults::{DefaultValue, ParameterDefault};
 pub use group_values::{Finish, GroupValues};
 pub use height::{CallHeight, Height, call_height, planned_height};
 pub use joined::columns_of_both;
+pub use kept_dtype::{CALLS_THAT_KEEP_A_DTYPE, keeps_its_dtype};
 pub use kind_name::KindName;
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
@@ -161,7 +165,8 @@ pub enum Family {
     /// The values in a different order, and their indices in that order: `sort`, `sort_by`,
     /// `reverse`, `arg_sort` and `rank`.
     Order,
-    /// Cumulative values: `cum_sum`, `cum_count`, `cum_max`, `cum_min` and `cum_prod`.
+    /// Cumulative values: `cum_sum`, `cum_count`, `cum_max`, `cum_min`, `cum_prod` and
+    /// `cumulative_eval`.
     Cumulative,
     /// A statistic of the values in a rolling window along a column. For a method such as
     /// `rolling_sum` or `rolling_median`, the window is the last `window_size` values. For a method
@@ -429,19 +434,26 @@ pub enum Body {
     /// `arr.eval` is. The body reads the columns of the table as a body over the elements of a
     /// sub-list does.
     ArrayElements,
+    /// The elements of each prefix of the values that a method follows, as the `expr` of
+    /// `cumulative_eval` is: the values themselves, up to each of them. The body reads the columns
+    /// of the table too, of which it reads the value of the last row of the prefix.
+    PrefixElements,
 }
 
 impl Body {
-    /// Whether the body is evaluated over the elements of each sub-list or sub-array of the value
-    /// that a method follows.
+    /// Whether the body is evaluated over elements of the value that a method follows, those of
+    /// each sub-list, sub-array or prefix.
     #[must_use]
     pub const fn is_over_elements(self) -> bool {
-        matches!(self, Self::ListElements | Self::ArrayElements)
+        matches!(
+            self,
+            Self::ListElements | Self::ArrayElements | Self::PrefixElements
+        )
     }
 }
 
-/// What a call makes of what the body over the elements of each sub-list or sub-array gives: see
-/// [`Parameter::body_gives`].
+/// What a call makes of what the body over the elements of each sub-list, sub-array or prefix
+/// gives: see [`Parameter::body_gives`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyGives {
     /// A `List` of its values, as `list.eval` does.
@@ -456,6 +468,10 @@ pub enum BodyGives {
     Arrayed,
     /// The elements for which the body, a predicate, is true, as `list.filter` does.
     Filtered,
+    /// The value of a body that is a scalar for each prefix, as `cumulative_eval` does. Polars
+    /// refuses another body. With `min_samples=0` it must not be constant: see
+    /// [`may_be_constant`].
+    ValuePerPrefix,
 }
 
 /// What a parameter holds. The set of kinds is closed. Each kind but `Held`, which is not drawn,
@@ -878,13 +894,13 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of a body over the elements of each sub-list or sub-array, of which the
-    /// call makes `gives`.
+    /// The same parameter, of a body over the elements of each sub-list, sub-array or prefix, of
+    /// which the call makes `gives`.
     const fn giving(mut self, gives: BodyGives) -> Self {
         assert!(
             matches!(self.body, Some(body) if body.is_over_elements()),
-            "only a body over the elements of a sub-list or a sub-array says what its call makes of \
-             it"
+            "only a body over the elements of a sub-list, a sub-array or a prefix says what its \
+             call makes of it"
         );
         self.body_gives = gives;
         self

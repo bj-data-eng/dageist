@@ -770,6 +770,7 @@ pub enum dageist_catalog::Body
 pub dageist_catalog::Body::ArrayElements
 pub dageist_catalog::Body::GroupValues
 pub dageist_catalog::Body::ListElements
+pub dageist_catalog::Body::PrefixElements
 impl dageist_catalog::Body
 pub const fn dageist_catalog::Body::is_over_elements(self) -> bool
 pub enum dageist_catalog::BodyGives
@@ -777,6 +778,7 @@ pub dageist_catalog::BodyGives::Aggregated
 pub dageist_catalog::BodyGives::Arrayed
 pub dageist_catalog::BodyGives::Filtered
 pub dageist_catalog::BodyGives::Listed
+pub dageist_catalog::BodyGives::ValuePerPrefix
 pub enum dageist_catalog::CallHeight
 pub dageist_catalog::CallHeight::Column
 pub dageist_catalog::CallHeight::Combined
@@ -1143,6 +1145,7 @@ pub const fn dageist_catalog::Parameter::unread_dtypes(&self) -> &'static [dagei
 pub const fn dageist_catalog::Parameter::variadic(&self) -> core::option::Option<dageist_catalog::Variadic>
 pub const fn dageist_catalog::Parameter::writes(&self) -> dageist_catalog::Writes
 pub const dageist_catalog::AGGREGATIONS: [&str; 45]
+pub const dageist_catalog::CALLS_THAT_KEEP_A_DTYPE: [&str; 408]
 pub const dageist_catalog::EXPR_ROLLING: &str
 pub trait dageist_catalog::ArgumentValue: core::marker::Sized
 pub fn dageist_catalog::ArgumentValue::is_null(&self) -> bool
@@ -1156,7 +1159,9 @@ pub fn dageist_catalog::columns_of_both<T>(first: impl core::iter::traits::colle
 pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire::compatibility::CompatibilityDigest
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>
+pub fn dageist_catalog::is_given_a_constant_body(call: &dageist_engine_contract::call::Call) -> bool
 pub fn dageist_catalog::is_given_as_list(call: &dageist_engine_contract::call::Call) -> bool
+pub fn dageist_catalog::keeps_its_dtype(body: &dageist_engine_contract::call::Expression, is_a_list: &dyn core::ops::function::Fn(&str) -> bool) -> bool
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]
 pub fn dageist_catalog::may_be_constant(body: &dageist_engine_contract::call::Expression) -> bool
 pub fn dageist_catalog::omitted_forms() -> &'static [dageist_catalog::OmittedForm]

@@ -45,6 +45,7 @@ const RULES: &[(&str, &[u8])] = &[
     ("call.rs", include_bytes!("call.rs")),
     ("constant_body.rs", include_bytes!("constant_body.rs")),
     ("height.rs", include_bytes!("height.rs")),
+    ("kept_dtype.rs", include_bytes!("kept_dtype.rs")),
     ("datetime.rs", include_bytes!("datetime.rs")),
     ("fill.rs", include_bytes!("fill.rs")),
     ("interval.rs", include_bytes!("interval.rs")),
@@ -135,6 +136,10 @@ mod tests {
         (
             "constant_body/tests.rs",
             "Tests of the judge; they define nothing the engine and the editor agree on.",
+        ),
+        (
+            "kept_dtype/tests.rs",
+            "Tests of the parts of a condition; they define nothing the engine and the editor agree on.",
         ),
         (
             "allowed/tests.rs",

@@ -1,11 +1,11 @@
-//! Which documents hold a constant body of `list.agg`, `arr.agg` or `arr.eval` where a group or a
-//! window evaluates it. No
-//! test here asks Polars of such a body: each document is read as text, and a case that is held
-//! back is never built.
+//! Which documents hold a constant body of `list.agg`, `arr.agg`, `arr.eval` or `cumulative_eval`
+//! where a group or a window evaluates it. No test here asks Polars of such a body: each document
+//! is read as text, and a case that is held back is never built.
 
 use polars::prelude::{DataFrame, df};
 use serde_json::{Value, json};
 
+use super::{AGGREGATIONS, AGGREGATIONS_THAT_LOSE_A_DTYPE, KEEPS_ITS_DTYPE, can_be_constant};
 use crate::doc::{
     CONSTANT_BODY_NOT_ASKED, call, column, column_then, columns, document, element, evaluating,
     expression_from, grouping, integer_literal, many, named, step, then, window_grouping,
@@ -417,6 +417,14 @@ fn a_call_with_a_body_after_a_constant_value_is_held_back() {
     let listed = || body(pair(), Vec::new());
     let of_the_element = || element();
     let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let multiplied = || body(the_element(), vec![method("Expr.product")]);
+    assert!(held(&in_a_group(then(
+        column("k"),
+        [call(
+            "Expr.cumulative_eval",
+            json!({ "expr": multiplied() })
+        )],
+    ))));
     let not_null = body(the_element(), vec![method("Expr.is_not_null")]);
     let joined = |entry: &str, arguments: Value| body(call(entry, arguments), Vec::new());
     let beside = |count: usize| {
@@ -524,6 +532,14 @@ fn no_column() -> Value {
 #[test]
 fn a_body_that_polars_can_drop_a_part_of_is_held_back() {
     let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let multiplied = || body(the_element(), vec![method("Expr.product")]);
+    assert!(held(&in_a_group(then(
+        column("k"),
+        [call(
+            "Expr.cumulative_eval",
+            json!({ "expr": multiplied() })
+        )],
+    ))));
     let field = |arguments: Value| summed_after("Expr.struct.field", arguments);
     let nth = |arguments: Value| root("polars.nth", arguments);
     let others = [
@@ -686,6 +702,14 @@ fn a_body_that_polars_can_drop_a_part_of_is_held_back() {
 #[test]
 fn a_body_that_polars_drops_no_part_of_is_not_held_back() {
     let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let multiplied = || body(the_element(), vec![method("Expr.product")]);
+    assert!(held(&in_a_group(then(
+        column("k"),
+        [call(
+            "Expr.cumulative_eval",
+            json!({ "expr": multiplied() })
+        )],
+    ))));
     let others = [
         ("element().sum()", summed()),
         (
@@ -966,7 +990,7 @@ fn a_body_of_an_array_method_that_reads_the_element_is_not_held_back() {
 
 #[test]
 fn a_body_of_another_method_is_not_held_back() {
-    for entry in ["Expr.list.eval", "Expr.list.filter", "Expr.cumulative_eval"] {
+    for entry in ["Expr.list.eval", "Expr.list.filter"] {
         let text = in_a_group(evaluating(column("l"), entry, integer_literal(1)));
         assert!(!held(&text), "{entry}");
     }
@@ -1009,4 +1033,509 @@ fn a_document_of_several_steps_is_held_back_as_one_step_is() {
         json!({ "by": many(vec![column("k")]) }),
         vec![call("LazyGroupBy.agg", json!({ "named_aggs": named_item }),)],
     )])));
+}
+
+/// `k.cumulative_eval(body)` with `min_samples` as written, where it is.
+fn accumulated(body: Value, min_samples: Option<i64>) -> Value {
+    let mut arguments = json!({ "expr": body });
+    if let Some(samples) = min_samples {
+        arguments["min_samples"] = json!({ "integer": samples });
+    }
+    then(column("k"), [call("Expr.cumulative_eval", arguments)])
+}
+
+/// Polars gives one value of a constant body of `cumulative_eval` for the whole column at
+/// `min_samples=0`. The guard holds such a body out of each group and window whatever
+/// `min_samples` is.
+#[test]
+fn a_constant_body_of_cumulative_eval_is_held_back_in_a_group_at_each_min_samples() {
+    for min_samples in [None, Some(0), Some(1), Some(2)] {
+        let constant = || accumulated(integer_literal(1), min_samples);
+        for (context, text) in [
+            ("agg", in_a_group(constant())),
+            ("over", selecting(over(constant()))),
+            (
+                "a body",
+                selecting(evaluating(column("l"), "Expr.list.eval", constant())),
+            ),
+            (
+                "the body of another",
+                selecting(accumulated(
+                    then(
+                        element(),
+                        [call(
+                            "Expr.cumulative_eval",
+                            json!({ "expr": integer_literal(1) }),
+                        )],
+                    ),
+                    min_samples,
+                )),
+            ),
+        ] {
+            assert!(held(&text), "{context}, min_samples {min_samples:?}");
+        }
+        assert!(!held(&selecting(constant())), "min_samples {min_samples:?}");
+    }
+}
+
+/// An aggregation of a constant gives one value for each sub-list, and still one value for the
+/// whole column of `cumulative_eval`.
+#[test]
+fn an_aggregation_of_a_constant_is_constant_in_cumulative_eval_alone() {
+    let aggregated_constants = || {
+        [
+            ("lit(1).sum()", body(one(), vec![method("Expr.sum")])),
+            ("lit(1).first()", body(one(), vec![method("Expr.first")])),
+            (
+                "lit(1).sum().abs()",
+                body(one(), vec![method("Expr.sum"), method("Expr.abs")]),
+            ),
+            (
+                "lit(1) + lit(1).max()",
+                body(
+                    one(),
+                    vec![taking(
+                        "Expr.add",
+                        "other",
+                        body(one(), vec![method("Expr.max")]),
+                    )],
+                ),
+            ),
+            (
+                "lit(1).dot(element())",
+                body(one(), vec![taking("Expr.dot", "other", element())]),
+            ),
+            (
+                "lit(1).over(element())",
+                body(
+                    one(),
+                    vec![call(
+                        "Expr.over",
+                        json!({ "partition_by": many(vec![element()]) }),
+                    )],
+                ),
+            ),
+            (
+                "lit(1).sum().over(element(), element())",
+                body(
+                    one(),
+                    vec![
+                        method("Expr.sum"),
+                        call(
+                            "Expr.over",
+                            json!({
+                                "partition_by": many(vec![element()]),
+                                "more_exprs": many(vec![element()]),
+                            }),
+                        ),
+                    ],
+                ),
+            ),
+            (
+                "corr(lit(1), lit(1))",
+                body(
+                    call(
+                        "polars.corr",
+                        json!({ "a": integer_literal(1), "b": integer_literal(1) }),
+                    ),
+                    Vec::new(),
+                ),
+            ),
+        ]
+    };
+    for (label, constant) in aggregated_constants() {
+        assert!(
+            held(&in_a_group(accumulated(constant.clone(), Some(0)))),
+            "{label}"
+        );
+    }
+    for (label, constant) in aggregated_constants() {
+        // In a body of a list, the guard takes each for one value for each sub-list.
+        let held_of_a_list = held(&in_a_group(aggregated(constant)));
+        assert!(!held_of_a_list, "{label}");
+    }
+}
+
+/// A body that reads the element, a column or `len` and aggregates it, or gives it row by row,
+/// varies.
+#[test]
+fn a_body_of_cumulative_eval_that_reads_the_prefix_is_not_held_back() {
+    let summed = body(the_element(), vec![method("Expr.sum")]);
+    for (label, varying) in [
+        ("element().sum()", summed.clone()),
+        ("len()", body(method("polars.len"), Vec::new())),
+        (
+            "col('k').first()",
+            body(
+                call("polars.col", json!({ "name": { "columns": ["k"] } })),
+                vec![method("Expr.first")],
+            ),
+        ),
+        (
+            "lit(1) + element().sum()",
+            body(one(), vec![taking("Expr.add", "other", summed.clone())]),
+        ),
+        (
+            "element().len().sum()",
+            body(the_element(), vec![method("Expr.len"), method("Expr.sum")]),
+        ),
+    ] {
+        assert!(!held(&in_a_group(accumulated(varying, Some(0)))), "{label}");
+    }
+}
+
+/// Polars can read past the end of a buffer after `cumulative_eval` of a scalar that a group
+/// evaluates, so the guard holds such a call, whatever its body reads.
+#[test]
+fn a_scalar_before_cumulative_eval_is_held_back_in_a_group() {
+    let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let multiplied = || body(the_element(), vec![method("Expr.product")]);
+    assert!(held(&in_a_group(then(
+        column("k"),
+        [call(
+            "Expr.cumulative_eval",
+            json!({ "expr": multiplied() })
+        )],
+    ))));
+    let followed = |root: Value, methods: Vec<Value>| {
+        let mut methods = methods;
+        methods.push(call("Expr.cumulative_eval", json!({ "expr": summed() })));
+        expression_from(root, methods)
+    };
+    let k = || call("polars.col", json!({ "name": { "columns": ["k"] } }));
+    let five = || call("polars.lit", json!({ "value": { "integer": 5 } }));
+    let added = |other: Value| taking("Expr.add", "other", other);
+    let condition = |then: Value| {
+        let when = call(
+            "polars.when",
+            json!({ "predicates": many(vec![column("k")]) }),
+        );
+        followed(
+            when,
+            vec![
+                taking("When.then", "statement", then.clone()),
+                taking("Then.otherwise", "statement", then),
+            ],
+        )
+    };
+    let scalars = [
+        ("first()", followed(k(), vec![method("Expr.first")])),
+        (
+            "sum().head(2)",
+            followed(k(), vec![method("Expr.sum"), method("Expr.head")]),
+        ),
+        ("len()", followed(method("polars.len"), Vec::new())),
+        ("implode()", followed(k(), vec![method("Expr.implode")])),
+        (
+            "upper_bound()",
+            followed(k(), vec![method("Expr.upper_bound")]),
+        ),
+        (
+            "lower_bound()",
+            followed(k(), vec![method("Expr.lower_bound")]),
+        ),
+        ("a literal", followed(five(), Vec::new())),
+        (
+            "a connected value",
+            followed(json!({ "input": "value" }), Vec::new()),
+        ),
+        (
+            "first() plus a literal",
+            followed(k(), vec![method("Expr.first"), added(integer_literal(1))]),
+        ),
+        (
+            "a condition of a scalar",
+            condition(body(k(), vec![method("Expr.first")])),
+        ),
+    ];
+    for (label, item) in scalars {
+        assert!(held(&in_a_group(item.clone())), "{label} in agg");
+        assert!(held(&selecting(over(item.clone()))), "{label} in over");
+        assert!(!held(&selecting(item)), "{label} in select");
+    }
+    // The element of a body is a scalar after a bound of it too.
+    let of_a_bound = body(
+        the_element(),
+        vec![
+            method("Expr.upper_bound"),
+            call("Expr.cumulative_eval", json!({ "expr": summed() })),
+        ],
+    );
+    assert!(
+        held(&selecting(evaluating(
+            column("l"),
+            "Expr.list.eval",
+            of_a_bound
+        ))),
+        "a bound of the element in a body"
+    );
+    // A column in a body is the value of the row.
+    let of_a_row = evaluating(column("l"), "Expr.list.eval", followed(k(), Vec::new()));
+    assert!(held(&selecting(of_a_row)), "a column in a body");
+    let given = [
+        ("a column", followed(k(), Vec::new())),
+        ("a running sum", followed(k(), vec![method("Expr.cum_sum")])),
+        ("first() over k", {
+            followed(
+                k(),
+                vec![
+                    method("Expr.first"),
+                    call(
+                        "Expr.over",
+                        json!({ "partition_by": many(vec![column("k")]) }),
+                    ),
+                ],
+            )
+        }),
+        (
+            "first() plus a column",
+            followed(k(), vec![method("Expr.first"), added(column("k"))]),
+        ),
+        ("a condition of columns", condition(column("k"))),
+    ];
+    for (label, item) in given {
+        assert!(!held(&in_a_group(item)), "{label}");
+    }
+    let of_the_element = evaluating(
+        column("l"),
+        "Expr.list.eval",
+        followed(the_element(), Vec::new()),
+    );
+    assert!(!held(&selecting(of_the_element)), "the element in a body");
+}
+
+/// A body that runs a call on each group gives a `Null` column where no prefix is selected, which
+/// Polars cannot put with the others of a group, so the guard holds it in a group and where a call
+/// reads what it gives.
+#[test]
+fn a_body_of_cumulative_eval_that_can_lose_its_dtype_is_held_back_where_it_is_read() {
+    let running = || {
+        body(
+            the_element(),
+            vec![method("Expr.cum_sum"), method("Expr.last")],
+        )
+    };
+    let summed = || body(the_element(), vec![method("Expr.sum")]);
+    let multiplied = || body(the_element(), vec![method("Expr.product")]);
+    assert!(held(&in_a_group(then(
+        column("k"),
+        [call(
+            "Expr.cumulative_eval",
+            json!({ "expr": multiplied() })
+        )],
+    ))));
+    let accumulate = |held: Value| {
+        then(
+            column("k"),
+            [call("Expr.cumulative_eval", json!({ "expr": held }))],
+        )
+    };
+    for (context, text) in [
+        ("agg", in_a_group(accumulate(running()))),
+        ("over", selecting(over(accumulate(running())))),
+        (
+            "followed by a call",
+            selecting(then(accumulate(running()), [call("Expr.sum", json!({}))])),
+        ),
+        (
+            "an argument",
+            selecting(then(
+                column("k"),
+                [taking("Expr.add", "other", accumulate(running()))],
+            )),
+        ),
+        (
+            "a predicate",
+            document(vec![step(
+                "s",
+                "LazyFrame.filter",
+                json!({ "predicates": many(vec![accumulate(running())]) }),
+            )]),
+        ),
+    ] {
+        assert!(held(&text), "{context}");
+    }
+    assert!(!held(&selecting(accumulate(running()))), "a select of it");
+    for text in [
+        in_a_group(accumulate(summed())),
+        selecting(then(accumulate(summed()), [call("Expr.sum", json!({}))])),
+    ] {
+        assert!(!held(&text), "{text}");
+    }
+}
+
+/// What the guard takes to keep the dtype of a body is on the list of the catalogue, each entry of
+/// which a test of this package asks of Polars.
+#[test]
+fn what_the_guard_takes_to_keep_a_dtype_is_on_the_list_of_the_catalogue() {
+    let of_aggregations = AGGREGATIONS
+        .iter()
+        .filter(|entry| !AGGREGATIONS_THAT_LOSE_A_DTYPE.contains(entry));
+    for entry in KEEPS_ITS_DTYPE.iter().chain(of_aggregations) {
+        assert!(
+            dageist_catalog::CALLS_THAT_KEEP_A_DTYPE.contains(entry),
+            "{entry}"
+        );
+    }
+}
+
+/// The partitions of a window make nothing vary in a body of `cumulative_eval`, those of
+/// `more_exprs` among them. The guard holds such a body for its `over` too, so the judge of a
+/// constant body is asked alone.
+#[test]
+fn a_second_partition_leaves_a_body_of_cumulative_eval_constant() {
+    let partitioned = body(
+        one(),
+        vec![
+            method("Expr.sum"),
+            call(
+                "Expr.over",
+                json!({
+                    "partition_by": many(vec![element()]),
+                    "more_exprs": many(vec![element()]),
+                }),
+            ),
+        ],
+    );
+    let given = json!({ "expr": partitioned });
+    assert!(can_be_constant("Expr.cumulative_eval", &given));
+    assert!(!can_be_constant("Expr.list.agg", &given));
+}
+
+/// The guard reads the parts of a condition alone: each a bare literal or a value for each element,
+/// or each a bare literal or one aggregation of the element. It holds every other condition and
+/// every `fill_nan` that a group evaluates.
+#[test]
+fn a_condition_of_parts_that_are_not_plainly_of_one_kind_is_held_back_in_a_group() {
+    let when = |predicate: Value, statement: Value, other: Value| {
+        body(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![predicate]) }),
+            ),
+            vec![
+                taking("When.then", "statement", statement),
+                taking("Then.otherwise", "statement", other),
+                method("Expr.last"),
+            ],
+        )
+    };
+    let element = || body(the_element(), Vec::new());
+    let each = |name: &str| body(the_element(), vec![method(name)]);
+    let accumulate = |held: Value| {
+        then(
+            column("k"),
+            [call("Expr.cumulative_eval", json!({ "expr": held }))],
+        )
+    };
+    let beside_the_elements = |statement: Value| when(each("Expr.is_null"), statement, element());
+    let of_a_literal = |methods: Vec<Value>| then(integer_literal(1), methods);
+    let filled = body(
+        the_element(),
+        vec![
+            taking("Expr.fill_nan", "value", each("Expr.first")),
+            method("Expr.last"),
+        ],
+    );
+    let constrained = body(
+        call(
+            "polars.when",
+            json!({
+                "predicates": many(vec![each("Expr.is_null")]),
+                "constraints": { "pairs": [] },
+            }),
+        ),
+        vec![
+            taking("When.then", "statement", element()),
+            method("Expr.last"),
+        ],
+    );
+    let beside_the_maximum = body(
+        the_element(),
+        vec![taking("Expr.add", "other", each("Expr.max"))],
+    );
+    for (label, held_body) in [
+        (
+            "an aggregation beside the elements",
+            beside_the_elements(each("Expr.max")),
+        ),
+        (
+            "elements beside an aggregation",
+            when(each("Expr.has_nulls"), each("Expr.abs"), each("Expr.max")),
+        ),
+        (
+            "an ordering beside an aggregation",
+            when(each("Expr.has_nulls"), each("Expr.sort"), each("Expr.max")),
+        ),
+        ("a column", beside_the_elements(column("k"))),
+        (
+            "an aggregation beside the elements in one part",
+            beside_the_elements(beside_the_maximum),
+        ),
+        (
+            "a shifted literal",
+            beside_the_elements(of_a_literal(vec![method("Expr.shift")])),
+        ),
+        (
+            "a value of a literal by its place",
+            beside_the_elements(of_a_literal(vec![taking(
+                "Expr.get",
+                "index",
+                integer_literal(0),
+            )])),
+        ),
+        (
+            "the sum of a range",
+            beside_the_elements(body(
+                call("polars.int_range", json!({ "end": integer_literal(3) })),
+                vec![method("Expr.sum")],
+            )),
+        ),
+        (
+            "a correlation of literals",
+            beside_the_elements(body(
+                call(
+                    "polars.corr",
+                    json!({ "a": integer_literal(1), "b": integer_literal(2) }),
+                ),
+                Vec::new(),
+            )),
+        ),
+        (
+            "an aggregation that gather_every follows",
+            beside_the_elements(body(
+                the_element(),
+                vec![
+                    method("Expr.max"),
+                    call("Expr.gather_every", json!({ "n": { "integer": 1 } })),
+                ],
+            )),
+        ),
+        ("fill_nan", filled),
+        ("constraints", constrained),
+        (
+            "a connected input",
+            beside_the_elements(
+                json!({ "expression": { "root": { "input": "series" }, "methods": [] } }),
+            ),
+        ),
+    ] {
+        assert!(held(&in_a_group(accumulate(held_body))), "{label}");
+    }
+    let compared = body(
+        the_element(),
+        vec![taking("Expr.gt", "other", integer_literal(1))],
+    );
+    for (label, kept_body) in [
+        (
+            "the elements beside a literal",
+            when(compared, element(), integer_literal(1)),
+        ),
+        (
+            "one aggregation of the element in each part",
+            when(each("Expr.has_nulls"), each("Expr.max"), each("Expr.min")),
+        ),
+    ] {
+        assert!(!held(&in_a_group(accumulate(kept_body))), "{label}");
+    }
 }

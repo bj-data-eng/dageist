@@ -56,7 +56,8 @@ pub use polars_ooc::Allocator;
 pub use frame::write_plan;
 #[cfg(feature = "test-util")]
 pub use plan_check::{
-    converted_plan_evaluates_a_body_for_each_element, evaluates_a_body_for_each_element,
+    accumulates_a_scalar_in_a_group, converted_plan_evaluates_a_body_for_each_element,
+    evaluates_a_body_for_each_element,
 };
 pub use questions::InProcessEngine;
 pub use sample::generate_documents;

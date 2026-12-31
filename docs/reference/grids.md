@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 102 grid files with 637 grids. The engine worker judges the cells of 571 of them.
+The folder has 103 grid files with 645 grids. The engine worker judges the cells of 579 of them.
 
 ## Grid files
 
@@ -22,6 +22,7 @@ The folder has 102 grid files with 637 grids. The engine worker judges the cells
 | [`cat_methods.rs`](../../crates/dageist-polars/fuzz/tests/grids/cat_methods.rs) | 5 | Yes | The grids of this file hold to Polars the methods of the `cat` namespace. They check that the walk and Polars both allow or both refuse the step of each cell, and that the dtype the walk gives is the one Polars gives. |
 | [`categories.rs`](../../crates/dageist-polars/fuzz/tests/grids/categories.rs) | 17 | Yes | The grids of this file hold to Polars the calls that read a `Categorical` or an `Enum` column, whose outcomes the categories of the dtype decide. They check that the walk and Polars both allow or both refuse the step of each cell, and that the class the walk gives at each location of an allowed step is the dtype Polars resolves there. |
 | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | 8 | Yes | The grids of this file hold to Polars the steps `polars.concat` and `polars.union`, which put the table of the step together with the tables of `items`. They check that the walk and Polars both allow or both refuse the step of each cell, with every word `how` offers. |
+| [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | 8 | Yes | The grids of this file hold `Expr.cumulative_eval` and the scope of its body to Polars. They check that the walk and Polars both allow or both refuse the step of each cell, and that they give the same dtype. |
 | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | 4 | Yes | The grids of this file hold `polars.date_diff` to Polars: they check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`datetime_constants.rs`](../../crates/dageist-polars/fuzz/tests/grids/datetime_constants.rs) | 2 | Partly | The grids of this file ask about a `Datetime` literal that `polars.datetime` makes, in every time unit. The literal stands alone and as the bounds of a range. |
 | [`durations.rs`](../../crates/dageist-polars/fuzz/tests/grids/durations.rs) | 1 | No | The grid of this file asks the engine and Polars about a duration string. It asks this on each `Date` and `Datetime` receiver of a method that reads the string. |
@@ -211,6 +212,14 @@ The folder has 102 grid files with 637 grids. The engine worker judges the cells
 | `concat-options` | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | Yes |
 | `concat-schemas` | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | Yes |
 | `concat-three-dtypes` | [`concat.rs`](../../crates/dageist-polars/fuzz/tests/grids/concat.rs) | Yes |
+| `cumulative-eval-bodies` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-columns` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-contexts` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-functions` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-list-diff` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-methods` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-min-samples` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
+| `cumulative-eval-receivers` | [`cumulative_eval.rs`](../../crates/dageist-polars/fuzz/tests/grids/cumulative_eval.rs) | Yes |
 | `date-diff-columns` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
 | `date-diff-contexts` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |
 | `date-diff-forms` | [`date_diff.rs`](../../crates/dageist-polars/fuzz/tests/grids/date_diff.rs) | Yes |

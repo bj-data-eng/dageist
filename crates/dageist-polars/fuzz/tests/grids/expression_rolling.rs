@@ -671,6 +671,16 @@ const ITEM_OF_A_WINDOW: &str = "a window of two rows holds two values of a colum
 fn known_of_receivers() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::Unbuildable,
+            Pattern::new()
+                .is("method", "Expr.cumulative_eval")
+                .one_of("after", ["a literal", "its first value"]),
+            "the harness holds the cell back: `cumulative_eval` of a scalar is not asked of Polars \
+             in a group, which the receiver of `rolling` is, where a call that reads it can read \
+             past the end of a buffer (#612)",
+        )
+        .saying("once for each element"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
                 "method",

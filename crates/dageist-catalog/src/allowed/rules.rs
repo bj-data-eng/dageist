@@ -73,15 +73,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
         }
         Rule::BodyGivesOneColumn => {
-            "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must give one column. Read one column, or one field of a `Struct`, in it."
+            "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must give one column. Read one column, or one field of a `Struct`, in it."
         }
         // Polars evaluates such a body once for each element, in the in-memory and the streaming
         // engine. For `list.agg`, in a group or a window, it reads memory that nothing wrote. For
         // `arr.agg` and `arr.eval` with `as_list`, it panics where an array is not null. The walk
         // judges the body as written, and the engine also checks the plan of the step, as Polars
-        // converts it and as Polars optimizes it.
+        // converts it and as Polars optimizes it. For `cumulative_eval` with `min_samples=0`, a
+        // body that reads nothing of the prefix gives one value for the whole column, in
+        // the in-memory and the streaming engine.
         Rule::AggregatedBodyIsNoConstant => {
-            "The body of `list.agg`, `arr.agg` or `arr.eval` with `as_list=True` must not be one that Polars makes constant, or may make constant by its structure, and plans to evaluate once for each element instead of each sub-list or sub-array. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
+            "The body of `list.agg`, `arr.agg`, `arr.eval` with `as_list=True` or `cumulative_eval` with `min_samples=0` must not be one that Polars makes constant, or may make constant by its structure, and then does not evaluate once for each sub-list, sub-array or prefix. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
         }
         // Polars refuses another body at schema resolution, in the in-memory and the streaming
         // engine, on a table with rows and on an empty one.
@@ -97,7 +99,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "A body that reads a column needs one value for each row from the value it follows. In `agg`, `having` and `over`, give that as an expression that starts from a column, from a function that reads a column row by row or from a condition of which a value does, or as `pl.lit` or a connected value followed by nothing but casts, aliases and renaming `name` methods: an aggregation and a count of values are refused there. Elsewhere, a count of values is refused unless the most it can give is one. Aggregate or count after the call, or read no column in the body."
         }
         Rule::RollingStandsInNoElementBody => {
-            "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list or sub-array. Use a `rolling_*` method, such as `rolling_sum`."
+            "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list, sub-array or prefix. Use a `rolling_*` method, such as `rolling_sum`."
         }
         Rule::ArgSortByNamesItsFirstKey => {
             "In a body, the first expression of `arg_sort_by` must end with an `alias` or be one column by its name: Polars takes the name of the result from it, and the element has none. Give that expression an `alias`."
@@ -943,6 +945,41 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::CsvWriterByteIsOneByte => {
             "`separator` and `quote_char` of a CSV writer must be one byte each, because Python refuses a string of another number of bytes. Write one ASCII character."
         }
+        // Polars refuses another body at schema resolution, in the in-memory and the streaming
+        // engine, on a table with rows and on an empty one.
+        Rule::CumulativeEvalBodyIsScalar => {
+            "The body of `cumulative_eval` must give a scalar for each prefix, as `element().sum()` does. End it with an aggregation, such as `sum` or `last`."
+        }
+        // Polars refuses such a body in a group or a window at execution, in the in-memory engine,
+        // and in the streaming engine where the table has rows.
+        Rule::CumulativeEvalBodyReadsNoColumnInAGroup => {
+            "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, the body of `cumulative_eval` must read no column, as Polars reads no column per prefix there. Read the elements alone, or use `cumulative_eval` in a `select`."
+        }
+        // Polars plans the dtype of the body and computes a `List` for each group there, in the
+        // in-memory engine, or in the streaming engine the values of the earlier groups, with no
+        // error, and a call after it can read past the end of a buffer. On a table with no rows it
+        // computes nothing, which the rule refuses too.
+        Rule::CumulativeEvalFollowsNoScalarInAGroup => {
+            "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal or a connected value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`."
+        }
+        // Where no prefix holds `min_samples` values, Polars runs the body on none, and a call that
+        // runs once for each prefix, or an aggregation such as `product`, gives `Null` values in
+        // place of the planned dtype. A later call on them, and a group of which no prefix holds
+        // the values, can panic.
+        Rule::CumulativeEvalBodyKeepsItsDtype => {
+            "The body of `cumulative_eval` takes only calls that keep their dtype where Polars runs it on no prefix. It takes no call such as `cum_sum`, `rank` or `product`, no `bin_intervals` given a count, no `fill_null` with `min`, `max` or `mean`, and no condition or `fill_nan` whose parts are of two kinds or of a kind that cannot be told. With one, Polars can give `Null` values in place of the planned dtype where too few values are not `null`, and can panic there or in a later call. Remove that call, give the condition parts of one kind, or set `min_samples=0` in a `select`."
+        }
+        // Polars evaluates the keys of a window in such a body on a frame of no columns and refuses
+        // the column at execution, in the in-memory and the streaming engine. On a table with no
+        // rows it evaluates no body, which the rule refuses too.
+        Rule::CumulativeEvalWindowReadsNoColumn => {
+            "In the body of `cumulative_eval`, `over` must not partition by a column, as Polars reads no column per prefix there. Partition by `element()`, or remove `over`."
+        }
+        // Python takes `min_samples` as an unsigned integer and refuses a negative one before
+        // Polars is asked.
+        Rule::CumulativeEvalMinSamplesIsUnsigned => {
+            "`min_samples` of `cumulative_eval` must be `>= 0`. Set it to such an integer, or remove it."
+        }
         // Polars does not check the two bytes against each other.
         Rule::CsvWriterQuoteCharDiffers => {
             "`quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them."
@@ -1312,6 +1349,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::CsvTableHasAColumn
         | Rule::CsvWriterByteIsOneByte
         | Rule::CsvWriterQuoteCharDiffers
+        | Rule::CumulativeEvalBodyIsScalar
+        | Rule::CumulativeEvalBodyKeepsItsDtype
+        | Rule::CumulativeEvalBodyReadsNoColumnInAGroup
+        | Rule::CumulativeEvalFollowsNoScalarInAGroup
+        | Rule::CumulativeEvalMinSamplesIsUnsigned
+        | Rule::CumulativeEvalWindowReadsNoColumn
         | Rule::ExtensionFitsTheCompression
         | Rule::FloatPrecisionFits
         | Rule::LineTerminatorEndsARow
@@ -1494,7 +1537,8 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
 
 /// The rule that forbids `entry` the integers it is given, if one does, with the words that say
 /// why: a negative seed, which Python cannot cast to the unsigned integer it passes to Polars,
-/// whichever method takes it, and a rolling window that needs more samples than it holds, which
+/// whichever method takes it, a negative `min_samples` of `cumulative_eval`, which Python takes as
+/// an unsigned integer too, and a rolling window that needs more samples than it holds, which
 /// Polars refuses for `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`,
 /// `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile` and `rolling_rank`, and
 /// `rolling_corr` and `rolling_cov`. A `rolling_quantile`'s window is 2 values where it is not
@@ -1507,6 +1551,15 @@ pub fn forbids_integers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, S
         && *seed < 0
     {
         return Some((Rule::SeedIsUnsigned, format!("`seed={seed}`")));
+    }
+    if entry == "Expr.cumulative_eval"
+        && let Some((_, samples)) = numbers.iter().find(|(name, _)| *name == "min_samples")
+        && *samples < 0
+    {
+        return Some((
+            Rule::CumulativeEvalMinSamplesIsUnsigned,
+            format!("`min_samples={samples}`"),
+        ));
     }
     let default = match entry {
         "Expr.rolling_quantile" => Some(2),
@@ -3364,6 +3417,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::CsvTableHasAColumn
         | Rule::CsvWriterByteIsOneByte
         | Rule::CsvWriterQuoteCharDiffers
+        | Rule::CumulativeEvalBodyIsScalar
+        | Rule::CumulativeEvalBodyKeepsItsDtype
+        | Rule::CumulativeEvalBodyReadsNoColumnInAGroup
+        | Rule::CumulativeEvalFollowsNoScalarInAGroup
+        | Rule::CumulativeEvalMinSamplesIsUnsigned
+        | Rule::CumulativeEvalWindowReadsNoColumn
         | Rule::ExtensionFitsTheCompression
         | Rule::FloatPrecisionFits
         | Rule::LineTerminatorEndsARow

@@ -793,7 +793,7 @@
     },
     {
       "name": "aggregated-body-is-no-constant",
-      "statement": "The body of `list.agg`, `arr.agg` or `arr.eval` with `as_list=True` must not be one that Polars makes constant, or may make constant by its structure, and plans to evaluate once for each element instead of each sub-list or sub-array. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
+      "statement": "The body of `list.agg`, `arr.agg`, `arr.eval` with `as_list=True` or `cumulative_eval` with `min_samples=0` must not be one that Polars makes constant, or may make constant by its structure, and then does not evaluate once for each sub-list, sub-array or prefix. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call."
     },
     {
       "name": "angle-is-not-of-a-struct",
@@ -889,7 +889,7 @@
     },
     {
       "name": "body-gives-one-column",
-      "statement": "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must give one column. Read one column, or one field of a `Struct`, in it."
+      "statement": "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must give one column. Read one column, or one field of a `Struct`, in it."
     },
     {
       "name": "array-eval-body-is-length-preserving",
@@ -970,6 +970,30 @@
     {
       "name": "csv-writer-quote-char-differs",
       "statement": "`quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them."
+    },
+    {
+      "name": "cumulative-eval-body-is-scalar",
+      "statement": "The body of `cumulative_eval` must give a scalar for each prefix, as `element().sum()` does. End it with an aggregation, such as `sum` or `last`."
+    },
+    {
+      "name": "cumulative-eval-body-keeps-its-dtype",
+      "statement": "The body of `cumulative_eval` takes only calls that keep their dtype where Polars runs it on no prefix. It takes no call such as `cum_sum`, `rank` or `product`, no `bin_intervals` given a count, no `fill_null` with `min`, `max` or `mean`, and no condition or `fill_nan` whose parts are of two kinds or of a kind that cannot be told. With one, Polars can give `Null` values in place of the planned dtype where too few values are not `null`, and can panic there or in a later call. Remove that call, give the condition parts of one kind, or set `min_samples=0` in a `select`."
+    },
+    {
+      "name": "cumulative-eval-body-reads-no-column-in-a-group",
+      "statement": "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, the body of `cumulative_eval` must read no column, as Polars reads no column per prefix there. Read the elements alone, or use `cumulative_eval` in a `select`."
+    },
+    {
+      "name": "cumulative-eval-follows-no-scalar-in-a-group",
+      "statement": "In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal or a connected value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`."
+    },
+    {
+      "name": "cumulative-eval-min-samples-is-unsigned",
+      "statement": "`min_samples` of `cumulative_eval` must be `>= 0`. Set it to such an integer, or remove it."
+    },
+    {
+      "name": "cumulative-eval-window-reads-no-column",
+      "statement": "In the body of `cumulative_eval`, `over` must not partition by a column, as Polars reads no column per prefix there. Partition by `element()`, or remove `over`."
     },
     {
       "name": "data-page-size-is-unsigned",
@@ -1345,7 +1369,7 @@
     },
     {
       "name": "rolling-stands-in-no-element-body",
-      "statement": "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list or sub-array. Use a `rolling_*` method, such as `rolling_sum`."
+      "statement": "The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list, sub-array or prefix. Use a `rolling_*` method, such as `rolling_sum`."
     },
     {
       "name": "rolling-values-are-not-a-struct",

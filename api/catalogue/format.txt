@@ -79,7 +79,8 @@
 # value only (`shift`'s `n` and `fill_value`), the number 1 of that dtype, and the others are at
 # their defaults. A body, such as the `expr` of `list.eval` or `arr.eval`, is `element()` in every
 # combination of every table, and has no lines of its own. The `predicate` of `list.filter`
-# is `element().is_not_null()`. `over` is given `partition_by`
+# is `element().is_not_null()`, and the `expr` of `cumulative_eval`, which Polars takes a
+# scalar for, `element().last()`. `over` is given `partition_by`
 # unless that or `order_by` is the parameter, each of which it takes alone, and
 # `*more_exprs` extends `partition_by`. A
 # cast is given the dtype of its receiver and a reinterpretation `signed=true`. A
@@ -180,7 +181,7 @@
 #   alias-is-no-join-key: A join key or a `join_where` predicate must not hold `alias`, nor what adds one: `pl.row_index`, `pl.ones`, `pl.zeros`, `pl.date`, `pl.time`, `pl.cum_sum_horizontal`, `pl.arg_sort_by` or a field of `pl.struct` given by name. Add the column with `with_columns` in a step before the join, rename it with a `name` method, or remove the alias from a predicate.
 #   align-shared-columns-are-keys: An `align` word of `how` takes a column of two tables or more only where every table has it, as a key of the alignment. Rename or remove the column in a step before, or add it to the tables that lack it.
 #   align-takes-a-common-column: An `align` word of `how` takes tables that have a column in common, which it aligns their rows by. Give each table that column, or use another `how`.
-#   aggregated-body-is-no-constant: The body of `list.agg`, `arr.agg` or `arr.eval` with `as_list=True` must not be one that Polars makes constant, or may make constant by its structure, and plans to evaluate once for each element instead of each sub-list or sub-array. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call.
+#   aggregated-body-is-no-constant: The body of `list.agg`, `arr.agg`, `arr.eval` with `as_list=True` or `cumulative_eval` with `min_samples=0` must not be one that Polars makes constant, or may make constant by its structure, and then does not evaluate once for each sub-list, sub-array or prefix. Aggregate the elements or read a column, and compare a count, or an aggregation with a connected value or a null, after the call.
 #   angle-is-not-of-a-struct: `arctan2` does not take a `Struct` as `y` or `x`. Apply it to a field, as `struct.field("a")` does, or to another column.
 #   append-without-upcast-meets-one-dtype: The expression and `other` of `append` with `upcast=False` must have one dtype. Cast them to one dtype, or set `upcast=True`.
 #   array-cut-is-of-a-constant: `n`, `offset` and `length` of `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` must be integer constants: an integer literal, a literal with an integer dtype, a cast of one to an integer dtype, or a difference of them. Write an integer literal, or set `as_array=False`.
@@ -204,7 +205,7 @@
 #   bin-count-is-within-bounds: A count of bins must be `1 <= n <= 100000`, since Polars refuses zero bins and allocates the breakpoints of a count before it reads the column. Set the count within these bounds.
 #   bin-count-takes-numeric: A count of bins in `bin_intervals` takes a numeric column only. Cast the column to a numeric dtype, or give `intervals` a list of breakpoints.
 #   bin-labels-are-one-for-each-bin: `labels` must be `False` or a list of strings that differ, one for each bin: one more than the breakpoints or fractions, or as many as the count. Correct `labels`.
-#   body-gives-one-column: The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must give one column. Read one column, or one field of a `Struct`, in it.
+#   body-gives-one-column: The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must give one column. Read one column, or one field of a `Struct`, in it.
 #   array-eval-body-is-length-preserving: Without `as_list=True`, the body of `arr.eval` must be length-preserving by its calls, as Polars plans it: an aggregation, a literal, a filter or a slice is refused, even where it keeps the number of values. Give `as_list=True` or use `arr.agg` for such a body.
 #   bound-needs-a-dtype: An integer or float literal, or an expression of such literals, followed by `lower_bound` or `upper_bound` must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or use a column.
 #   cat-method-takes-categories: `cat.len_bytes`, `len_chars`, `starts_with`, `ends_with` and `slice` take a `Categorical` or an `Enum` only, and Polars panics on another dtype. Cast the column, or use the method of the `str` namespace.
@@ -225,6 +226,12 @@
 #   csv-table-has-a-column: A table written to a CSV file must have a column, because Polars cannot read back a CSV file of a table of zero columns. Keep a column in the table, or remove the writer.
 #   csv-writer-byte-is-one-byte: `separator` and `quote_char` of a CSV writer must be one byte each, because Python refuses a string of another number of bytes. Write one ASCII character.
 #   csv-writer-quote-char-differs: `quote_char` and `separator` of a CSV writer must be two different bytes, their defaults included, because one byte cannot both quote a field and end it. Change one of them.
+#   cumulative-eval-body-is-scalar: The body of `cumulative_eval` must give a scalar for each prefix, as `element().sum()` does. End it with an aggregation, such as `sum` or `last`.
+#   cumulative-eval-body-keeps-its-dtype: The body of `cumulative_eval` takes only calls that keep their dtype where Polars runs it on no prefix. It takes no call such as `cum_sum`, `rank` or `product`, no `bin_intervals` given a count, no `fill_null` with `min`, `max` or `mean`, and no condition or `fill_nan` whose parts are of two kinds or of a kind that cannot be told. With one, Polars can give `Null` values in place of the planned dtype where too few values are not `null`, and can panic there or in a later call. Remove that call, give the condition parts of one kind, or set `min_samples=0` in a `select`.
+#   cumulative-eval-body-reads-no-column-in-a-group: In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, the body of `cumulative_eval` must read no column, as Polars reads no column per prefix there. Read the elements alone, or use `cumulative_eval` in a `select`.
+#   cumulative-eval-follows-no-scalar-in-a-group: In `agg`, `having`, `over`, `rolling`, the time groupings, `pivot` or another body, `cumulative_eval` must not follow a scalar, such as an aggregation, `len()`, a literal or a connected value, as Polars does not give the result that it plans for one there. Apply it to a column, or use it in a `select`.
+#   cumulative-eval-min-samples-is-unsigned: `min_samples` of `cumulative_eval` must be `>= 0`. Set it to such an integer, or remove it.
+#   cumulative-eval-window-reads-no-column: In the body of `cumulative_eval`, `over` must not partition by a column, as Polars reads no column per prefix there. Partition by `element()`, or remove `over`.
 #   data-page-size-is-unsigned: `data_page_size` must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove `data_page_size`.
 #   date-diff-takes-dates-or-times: `date_diff` takes two `Time` values, or two values that are each a `Date` or a `Datetime`, and counts `Time` values only in units shorter than a day. Cast one value, or count in `hour` or a shorter unit.
 #   decimal-scale-is-in-range: `scale` of `str.to_decimal` must be `0 <= scale <= 38`. Set `scale` to an integer in that range.
@@ -318,7 +325,7 @@
 #   reshape-dimensions-are-valid: `dimensions` of `reshape` must hold at least one dimension, no negative one after the first, and no leading part whose product is `> 4294967295`. Correct `dimensions`.
 #   rolling-key-matches-the-values: `by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length.
 #   rolling-min-samples-fits-the-window: `min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`. Decrease `min_samples`, or increase `window_size`.
-#   rolling-stands-in-no-element-body: The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval` or `arr.agg` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list or sub-array. Use a `rolling_*` method, such as `rolling_sum`.
+#   rolling-stands-in-no-element-body: The body of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` or `cumulative_eval` must hold no `rolling`, which takes its windows from an index column of a table, where a body reads the values of one sub-list, sub-array or prefix. Use a `rolling_*` method, such as `rolling_sum`.
 #   rolling-values-are-not-a-struct: `rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field("<name>")` does, or to another column.
 #   row-count-is-unsigned: A count of rows or of lines must not be negative, because Python takes it as an unsigned integer. Write `0` or a larger integer, or remove the argument.
 #   row-index-name-is-no-line-column: `row_index_name` must differ from `name`, its default `line` included, because Polars puts the row index in the place of the column of the lines and gives no error. Give the row index or the column of the lines another name.

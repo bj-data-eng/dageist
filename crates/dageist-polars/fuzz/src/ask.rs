@@ -819,7 +819,7 @@ impl<'a> Asking<'a> {
         let table = self.probe.as_ref()?.clone().collect_schema().ok()?;
         match body {
             Body::GroupValues => ElementScope::of_the_groups(entry_of(call), call, &table),
-            Body::ListElements | Body::ArrayElements => {
+            Body::ListElements | Body::ArrayElements | Body::PrefixElements => {
                 Some(ElementScope::of_the_elements(body, receivers, table))
             }
         }

@@ -934,7 +934,19 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::CsvColumnDtypeIsWritten => Some(Rule::CsvTableHasAColumn),
         Rule::CsvTableHasAColumn => Some(Rule::CsvWriterByteIsOneByte),
         Rule::CsvWriterByteIsOneByte => Some(Rule::CsvWriterQuoteCharDiffers),
-        Rule::CsvWriterQuoteCharDiffers => Some(Rule::DataPageSizeIsUnsigned),
+        Rule::CsvWriterQuoteCharDiffers => Some(Rule::CumulativeEvalBodyIsScalar),
+        Rule::CumulativeEvalBodyIsScalar => Some(Rule::CumulativeEvalBodyKeepsItsDtype),
+        Rule::CumulativeEvalBodyKeepsItsDtype => {
+            Some(Rule::CumulativeEvalBodyReadsNoColumnInAGroup)
+        }
+        Rule::CumulativeEvalBodyReadsNoColumnInAGroup => {
+            Some(Rule::CumulativeEvalFollowsNoScalarInAGroup)
+        }
+        Rule::CumulativeEvalFollowsNoScalarInAGroup => {
+            Some(Rule::CumulativeEvalMinSamplesIsUnsigned)
+        }
+        Rule::CumulativeEvalMinSamplesIsUnsigned => Some(Rule::CumulativeEvalWindowReadsNoColumn),
+        Rule::CumulativeEvalWindowReadsNoColumn => Some(Rule::DataPageSizeIsUnsigned),
         Rule::DataPageSizeIsUnsigned => Some(Rule::DateDiffTakesDatesOrTimes),
         Rule::DateDiffTakesDatesOrTimes => Some(Rule::DecimalScaleIsInRange),
         Rule::DecimalScaleIsInRange => Some(Rule::DurationIsValid),

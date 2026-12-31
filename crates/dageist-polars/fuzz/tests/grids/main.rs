@@ -25,6 +25,7 @@ mod cat_methods;
 mod categories;
 mod child;
 mod concat;
+mod cumulative_eval;
 mod date_diff;
 mod datetime_constants;
 mod durations;

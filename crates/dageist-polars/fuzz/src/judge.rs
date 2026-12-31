@@ -1072,6 +1072,39 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     end_dtype_difference(&claimed, trace)
 }
 
+/// Where the rows that `engine` gives of a case's first step hold another dtype than the schema
+/// of the step plans: the words of how. No difference is reported where Polars refuses the step,
+/// at its schema or at its rows.
+#[must_use]
+pub fn rows_dtype_difference(case: &Case, engine: Engine) -> Option<String> {
+    let step = &case.document.steps()[0];
+    let tables = |name: &str| {
+        case.connections
+            .tables
+            .iter()
+            .find(|(held, _)| held == name)
+            .map(|(_, table)| table.clone().lazy())
+    };
+    let literals = |name: &str| case.connections.literal(name);
+    let connected = Connected::new(&tables, &literals);
+    let (planned, rows) = panics::watch(|| {
+        let planned = ask::schema_of(step, 0, &case.working, connected)?.ok()?;
+        let rows = ask::collect_on(engine, step, 0, &case.working, connected, 100).ok()?;
+        Some((planned, rows))
+    })
+    .ok()??;
+    planned
+        .iter()
+        .zip(rows.columns())
+        .find(|((_, planned), column)| *planned != column.dtype())
+        .map(|((name, planned), column)| {
+            format!(
+                "the rows give {} for {name}, where Polars plans {planned}",
+                column.dtype()
+            )
+        })
+}
+
 /// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype
 /// Polars resolved there, as [`resolved_end`] says: the words of how. No difference is reported
 /// where Polars resolved no single column.

@@ -1,4 +1,5 @@
-//! The size of a range for each row, read before Polars is asked of a case that holds one.
+//! The size of a range for each row, and of what `cumulative_eval` reads, read before Polars is
+//! asked of a case that holds one.
 //!
 //! `date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and `linear_spaces` give a list
 //! for each row, and Polars makes every list from the values of its row and refuses no size first:
@@ -69,6 +70,13 @@
 //! rows. A string that cannot be read and may name such a call is held back. A case that is held
 //! back is no cell to run, and `Case` makes it unbuildable.
 //!
+//! `cumulative_eval` evaluates its body on each prefix of the values that it follows, so it reads
+//! up to `n (n + 1) / 2` elements of `n` values, and a body that keeps them, such as
+//! `element().implode()`, makes as many. Its receiver is counted as the values of the tables and
+//! connected lists, grown by the calls in it, its body in a body multiplies ([`bodies`]), and the
+//! evaluations of the call multiply as above. The sum of these elements is held to the same bound,
+//! with the ranges. A receiver that the guard cannot count holds the case back.
+//!
 //! The guard asks Polars only to read the connected tables of a step.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -88,6 +96,9 @@ use crate::judge::{Case, Connections};
 use crate::sample::{connected_names, fragments, is_one_step, reads_one_column};
 use crate::shape_size;
 use crate::window_size;
+
+/// The entry that evaluates its body on each prefix of the values it follows.
+const CUMULATIVE: &str = "Expr.cumulative_eval";
 
 /// The entries that give a range for each row.
 pub(crate) const RANGES: [&str; 5] = [
@@ -1017,13 +1028,14 @@ pub(crate) fn calls<'a>(value: &'a Value, found: &mut Vec<(&'a str, &'a Value)>)
     }
 }
 
-/// Whether `text` may name a range for each row, or a range or a repeat of one value, which a
-/// string that cannot be read is held back for: it holds a part of one of their names, or a
-/// backslash followed by `u`, with which the document reader decodes the name of an entry that
-/// this scan cannot.
+/// Whether `text` may name a range for each row, a range or a repeat of one value, or
+/// `cumulative_eval`, which a string that cannot be read is held back for: it holds a part of one
+/// of their names, or a backslash followed by `u`, with which the document reader decodes the name
+/// of an entry that this scan cannot.
 fn may_name_a_range(text: &str) -> bool {
     [
         "_range",
+        "cumulative_eval",
         "linear_space",
         "polars.ones",
         "polars.repeat",
@@ -1045,7 +1057,11 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     }
     let mut found = Vec::new();
     read.iter().for_each(|parsed| calls(parsed, &mut found));
-    if !found.iter().any(|(entry, _)| RANGES.contains(entry)) && !makes_values_in_a_body(&read) {
+    if !found
+        .iter()
+        .any(|(entry, _)| RANGES.contains(entry) || *entry == CUMULATIVE)
+        && !makes_values_in_a_body(&read)
+    {
         return false;
     }
     if !is_one_step(text) {
@@ -1063,6 +1079,12 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
     let evaluations = evaluations(&found, &tables, &[&MANY_EVALUATIONS]).saturating_mul(windows);
     let mut total = 0_u128;
     for call in bodies::placed(&read, tables) {
+        if call.entry == CUMULATIVE {
+            let Some(elements) = call.body_runs else {
+                return true;
+            };
+            total = total.saturating_add(elements.saturating_mul(evaluations));
+        }
         let counted = RANGES.contains(&call.entry)
             || (OF_ONE_VALUE.contains(&call.entry) && stands_in_a_body(&call));
         if !counted {
@@ -1121,12 +1143,13 @@ pub fn of_case(case: &Case) -> bool {
     of_connections(&case.document.write(), &case.working, &case.connections)
 }
 
-/// Whether `step` names a range for each row, or a range or a repeat of one value in a body. The
-/// plan of several steps holds every such step back, because a step before it can make any number
-/// of rows.
+/// Whether `step` names a range for each row, a range or a repeat of one value in a body, or
+/// `cumulative_eval`. The plan of several steps holds every such step back, because a step before
+/// it can make any number of rows.
 #[must_use]
 pub fn names_a_range(step: &Step) -> bool {
     names(step, &RANGES, may_name_a_range)
+        || names(step, &[CUMULATIVE], may_name_a_range)
         || Document::new(vec![step.clone()])
             .is_ok_and(|document| makes_values_in_a_body(&fragments(&document.write()).0))
 }

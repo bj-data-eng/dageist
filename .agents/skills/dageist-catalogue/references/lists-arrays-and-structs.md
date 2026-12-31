@@ -156,10 +156,14 @@ rules apply to lists and arrays:
 | `flat-number-is-no-list` | A numeric literal without an explicit dtype where a list or an array is needed |
 | `array-cut-is-of-a-constant`, `array-cut-keeps-its-dtype` | The offset and length of `arr.head`, `arr.tail` and `arr.slice` with `as_array` |
 | `array-place-is-in-the-width`, `place-is-not-a-struct` | The index that `get` reads |
-| `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-element-body`, `arg-sort-by-names-its-first-key` | `element()` and the bodies of `list.eval`, `list.agg`, `list.filter`, `arr.eval` and `arr.agg` |
+| `element-only-in-a-body`, `body-gives-one-column`, `column-in-a-body-meets-the-rows`, `rolling-stands-in-no-element-body`, `arg-sort-by-names-its-first-key` | `element()` and the bodies of `list.eval`, `list.agg`, `list.filter`, `arr.eval`, `arr.agg` and `cumulative_eval` |
 | `array-eval-body-is-length-preserving` | A body of `arr.eval` without `as_list` whose [planned height](../../../../crates/dageist-catalog/src/height.rs) is not that of a column |
-| `aggregated-body-is-no-constant` | A body of `list.agg`, of `arr.agg` or of `arr.eval` with `as_list` that Polars evaluates once for each element. The [judge of the catalogue](../../../../crates/dageist-catalog/src/constant_body.rs) reads the body as written, for the walk and the engine. The [check of the plan](../../../../crates/dageist-polars/src/plan_check.rs) of each built step, converted and optimized, carries the memory safety |
+| `aggregated-body-is-no-constant` | A body of `list.agg`, of `arr.agg` or of `arr.eval` with `as_list` that Polars evaluates once for each element, or of `cumulative_eval` with `min_samples=0` that gives one value for the whole column. The [judge of the catalogue](../../../../crates/dageist-catalog/src/constant_body.rs) reads the body as written, for the walk and the engine. The [check of the plan](../../../../crates/dageist-polars/src/plan_check.rs) of each built step, converted and optimized, carries the memory safety |
 | `list-filter-predicate-is-boolean` | The predicate of `list.filter` |
+| `cumulative-eval-body-is-scalar`, `cumulative-eval-min-samples-is-unsigned` | The body and `min_samples` of `cumulative_eval` |
+| `cumulative-eval-body-keeps-its-dtype` | The calls of a body that Polars can run on no prefix, where another call loses the dtype. [The list](../../../../crates/dageist-catalog/src/kept_dtype.rs) holds the calls that keep it, and its module tells where Polars loses it and how a condition is judged by its parts |
+| `cumulative-eval-window-reads-no-column`, `cumulative-eval-body-reads-no-column-in-a-group` | A column that the body of `cumulative_eval` partitions a window of its own by, or reads in a group or window |
+| `cumulative-eval-follows-no-scalar-in-a-group` | A scalar before `cumulative_eval` in a group or window. The [check of the plan](../../../../crates/dageist-polars/src/plan_check.rs) carries the memory safety too |
 
 A count of values beside the elements of a sub-array is the elements where it is the width of the
 `Array`, or where the walk does not know it at the root of an expression, as for a connected list.

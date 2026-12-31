@@ -797,6 +797,13 @@ fn forms_of_predicates() -> Choices<OfPredicates> {
                 other(vec![against(of_no_argument("Expr.cum_sum"))]),
             ),
             (
+                "the running evaluation of a < b",
+                other(vec![against(call(
+                    "Expr.cumulative_eval",
+                    json!({ "expr": doc::then(doc::element(), [of_no_argument("Expr.last")]) }),
+                ))]),
+            ),
+            (
                 "a sorted < b",
                 other(vec![against(of_no_argument("Expr.sort"))]),
             ),
@@ -2335,7 +2342,7 @@ const COUNTED_FORMS: [&str; 5] = [
 ];
 
 /// The forms of a predicate that the engine refuses as not elementwise.
-const NOT_ELEMENTWISE_FORMS: [&str; 18] = [
+const NOT_ELEMENTWISE_FORMS: [&str; 19] = [
     "a < the number of rows",
     "a < the sum of b",
     "a condition of the sum of a",
@@ -2353,6 +2360,7 @@ const NOT_ELEMENTWISE_FORMS: [&str; 18] = [
     "the greatest a of each f < b",
     "the greatest b > a",
     "the rank of a < b",
+    "the running evaluation of a < b",
     "the running sum of a < b",
 ];
 
@@ -2485,7 +2493,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 121] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 122] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2509,6 +2517,7 @@ const NOT_ELEMENTWISE_CALLS: [&str; 121] = [
     "Expr.cum_min",
     "Expr.cum_prod",
     "Expr.cum_sum",
+    "Expr.cumulative_eval",
     "Expr.diff",
     "Expr.dot",
     "Expr.drop_nans",

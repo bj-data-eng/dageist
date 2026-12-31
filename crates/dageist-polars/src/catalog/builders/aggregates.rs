@@ -2,7 +2,7 @@
 //! cumulative values, deviations and quantiles.
 
 use super::super::{Argument, Arguments, BuildError};
-use super::reading::float;
+use super::reading::{count, float};
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{APPROX_QUANTILE_METHOD, ERROR_TIGHTNESS, QUANTILE_METHOD};
 use polars::prelude::{ApproxQuantileMethod, Expr, QuantileMethod};
@@ -56,6 +56,15 @@ pub(super) fn item(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
 
 pub(super) fn cum_sum(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.cum_sum(arguments.boolean("reverse", false)?))
+}
+
+/// Python's `Expr.cumulative_eval` gives Polars the body and `min_samples`, which it takes as an
+/// unsigned integer and which is 1 where it is not given.
+pub(super) fn cumulative_eval(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.cumulative_eval(
+        arguments.required_expression("expr")?,
+        count(arguments, "min_samples")?.unwrap_or(1),
+    ))
 }
 
 pub(super) fn cum_count(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

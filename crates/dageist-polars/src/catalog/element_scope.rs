@@ -12,8 +12,9 @@ pub struct ElementScope {
     /// The dtypes of the values that `element()` stands for, one for each column of values that
     /// the body is evaluated over.
     values: Vec<DataType>,
-    /// The table of which the body reads columns, as a body over the elements of a sub-list or
-    /// sub-array does. `None` where it reads none, as the aggregate of a `pivot` does not.
+    /// The table of which the body reads columns, as a body over the elements of a sub-list, a
+    /// sub-array or a prefix does. `None` where it reads none, as the aggregate of a `pivot` does
+    /// not.
     table: Option<SchemaRef>,
 }
 
@@ -53,11 +54,11 @@ impl ElementScope {
         })
     }
 
-    /// The scope of a body over `body`, the elements of each sub-list or sub-array, after a value
-    /// of one of the dtypes `receivers`, which stands on a table of the schema `table`: the
-    /// elements have the inner dtype of each `List` among them, or of each `Array`, and the body
-    /// reads the columns of `table` too. A receiver of another dtype, which Polars refuses, gives
-    /// no element.
+    /// The scope of a body over `body`, the elements of each sub-list, sub-array or prefix, after
+    /// a value of one of the dtypes `receivers`, which stands on a table of the schema `table`: the
+    /// elements have the inner dtype of each `List` among them, or of each `Array`, or for a prefix
+    /// the dtype of each receiver, and the body reads the columns of `table` too. A receiver of
+    /// another dtype, which Polars refuses, gives no element.
     #[must_use]
     pub fn of_the_elements(body: Body, receivers: &[DataType], table: SchemaRef) -> Self {
         let values = receivers
@@ -65,6 +66,7 @@ impl ElementScope {
             .filter_map(|dtype| match (body, dtype) {
                 (Body::ListElements, DataType::List(inner))
                 | (Body::ArrayElements, DataType::Array(inner, _)) => Some((**inner).clone()),
+                (Body::PrefixElements, dtype) => Some(dtype.clone()),
                 _ => None,
             })
             .collect();

@@ -413,6 +413,13 @@ fn known_of_arguments() -> Vec<Known<Kind>> {
         )
         .saying("once for each element"),
         Known::new(
+            Kind::Unbuildable,
+            Pattern::new().is("parameter", "Expr.cumulative_eval(expr)"),
+            "the harness holds the cell back: a body of `cumulative_eval` that reads nothing of \
+             its prefix is not asked of Polars in a group, which the receiver of `rolling` is",
+        )
+        .saying("once for each element"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("parameter", "Expr.list.eval(expr)")

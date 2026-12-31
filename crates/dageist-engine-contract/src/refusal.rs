@@ -132,13 +132,18 @@ pub enum Rule {
     /// `Boolean` may stand partway through one.
     FilterPredicateIsBoolean,
     /// `polars.element` is valid only in a body: the `aggregate_function` of `pivot`, the `expr` of
-    /// `list.eval`, `list.agg`, `arr.eval` and `arr.agg` and the `predicate` of `list.filter`.
+    /// `list.eval`, `list.agg`, `arr.eval`, `arr.agg` and `cumulative_eval` and the `predicate` of
+    /// `list.filter`.
     /// Polars refuses it elsewhere, or panics.
     ElementOnlyInABody,
-    /// The body of `list.agg`, of `arr.agg` and of `arr.eval` with `as_list` is not a constant.
-    /// Polars evaluates a scalar elementwise body that reads no column once for each element and
-    /// not once for each sub-list or sub-array. For `list.agg`, in a group or a window, it then
-    /// reads memory that nothing wrote. For an array method it panics where an array is not null.
+    /// The body of `list.agg`, of `arr.agg`, of `arr.eval` with `as_list` and of `cumulative_eval`
+    /// with `min_samples=0` is not a constant. Polars evaluates a scalar elementwise body that
+    /// reads no column once for each element and not once for each sub-list or sub-array. For
+    /// `list.agg`, in a group or a window, it then reads memory that nothing wrote. For an array
+    /// method it panics where an array is not null. For `cumulative_eval` it gives one value of a
+    /// body that reads nothing of the prefix, an aggregation of a literal among them, for the whole
+    /// column, and in a group or a window it can read past the end of a buffer. With
+    /// `min_samples >= 1` it is right.
     /// The rule also refuses a few bodies of the array methods that Polars evaluates for each
     /// sub-array, such as `len() >= 0`, which the judge takes for constant as for a list.
     ///
@@ -156,9 +161,10 @@ pub enum Rule {
     /// The predicate of `list.filter` is a `Boolean`. Polars finds another dtype only at
     /// execution, on a table with rows; the rule refuses it on each table.
     ListFilterPredicateIsBoolean,
-    /// The body of a method of the `list` or the `arr` namespace gives one column, as a selection
-    /// of one column and a read of one field do. Polars refuses a body that gives two columns of
-    /// one name, and takes a selection of no column by leaving out the call.
+    /// The body of a method of the `list` or the `arr` namespace, and of `cumulative_eval`, gives
+    /// one column, as a selection of one column and a read of one field do. Polars refuses a body
+    /// that gives two columns of one name, and takes a selection of no column by leaving out the
+    /// call.
     BodyGivesOneColumn,
     /// Without `as_list`, the body of `arr.eval` has the planned height of a column, which
     /// `aexpr_projection_height` in `polars-plan` derives from its calls and not from the number of
@@ -184,7 +190,7 @@ pub enum Rule {
     /// Polars. This is about the outermost body: in a body in a body, the column already has
     /// the value of the row.
     ColumnInABodyMeetsTheRows,
-    /// `rolling` stands in no body over the elements of a sub-list or sub-array.
+    /// `rolling` stands in no body over the elements of a sub-list, sub-array or prefix.
     /// Polars refuses an index that is a column of the table where the body runs. It takes the
     /// index `""`, which is the element, and the rule refuses that too: the `rolling_*` methods
     /// give the windows of the elements.
@@ -1162,6 +1168,50 @@ pub enum Rule {
     /// The `quote_char` of a CSV writer is not its `separator`, their defaults included. Polars
     /// does not check it, and can write a file whose fields cannot be told apart.
     CsvWriterQuoteCharDiffers,
+    /// The body of `cumulative_eval` is a scalar at schema resolution, as an aggregation is.
+    /// Polars refuses another body there, `cumulative_eval` is not allowed with non-scalar output.
+    CumulativeEvalBodyIsScalar,
+    /// The body of `cumulative_eval` reads no column of the table where a group or a window
+    /// evaluates the call: in `agg`, `having`, `over`, `Expr.rolling`, the time groupings, the
+    /// aggregate of a `pivot` and another body, at any depth. Polars refuses it there at execution,
+    /// and takes it on a table with no rows in its streaming engine, which the rule refuses too. In
+    /// a `select`, the body reads the value of the last row of each prefix.
+    CumulativeEvalBodyReadsNoColumnInAGroup,
+    /// The body of `cumulative_eval` takes only calls that keep its dtype where Polars runs it on
+    /// no prefix, as where no prefix holds `min_samples` values: with another, such as `cum_sum`,
+    /// `rank` or `product`, Polars gives `Null` values in place of the planned dtype there, and can
+    /// panic there or in a later call. So do two forms of calls that it takes otherwise:
+    /// `bin_intervals` given a count, and `fill_null` with `min`, `max` or `mean`. So does a
+    /// condition or `fill_nan` one part of which is one value for each prefix, such as an
+    /// aggregation or a column, beside another that is a value for each element, or a literal of
+    /// several values. A part is taken for a literal only where it is `lit` or a connected value
+    /// and the calls that keep one. A part of which the walk cannot tell what it gives is refused
+    /// too: a connected list, a call of a literal or of written values beyond those, `first` given
+    /// columns, a part that holds a call whose number of values the data decide, such as
+    /// `drop_nulls` or `head`, with no aggregation after it, and `is_in` or `sort_by` given an
+    /// expression that is no literal. Each argument of a call in a part is judged so by itself. In
+    /// a `select` at `min_samples=0` Polars runs the body on every prefix, and the call stands. In
+    /// a group or a window the rule holds at each `min_samples`, which is stricter than Polars by
+    /// design: nothing can be asked there.
+    CumulativeEvalBodyKeepsItsDtype,
+    /// In the body of `cumulative_eval`, `over` partitions by no column of the table, at any depth:
+    /// Polars evaluates the partitions on a frame of no columns there and refuses the column at
+    /// execution, in a `select` too. It takes a column in `order_by`.
+    CumulativeEvalWindowReadsNoColumn,
+    /// Where a group or a window evaluates it, `cumulative_eval` follows no scalar: no
+    /// aggregation, literal, connected value or `len()`. Polars plans the dtype of the body there,
+    /// but computes a `List` for each group or, in an `agg` of its streaming engine, reads the
+    /// values of earlier groups, with no error, and a call after it can read past the end of a
+    /// buffer. The walk refuses every value that it takes for a scalar, which holds a few that
+    /// Polars computes rightly, such as `sum().head(2)`. In a `select`, a scalar is right.
+    ///
+    /// Two checks hold the rule, as it is one of memory: the walk, and the check of the plans of
+    /// each built step, which finds a `cumulative_eval` of what Polars plans as a scalar in a group
+    /// where the walk could not tell the shape of the value.
+    CumulativeEvalFollowsNoScalarInAGroup,
+    /// `min_samples` of `cumulative_eval` is `>= 0`: Python refuses a negative one before Polars is
+    /// asked, as it takes an unsigned integer.
+    CumulativeEvalMinSamplesIsUnsigned,
     /// The path of a writer with `check_extension` has an ending that fits its `compression`:
     /// `.gz` or none for `gzip`, `.zst` or none for `zstd`, and no `.gz`, `.zst` or `.zstd` for
     /// `uncompressed`. Polars checks this for a path that it opens, and not for an opened file,
@@ -1197,7 +1247,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 193] = [
+    pub const ALL: [Self; 199] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1246,6 +1296,12 @@ impl Rule {
         Self::CsvTableHasAColumn,
         Self::CsvWriterByteIsOneByte,
         Self::CsvWriterQuoteCharDiffers,
+        Self::CumulativeEvalBodyIsScalar,
+        Self::CumulativeEvalBodyKeepsItsDtype,
+        Self::CumulativeEvalBodyReadsNoColumnInAGroup,
+        Self::CumulativeEvalFollowsNoScalarInAGroup,
+        Self::CumulativeEvalMinSamplesIsUnsigned,
+        Self::CumulativeEvalWindowReadsNoColumn,
         Self::DataPageSizeIsUnsigned,
         Self::DateDiffTakesDatesOrTimes,
         Self::DecimalScaleIsInRange,
@@ -1536,6 +1592,16 @@ impl Rule {
             Self::CsvTableHasAColumn => "csv-table-has-a-column",
             Self::CsvWriterByteIsOneByte => "csv-writer-byte-is-one-byte",
             Self::CsvWriterQuoteCharDiffers => "csv-writer-quote-char-differs",
+            Self::CumulativeEvalBodyIsScalar => "cumulative-eval-body-is-scalar",
+            Self::CumulativeEvalBodyKeepsItsDtype => "cumulative-eval-body-keeps-its-dtype",
+            Self::CumulativeEvalBodyReadsNoColumnInAGroup => {
+                "cumulative-eval-body-reads-no-column-in-a-group"
+            }
+            Self::CumulativeEvalFollowsNoScalarInAGroup => {
+                "cumulative-eval-follows-no-scalar-in-a-group"
+            }
+            Self::CumulativeEvalMinSamplesIsUnsigned => "cumulative-eval-min-samples-is-unsigned",
+            Self::CumulativeEvalWindowReadsNoColumn => "cumulative-eval-window-reads-no-column",
             Self::ExtensionFitsTheCompression => "extension-fits-the-compression",
             Self::FloatPrecisionFits => "float-precision-fits",
             Self::LineTerminatorEndsARow => "line-terminator-ends-a-row",

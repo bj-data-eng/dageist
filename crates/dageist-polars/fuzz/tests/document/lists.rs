@@ -767,6 +767,14 @@ fn every_method_called() -> Vec<(String, Value)> {
             for parameter in &needed {
                 let value = match parameter.kind() {
                     dageist_catalog::Kind::Dtype => json!({ "dtype": "Int64" }),
+                    // A constant body of `cumulative_eval` is asked of no group, as a pivot's
+                    // aggregate is one, so its body is the last value of each prefix.
+                    _ if parameter.body_gives() == dageist_catalog::BodyGives::ValuePerPrefix => {
+                        expression_from(
+                            call("polars.element", json!({})),
+                            vec![call("Expr.last", json!({}))],
+                        )
+                    }
                     _ if parameter.shape() == dageist_catalog::Shape::Many => {
                         many(vec![literal(other)])
                     }

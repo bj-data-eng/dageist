@@ -182,8 +182,8 @@ export const GAPS: readonly Gap[] = [
     cover: { kind: 'stepParameter', entry: 'polars.concat', parameter: 'strict' },
     reason: 'Polars deprecates `strict`, so the catalogue omits it and it is not offered by design',
   },
-  // The methods that take a body, an expression evaluated on the elements of each sub-list (#611)
-  // or sub-array (#612).
+  // The methods that take a body, an expression evaluated on the elements of each sub-list (#611),
+  // sub-array or prefix (#612).
   {
     cover: { kind: 'entry', entry: 'Expr.arr.agg' },
     reason:
@@ -208,6 +208,11 @@ export const GAPS: readonly Gap[] = [
     cover: { kind: 'entry', entry: 'Expr.list.filter' },
     reason:
       'the editor does not draw a body, the predicate that `list.filter` evaluates on each sub-list; write it in the step document or in the text form',
+  },
+  {
+    cover: { kind: 'entry', entry: 'Expr.cumulative_eval' },
+    reason:
+      'the editor does not draw a body, the expression that `cumulative_eval` evaluates on each prefix; write it in the step document or in the text form',
   },
   // The columns of the second table of a step (#638).
   {
