@@ -39,8 +39,10 @@
 //! `Expr.rolling` makes a window for each row, once for each window of each `rolling` in whose
 //! receiver it stands. Its case is held back where the windows of its calls, each of at most the
 //! rows and counted in each window of a grouping, hold more than [`MOST_ROWS_IN_WINDOWS`] rows
-//! together. A call in a body makes a window for each value of each run of the body, as
-//! [`bodies`](crate::bodies) counts them. It is also held back where any of these holds:
+//! together. Polars expands a pattern as the index, `*` or `^...$`, into the columns that it
+//! matches, so that a pattern is counted as one set of windows for each column of a table, and each
+//! column is read as the index. A call in a body makes a window for each value of each run of the
+//! body, as [`bodies`](crate::bodies) counts them. It is also held back where any of these holds:
 //!
 //! - on groups, the `period` is zero, negative or below one time unit of the index, as Polars
 //!   computes it there, whatever the receiver is. A time unit beside an integer index and `i`
@@ -52,10 +54,10 @@
 //! - the index holds a value near the end of `Int64`, as for the steps, or the `period` and the
 //!   `offset` reach [`NEAR_THE_END`] together;
 //! - a duration whose amounts an `i64` does not hold, or an argument that the guard cannot read, an
-//!   `index_column` that is not the name of one column among them;
-//! - in a `join_where`, an index column that no table holds by its name;
-//! - in a body, an index column that no table holds by its name, or `''`, which is the element
-//!   there;
+//!   `index_column` that is not one name among them;
+//! - in a `join_where`, an index column that no table holds by its name, and a pattern;
+//! - in a body, an index column that no table holds by its name, `''`, which is the element there,
+//!   or a pattern;
 //! - a call in a body behind a receiver that the guards cannot count;
 //! - a document of more than one step, or of a query that starts elsewhere than on its table.
 //!
