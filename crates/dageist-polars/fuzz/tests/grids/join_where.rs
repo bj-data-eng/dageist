@@ -2508,7 +2508,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 122] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 124] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2521,6 +2521,8 @@ const NOT_ELEMENTWISE_CALLS: [&str; 122] = [
     "Expr.arg_unique",
     "Expr.arr.explode",
     "Expr.backward_fill",
+    "Expr.bin_quantiles",
+    "Expr.bin_ranks",
     "Expr.bitwise_and",
     "Expr.bitwise_or",
     "Expr.bitwise_xor",
@@ -2690,7 +2692,7 @@ const READS_OTHER_ROWS: &str = "it aggregates, appends, filters or reads the row
 
 /// The calls for which the search finds nothing that the engine takes on the table of rows, each
 /// with why, beside those of [`NOT_ELEMENTWISE_CALLS`].
-const NOT_COMPARED: [(&str, &str); 37] = [
+const NOT_COMPARED: [(&str, &str); 39] = [
     ("Expr.alias", ADDS_AN_ALIAS),
     ("polars.arg_sort_by", ADDS_AN_ALIAS),
     ("polars.cum_sum_horizontal", ADDS_AN_ALIAS),
@@ -2728,6 +2730,15 @@ const NOT_COMPARED: [(&str, &str); 37] = [
     (
         "polars.element",
         "it stands only where the elements of a list or the values of a pivot are evaluated",
+    ),
+    (
+        "polars.field",
+        "it stands only in a body over the fields of a struct",
+    ),
+    (
+        "Expr.list.filter",
+        "Polars' `join_where` refuses its predicate, which reads `element()`: it finds no column \
+         `''` (a Polars bug candidate, #292)",
     ),
     (
         "Expr.list.to_array",
