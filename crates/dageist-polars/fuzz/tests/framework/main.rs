@@ -18,7 +18,8 @@ use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::polars_example_dtype;
-use dageist_polars_fuzz::world::{World, dtypes_without_a_class};
+use dageist_polars_fuzz::world::{World, arrays_of_nested_values, dtypes_without_a_class};
+use polars::prelude::DataFrame;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -290,6 +291,34 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it()
         asked.holding_none().judge(select(window)).outcome(),
         Outcome::CannotTellPolarsAllows { .. }
     ));
+}
+
+#[test]
+fn a_panic_of_polars_where_the_walk_cannot_tell_is_no_agreement() {
+    // The walk has no class of an array of lists, so it cannot tell what a call gives of it.
+    // Polars 2.2.0 has no `nearest` interpolation of an array and panics on one that holds a null.
+    let (_, values) = arrays_of_nested_values()
+        .into_iter()
+        .find(|(label, _)| label == "Array(List(Int64), 1)")
+        .expect("the arrays of lists of integers");
+    let name = values.name().to_string();
+    let table = DataFrame::new(values.len(), vec![values.into()]).expect("a column");
+    let nearest = call(
+        "Expr.interpolate",
+        json!({ "method": { "choice": "nearest" } }),
+    );
+    let case = Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![column_then(&name, vec![nearest])]) }),
+        table,
+        Connections::new(),
+    );
+    let question = Question::any_refusal()
+        .at(Depth::Execution)
+        .cannot_tell(|_| true);
+    let judged = question.judge(case);
+    let kind = judged.outcome().kind();
+    assert!(!kind.is_agreed(), "{}", kind.words());
 }
 
 #[test]
