@@ -21,6 +21,7 @@
     "array-cut-is-of-a-constant",
     "array-place-is-in-the-width",
     "array-cut-keeps-its-dtype",
+    "array-interpolate-keeps-its-dtype",
     "arrays-meet-at-one-width",
     "array-width-is-a-literal",
     "arg-sort-by-names-its-first-key",

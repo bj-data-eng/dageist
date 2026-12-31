@@ -820,6 +820,10 @@
       "statement": "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Set `as_array=False`, or cast the inner dtype."
     },
     {
+      "name": "array-interpolate-keeps-its-dtype",
+      "statement": "Linear `interpolate`, also as `LazyFrame.interpolate` runs it, does not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Cast the inner dtype, or interpolate other columns only."
+    },
+    {
       "name": "arrays-meet-at-one-width",
       "statement": "The `Array` operands of a method that gives an `Array`, of `is_in`, `list.concat` and `arr.dot`, and the `Array` values of `then` and `otherwise` must have one known width; an `Array(Null)` given to `list.concat` may have any. Cast them to `List`, or slice them to one width with `arr.slice(..., as_array=True)`."
     },

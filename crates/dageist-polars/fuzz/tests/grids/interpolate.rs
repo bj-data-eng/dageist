@@ -506,6 +506,60 @@ fn frame_verdicts() -> Verdicts<Outcome> {
         })
 }
 
+/// The arrays of the world and of [`world::arrays_of_nested_values`] whose inner dtype Polars
+/// stores as another dtype, which the walk refuses a linear `interpolate` of.
+const ARRAYS_STORED_AS_ANOTHER_DTYPE: [&str; 23] = [
+    "Array(Categorical, 2)",
+    "Array(Date, 2)",
+    "Array(Datetime(ms), 2)",
+    "Array(Datetime(ms, UTC), 2)",
+    "Array(Datetime(ns), 2)",
+    "Array(Datetime(ns, UTC), 2)",
+    "Array(Datetime(us), 2)",
+    "Array(Datetime(us, UTC), 2)",
+    "Array(Decimal(10, 2), 2)",
+    "Array(Decimal(38, 10), 2)",
+    "Array(Duration(ms), 2)",
+    "Array(Duration(ns), 2)",
+    "Array(Duration(us), 2)",
+    "Array(Enum, 2)",
+    "Array(Time, 2)",
+    "Array(List(Date), 1)",
+    "Array(List(Categorical), 1)",
+    "Array(Array(Enum, 2), 1)",
+    "Array(Array(Decimal(10, 2), 2), 1)",
+    "Array(Struct(x: Time), 1)",
+    "Array(Struct(x: Categorical), 1)",
+    "Array(List(Struct(x: Duration(us))), 1)",
+    "Array(Map(String, Int64), 1)",
+];
+
+/// The walk refuses a linear `interpolate` of an array of [`ARRAYS_STORED_AS_ANOTHER_DTYPE`] on the
+/// axis `axis` of the columns, in the cells `pattern` narrows them to.
+pub(super) fn known_of_a_refused_array(axis: &'static str, pattern: &Pattern) -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        pattern.clone().one_of(axis, ARRAYS_STORED_AS_ANOTHER_DTYPE),
+        "the walk refuses a linear `interpolate` of an `Array` whose inner dtype Polars stores as \
+         another dtype, wherever it stands. What Polars does the context, the engine and the rows \
+         decide: it gives the stored values under the dtype of its schema, such as in a `select` \
+         of its in-memory engine, or panics, and where it does neither, such as in its streaming \
+         engine where the column holds no null, the rule is stricter (#846)",
+    )
+    .saying("rule array-interpolate-keeps-its-dtype")
+}
+
+/// The walk has no class of the nested values that Polars stores as they are, on the axis `axis`
+/// of the columns, and cannot tell the step.
+fn known_of_a_kept_array(axis: &'static str) -> Known<Kind> {
+    Known::new(
+        Kind::CannotTellPolarsAllows,
+        Pattern::new().one_of(axis, world::KEPT_NESTED_ARRAYS),
+        "the walk has no measured class for an array of lists, arrays or structs, and no rule \
+         refuses the `interpolate` of one whose inner dtype Polars stores as it is",
+    )
+}
+
 /// What the linear method, which a call with no `method` and the step take, is given.
 const LINEAR: [&str; 2] = ["not set", "linear"];
 
@@ -577,6 +631,10 @@ pub(super) fn known_of_a_group(pattern: Pattern) -> Known<Kind> {
 fn known() -> Vec<Known<Kind>> {
     let mut known =
         known_of_the_linear_method("receiver", &Pattern::new().one_of("method", LINEAR));
+    known.push(known_of_a_refused_array(
+        "receiver",
+        &Pattern::new().one_of("method", LINEAR),
+    ));
     known.push(
         Known::new(
             Kind::PolarsPanicked,
@@ -691,6 +749,7 @@ fn known_after() -> Vec<Known<Kind>> {
 /// What the grid of the arrays of nested values does not agree on.
 fn known_of_nested_values() -> Vec<Known<Kind>> {
     vec![
+        known_of_a_refused_array("receiver", &Pattern::new().one_of("method", LINEAR)),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().is("method", "nearest"),
@@ -704,7 +763,10 @@ fn known_of_nested_values() -> Vec<Known<Kind>> {
 }
 
 fn known_of_the_step() -> Vec<Known<Kind>> {
-    known_of_the_linear_method("columns", &Pattern::new())
+    let mut known = known_of_the_linear_method("columns", &Pattern::new());
+    known.push(known_of_a_refused_array("columns", &Pattern::new()));
+    known.push(known_of_a_kept_array("columns"));
+    known
 }
 
 #[test]

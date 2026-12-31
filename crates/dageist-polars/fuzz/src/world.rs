@@ -246,6 +246,15 @@ fn nested_values(dtype: &DataType, name: &str) -> Option<Series> {
         .ok()
 }
 
+/// The labels of [`arrays_of_nested_values`] whose inner dtype holds no dtype that Polars stores as
+/// another dtype: no rule refuses a call of them for the dtype it would lose.
+pub const KEPT_NESTED_ARRAYS: [&str; 4] = [
+    "Array(List(Int64), 1)",
+    "Array(List(Binary), 1)",
+    "Array(Array(String, 2), 1)",
+    "Array(Struct(x: Int64), 1)",
+];
+
 /// The arrays of one list, array or struct each, which have no class of the tables: every dtype
 /// that Polars stores as another dtype stands in one of them, behind a list, an array and a field,
 /// and each way of nesting also holds a dtype that Polars stores as it is. A row holds one such

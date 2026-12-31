@@ -43,6 +43,7 @@ except the cells that a `Known` line names.
 | `float-precision-fits` | `float_precision` of 65536 or more of `sink_csv`. Polars panics where a float column has a value. | [`writers_csv.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_csv.rs) |
 | `size-in-rows-fits-the-index` | `row_group_size` of `sink_parquet` or `record_batch_size` of `sink_ipc` of 2^32 or more. Polars panics as it writes. | [`writers.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers.rs), [`writers_ipc.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ipc.rs) |
 | `json-lines-hold-no-binary` | `sink_ndjson` of a table that holds `Binary` at any depth. Polars panics as it writes a row. | [`writers_ndjson.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/writers_ndjson.rs) |
+| `array-interpolate-keeps-its-dtype` | A linear `interpolate` of an `Array` that holds a dtype that Polars stores as another dtype. Polars gives the stored values under the dtype of its schema, or panics. | [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs) |
 | `asof-nearest-needs-a-distance` | `strategy="nearest"` of `join_asof` beside a `Boolean`, `String`, `Binary` or `Categorical` key. Polars panics where `by` is given. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `asof-tolerance-fits-the-key` | A duration string as `tolerance` of `join_asof` beside a key that is not temporal, among other keys that do not fit. Polars panics at schema resolution. | [`join_asof.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/join_asof.rs) |
 | `is-in-takes-a-list` | `is_in` of a collection nested as deeply as the value it follows. Polars deprecates this form. | [`membership.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/membership.rs) |
@@ -91,15 +92,12 @@ cells names the outcome in a `Known` line.
   `select` of the in-memory engine. Whether it does depends on the context, the engine, the count
   of threads and the rows. The `Known` lines are in
   [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs).
-- A linear `interpolate` of a `Boolean`, or of an `Array` of temporal values, of decimals, of
-  `Categorical` or of `Enum` values. The call gives the `Boolean` or physical values under the
-  dtype of the schema, and Polars panics where it reads them as that dtype, such as in the
-  aggregates and the `having` of a group by and in a window of the in-memory engine. Whether it
-  does depends on the context, the engine, the count of threads and the rows.
-  `LazyFrame.interpolate` does the same to the columns of these dtypes. The `Known` lines are in
-  [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs), and those
-  of an array of `Enum` or of `Categorical` values are in
-  [`categories.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/categories.rs).
+- A linear `interpolate` of a `Boolean`. The call gives the `Boolean` values under the `Float64`
+  of the schema, and Polars panics where it reads them as that dtype, such as in the aggregates
+  and the `having` of a group by and in a window of the in-memory engine. Whether it does depends
+  on the context, the engine, the count of threads and the rows. `LazyFrame.interpolate` does the
+  same to the columns of `Boolean`. The `Known` lines are in
+  [`interpolate.rs`](../../../../crates/dageist-polars/fuzz/tests/grids/interpolate.rs).
 - `interpolate` of a column that is claimed as sorted and holds a null between two values, so
   that the claim is false. A release build can panic where `interpolate` reads such a column by
   the claim, such as on a `Date` or a `Float64` column in the in-memory engine, and a debug build

@@ -1373,6 +1373,17 @@ fn what_does_not_aggregate_is_what_polars_says_in_windows() {
     .assert_agree(
         &of_a_group_by(group::listed_known())
             .chain([
+                super::interpolate::known_of_a_refused_array(
+                    "class",
+                    &Pattern::new().one_of(
+                        "then",
+                        [
+                            "Expr.interpolate",
+                            "Expr.first, Expr.interpolate",
+                            "Expr.interpolate, Expr.first",
+                        ],
+                    ),
+                ),
                 known_of_empty_windows(),
                 known_an_argument_the_walk_cannot_tell(
                     Pattern::new().has_one_of("then", UNTOLD_LISTED),
@@ -1409,6 +1420,16 @@ fn a_having_predicate_of_every_class_is_what_polars_says_in_windows() {
             .chain([
                 known_of_empty_windows(),
                 known_an_interpolated_boolean_literal(),
+                super::interpolate::known_of_a_refused_array(
+                    "class",
+                    &Pattern::new().one_of(
+                        "predicate",
+                        [
+                            "the first, Expr.interpolate",
+                            "the values, Expr.interpolate",
+                        ],
+                    ),
+                ),
                 known_an_argument_the_walk_cannot_tell(
                     Pattern::new().has_one_of("predicate", UNTOLD_IN_PREDICATES),
                 ),
@@ -1842,6 +1863,13 @@ fn every_form_of_a_key_beside_the_index_is_what_polars_says() {
         .assert_agree(
             &of_a_group_by(group::keys_known())
                 .chain([
+                    super::interpolate::known_of_a_refused_array(
+                        "class",
+                        &Pattern::new().one_of(
+                            "form",
+                            ["Expr.interpolate", "Expr.interpolate and n, two keys"],
+                        ),
+                    ),
                     known_a_key_not_of_each_row(
                         Pattern::new().one_of("form", KEYS_NOT_OF_EACH_ROW),
                     ),

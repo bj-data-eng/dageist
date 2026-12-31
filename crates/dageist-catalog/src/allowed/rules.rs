@@ -54,6 +54,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ArrayCutKeepsItsDtype => {
             "`arr.head`, `arr.tail` and `arr.slice` with `as_array=True` do not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Set `as_array=False`, or cast the inner dtype."
         }
+        // Polars' linear kernel gives an `Array` back as it is stored (`to_physical_repr` in
+        // `interpolate_linear`), at every depth, where the schema says the dtype it had. Its
+        // in-memory engine gives that column with no error, of a table with no rows too; its
+        // streaming engine panics where the column holds a null and gives the dtype of the schema
+        // where it holds none. Polars keeps the dtype of an extension dtype that an `Array` holds
+        // with no `List` or `Struct` between, but dageist holds no dtype that such a type is
+        // stored as, so it is refused there too. The rule goes when the Polars that dageist builds
+        // keeps the dtype (#846).
+        Rule::ArrayInterpolateKeepsItsDtype => {
+            "Linear `interpolate`, also as `LazyFrame.interpolate` runs it, does not take an `Array` whose inner dtype is or holds, at any depth, `Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`, `Enum`, `Map` or an extension dtype. Cast the inner dtype, or interpolate other columns only."
+        }
         // Polars panics at execution where it unwraps the failed cast of the Struct to an integer.
         Rule::PlaceIsNotAStruct => {
             "`list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field(\"i\")` does, or an integer column."
@@ -1273,6 +1284,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
+        | Rule::ArrayInterpolateKeepsItsDtype
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::MomentsShareAZone
@@ -3221,9 +3233,10 @@ fn holds_a_dtype_stored_as_another(dtype: &Dtype) -> bool {
 
 /// The rule that forbids `entry`, with `options` chosen, to follow a value of the dtype
 /// `receiver`, where Polars would give a value of another dtype than its schema says: a slice of an
-/// array with `as_array=True` whose inner dtype is stored as another dtype. The tables hold no line
-/// for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which the
-/// case line shows.
+/// array with `as_array=True`, or a linear `interpolate` of an array, whose inner dtype is stored
+/// as another dtype. The tables hold no line for `as_array` and none for the inner dtypes of an
+/// array that `interpolate` follows. The refusal is the rule alone: the dtype at fault is the
+/// receiver's, which the case line shows.
 #[must_use]
 pub fn forbids_receiver_with_options(
     entry: &str,
@@ -3238,6 +3251,8 @@ pub fn forbids_receiver_with_options(
         "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice" if given("as_array", "true") => {
             Rule::ArrayCutKeepsItsDtype
         }
+        // `linear` is the method where none is given.
+        "Expr.interpolate" if !given("method", "nearest") => Rule::ArrayInterpolateKeepsItsDtype,
         _ => return None,
     };
     holds_a_dtype_stored_as_another(inner).then_some(rule)
@@ -3437,6 +3452,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
+        | Rule::ArrayInterpolateKeepsItsDtype
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::PatternIsValid

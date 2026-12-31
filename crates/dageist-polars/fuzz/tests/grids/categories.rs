@@ -1507,6 +1507,16 @@ fn known_carried() -> Vec<Known<Cell>> {
              the walk does not know",
         )
         .saying("zip node received non-equal length inputs"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            method("Expr.interpolate")
+                .one_of("column", arrays)
+                .is("read by", "to_physical"),
+            "the walk refuses a linear `interpolate` of an `Array` of `Categorical` or of `Enum` \
+             values: Polars gives their codes under the dtype of its schema, which a call that \
+             reads the codes takes, such as `to_physical` in its in-memory engine (#846)",
+        )
+        .saying("rule array-interpolate-keeps-its-dtype"),
     ]
 }
 

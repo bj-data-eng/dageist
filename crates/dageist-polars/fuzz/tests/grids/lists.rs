@@ -3055,15 +3055,6 @@ fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says(
     .assert_agree(&known, 5_520);
 }
 
-/// The columns of [`world::arrays_of_nested_values`], whose inner dtype holds no dtype that
-/// Polars stores as another dtype: the walk has no class of them and no rule refuses their slices.
-const KEPT_NESTED_ARRAYS: [&str; 4] = [
-    "Array(List(Int64), 1)",
-    "Array(List(Binary), 1)",
-    "Array(Array(String, 2), 1)",
-    "Array(Struct(x: Int64), 1)",
-];
-
 /// The arrays of a list, an array or a struct, which have no class of the tables, and the slices
 /// of them that make an array: what `array-cut-keeps-its-dtype` reads of an inner dtype at any
 /// depth.
@@ -3076,11 +3067,11 @@ fn nested_arrays() -> Choices<Held> {
     )
 }
 
-/// The slices of the arrays of [`KEPT_NESTED_ARRAYS`], which the walk cannot tell, by what Polars
-/// does of each: it panics where a row holds no array and the slice holds values, and answers
-/// elsewhere.
+/// The slices of the arrays of [`world::KEPT_NESTED_ARRAYS`], which the walk cannot tell, by what
+/// Polars does of each: it panics where a row holds no array and the slice holds values, and
+/// answers elsewhere.
 fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
-    let kept = || Pattern::new().one_of("column", KEPT_NESTED_ARRAYS.map(world::name_of));
+    let kept = || Pattern::new().one_of("column", world::KEPT_NESTED_ARRAYS.map(world::name_of));
     let of_values = ["(n)", "(length)"];
     [
         Known::new(

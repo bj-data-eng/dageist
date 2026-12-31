@@ -335,6 +335,13 @@ pub enum Rule {
     /// gives the `Array` it builds that inner dtype at schema resolution, and at execution the
     /// dtype the values are stored as. Temporary, until Polars keeps the inner dtype (#831).
     ArrayCutKeepsItsDtype,
+    /// The linear `interpolate`, which a call with no `method` and `LazyFrame.interpolate` run,
+    /// does not take an `Array` whose inner dtype is or holds, at any depth, a dtype that Polars
+    /// stores as another dtype (`Date`, `Datetime`, `Duration`, `Time`, `Decimal`, `Categorical`,
+    /// `Enum`, `Map` or an extension dtype): Polars gives the values as they are stored under the
+    /// dtype of its schema. Its in-memory engine gives them with no error, and its streaming
+    /// engine panics where the column holds a null. Temporary, until Polars keeps the dtype (#846).
+    ArrayInterpolateKeepsItsDtype,
     /// The index that `get` reads of each `List` or `Array` is an integer, the dtype Polars
     /// casts what it is given to: a `Struct` is the one dtype it panics on, at execution, by an
     /// unwrap of the cast that failed.
@@ -1297,7 +1304,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 206] = [
+    pub const ALL: [Self; 207] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1307,6 +1314,7 @@ impl Rule {
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
+        Self::ArrayInterpolateKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::ArrayWidthIsALiteral,
         Self::ArgSortByNamesItsFirstKey,
@@ -1548,6 +1556,7 @@ impl Rule {
             Self::ArrayCutIsOfAConstant => "array-cut-is-of-a-constant",
             Self::ArrayPlaceIsInTheWidth => "array-place-is-in-the-width",
             Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",
+            Self::ArrayInterpolateKeepsItsDtype => "array-interpolate-keeps-its-dtype",
             Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
             Self::AsofByColumnIsNotNestedAlone => "asof-by-column-is-not-nested-alone",
