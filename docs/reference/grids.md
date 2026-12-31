@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 104 grid files with 650 grids. The engine worker judges the cells of 584 of them.
+The folder has 104 grid files with 651 grids. The engine worker judges the cells of 585 of them.
 
 ## Grid files
 
@@ -57,7 +57,7 @@ The folder has 104 grid files with 650 grids. The engine worker judges the cells
 | [`list_literals.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_literals.rs) | 6 | Yes | The grids of this file hold a list literal, `polars.lit` of a list, to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_pairs.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_pairs.rs) | 13 | Yes | The grids of this file hold to Polars the methods of the `list` namespace that take another list. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`list_set_nulls.rs`](../../crates/dageist-polars/fuzz/tests/grids/list_set_nulls.rs) | 1 | Yes | The grid of this file holds the set operations of two lists, beside a null, to Polars. It checks that the walk and Polars both allow or both refuse the step of each cell. |
-| [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | 15 | Yes | The grids of this file hold the `list` and `arr` namespaces, and `Array` columns of mixed widths, to Polars through step documents. |
+| [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | 16 | Yes | The grids of this file hold the `list` and `arr` namespaces, and `Array` columns of mixed widths, to Polars through step documents. |
 | [`lists_of_values.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists_of_values.rs) | 10 | Yes | The grids of this file hold `Expr.repeat_by` to Polars, and what `polars.list` and `Expr.repeat_by` make of a numeric literal without an explicit dtype. They check that the walk and Polars both allow or both refuse the step of each cell, and that the walk gives the dtype that Polars gives. |
 | [`literal.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal.rs) | 18 | Yes | The grids of this file ask about each rule that reads the value or the dtype of a literal. They cross each rule with every literal that a document can write. They also cross it with every class of column as the other operand. Polars is the judge. |
 | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | 3 | Yes | The grids of this file check each concrete dtype that the walk claims for a numeric literal without an explicit dtype. The literal stands beside each representative class. |
@@ -458,6 +458,7 @@ The folder has 104 grid files with 650 grids. The engine worker judges the cells
 | `list-and-array-slices-by-every-integer` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
 | `list-and-array-slices-by-expressions` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
 | `list-and-array-slices-by-integers` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
+| `list-and-array-slices-of-nested-values` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
 | `list-and-array-struct-indices` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
 | `list-and-array-values-in-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |
 | `list-and-array-values-outside-select` | [`lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/lists.rs) | Yes |

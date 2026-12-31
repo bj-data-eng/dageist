@@ -190,6 +190,11 @@ fn make_frame() -> DataFrame {
         .into(),
     );
     columns.extend(depth_two_columns());
+    columns.extend(
+        world::arrays_of_nested_values()
+            .into_iter()
+            .map(|(_, values)| Column::from(values)),
+    );
     // A column of each scalar dtype a list or an array holds, which a method that looks for an
     // element is given.
     for inner in Inner::ALL {
@@ -3026,6 +3031,35 @@ fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says(
     )
     .judge(judge_value)
     .assert_agree(&known, 5_520);
+}
+
+/// The arrays of a list, an array or a struct, which have no class of the tables, and the slices
+/// of them that make an array: what `array-cut-keeps-its-dtype` reads of an inner dtype at any
+/// depth.
+fn nested_arrays() -> Choices<Held> {
+    held(
+        world::arrays_of_nested_values()
+            .into_iter()
+            .map(|(label, _)| world::name_of(&label))
+            .collect(),
+    )
+}
+
+#[test]
+fn an_array_of_nested_values_sliced_as_an_array_is_what_polars_says() {
+    literal_grid(
+        "list-and-array-slices-of-nested-values",
+        &[Context::Select],
+        nested_arrays(),
+        &SLICE_RECEIVERS,
+        the_slices(),
+        // One offset, length or count that the width of each of these arrays holds: the grids of
+        // the arrays of every class cross the values and the dtypes a constant is written with.
+        Choices::of("value", [("1", Written::Integer(1))]),
+        Choices::of("dtype", [("none", None)]),
+    )
+    .judge(judge_value)
+    .assert_agree(&known_slices(), 100);
 }
 
 #[test]

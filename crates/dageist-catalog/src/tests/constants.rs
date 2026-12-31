@@ -2,7 +2,8 @@
 //! rules and the widths that follow from it, each as the probes of Python Polars 2.2.0 gave it.
 
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, NamedArgument, Root, TimeZonePolicy, Value,
+    Call, Categories, DocumentDtype, Dtype, EnumCategories, Expression, Field, NamedArgument, Root,
+    TimeZonePolicy, Value,
 };
 
 use crate::allowed::{forbids_an_array_slice_of, forbids_constants, width_of_an_array_slice};
@@ -334,6 +335,20 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         Dtype::Datetime(dageist_engine_contract::TimeUnit::Microseconds, None),
         Dtype::Duration(dageist_engine_contract::TimeUnit::Microseconds),
         Dtype::Decimal(10, 2),
+        Dtype::Categorical(Categories::global()),
+        Dtype::Enum(EnumCategories::listed_of(vec!["a".to_owned()])),
+        Dtype::List(Box::new(Dtype::Date)),
+        array(Dtype::Enum(EnumCategories::listed_of(vec!["a".to_owned()]))),
+        Dtype::Struct(vec![
+            Field::new("x", Dtype::Int64),
+            Field::new("y", Dtype::Time),
+        ]),
+        Dtype::List(Box::new(Dtype::Struct(vec![Field::new(
+            "x",
+            Dtype::Categorical(Categories::global()),
+        )]))),
+        unclassified("Map"),
+        unclassified("Extension"),
     ] {
         assert_eq!(
             forbids_an_array_slice_of("Expr.arr.head", &set, &array(element.clone())),
@@ -345,7 +360,20 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
             None
         );
     }
-    for element in [Dtype::Int64, Dtype::String, Dtype::Boolean, Dtype::Float32] {
+    for element in [
+        Dtype::Int64,
+        Dtype::String,
+        Dtype::Boolean,
+        Dtype::Float32,
+        Dtype::Binary,
+        Dtype::Null,
+        Dtype::List(Box::new(Dtype::Int64)),
+        array(Dtype::String),
+        Dtype::Struct(vec![
+            Field::new("x", Dtype::Int64),
+            Field::new("y", Dtype::String),
+        ]),
+    ] {
         assert_eq!(
             forbids_an_array_slice_of("Expr.arr.slice", &set, &array(element)),
             None
@@ -355,4 +383,12 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         forbids_an_array_slice_of("Expr.arr.get", &set, &array(Dtype::Date)),
         None
     );
+}
+
+/// A dtype that dageist has no variant of, by the name Polars gives it.
+fn unclassified(name: &str) -> Dtype {
+    Dtype::Unclassified {
+        name: name.to_owned(),
+        display: name.to_owned(),
+    }
 }
