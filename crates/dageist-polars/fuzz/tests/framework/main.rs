@@ -441,6 +441,41 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
 }
 
 #[test]
+fn a_method_whose_argument_has_a_form_of_its_own_is_given_one_that_it_takes() {
+    // Each of these takes a form that no value of the parameter's kind has: a dtype that is no
+    // dtype of the column, a count or a list of numbers, a list of labels or `False`. Polars 2.2.0
+    // and the walk take each call with a value of that form.
+    let cases: [(&str, &[&str]); 5] = [
+        ("Expr.bin.reinterpret", &["Binary"]),
+        ("Expr.cat.to", &["Int64", "Float64", "Boolean", "Date"]),
+        ("Expr.bin_intervals", &["Int64", "Float64", "String"]),
+        ("Expr.bin_quantiles", &["Int64", "Float64"]),
+        ("Expr.bin_ranks", &["Int64", "String"]),
+    ];
+    let question = Question::any_refusal().at(Depth::Execution);
+    for (id, labels) in cases {
+        let entry = dageist_catalog::entry(id).expect("an entry");
+        for label in labels {
+            let column = World::get().column(label);
+            let called = axes::call_of(entry, Some(column)).expect("a call");
+            let case = Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![column_then(&column.name, vec![called])]) }),
+                World::get().of(&[label]),
+                Connections::new(),
+            );
+            let judged = question.judge(case);
+            assert_eq!(
+                judged.outcome(),
+                &Outcome::BothAllow,
+                "{id} of {label}: {}",
+                judged.outcome().said()
+            );
+        }
+    }
+}
+
+#[test]
 fn what_a_call_does_after_a_class_is_what_the_tables_say_polars_does() {
     // The absolute value of an integer is one, for each row; its sum is a scalar of its dtype for
     // an `Int64`; a test for a null is a Boolean for each row; a string has no sum.
