@@ -1473,10 +1473,20 @@ fn derived_predicate_value(held: &Column, predicate: &DerivedPredicate) -> Resul
         Receiver::Null(class) => literals::null_of(*class).ok_or("no null")?.expression(),
         Receiver::Literal(class) => literals::one_of(*class).ok_or("no literal")?.expression(),
     };
-    Ok(match predicate.then {
-        Some(entry) => then(receiver, [called(entry, held)?]),
-        None => receiver,
-    })
+    let Some(entry) = predicate.then else {
+        return Ok(receiver);
+    };
+    // The operand of a `bin` method has the dtype of what the method follows, which for a null
+    // and a literal of `Binary` is not the column's.
+    let followed = match predicate.receiver {
+        Receiver::Null(Representative::Binary) | Receiver::Literal(Representative::Binary)
+            if entry.id().as_str().starts_with("Expr.bin.") =>
+        {
+            World::get().column(Representative::Binary.name())
+        }
+        _ => held,
+    };
+    Ok(then(receiver, [called(entry, followed)?]))
 }
 
 pub(super) fn predicate_case(point: &Predicated) -> Result<Case, String> {
