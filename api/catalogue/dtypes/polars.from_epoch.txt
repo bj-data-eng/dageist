@@ -8,6 +8,7 @@
 - | Array(Int128) Array(UInt64) Array(UInt128) | refused rows: cannot cast Array type (inner: 'Int128', to: 'Datetime('μs')')
 - | Array(Int64) Array(Int8) Array(Int16) Array(Int32) Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Datetime('μs')')
 - | Array(String) | refused rows: cannot mul non-numeric inner dtypes: (left: str, right: i64)
+- | Array(Struct) | refused rows: cannot mul non-numeric inner dtypes: (left: struct[2], right: i64)
 - | Array(Time) | refused rows: cannot mul non-numeric inner dtypes: (left: time, right: i64)
 - | Binary Categorical Enum | refused schema: failed to determine supertype of {a} and i64
 - | Date Time Datetime DatetimeZoned | refused schema: * not allowed on {a} and i64
@@ -20,6 +21,6 @@
 - | List(Float*) | refused rows: cannot cast List type (inner: 'Float64', to: 'Datetime('μs')')
 - | List(Int128) List(UInt64) List(UInt128) | refused rows: cannot cast List type (inner: 'Int128', to: 'Datetime('μs')')
 - | List(Int64) List(Int8) List(Int16) List(Int32) List(UInt8) List(UInt16) List(UInt32) List(Boolean) List(Null) | refused rows: cannot cast List type (inner: 'Int64', to: 'Datetime('μs')')
-- | List(String) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) List(Decimal) | refused rows: cannot mul columns: dtype was not list on all nesting levels: (left: {a}, right: i64)
+- | List(String) List(Date) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) List(Decimal) List(Struct) | refused rows: cannot mul columns: dtype was not list on all nesting levels: (left: {a}, right: i64)
 - | String | refused schema: arithmetic on dtypes {a} and i64 is not allowed (lhs: column 'b', rhs: expression `1000000`); try an explicit cast first
 - | Struct | refused schema: cannot * a struct with non-numeric field: (field: y, dtype: str)

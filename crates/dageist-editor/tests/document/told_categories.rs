@@ -29,7 +29,7 @@
 //!   `constraints` of `LazyFrame.filter` and `LazyFrame.remove`, since no context names that
 //!   position (#179), so statement 2 cannot fail there.
 //!
-//! The walk has no class for a list or an array of lists, of arrays or of structs (#237). It judges
+//! The walk has no class for a list or an array of lists or of arrays (#237). It judges
 //! no `append` of a column of the told dtype to such a value, and says that it cannot tell, which
 //! statement 2 allows. It can still refuse a column of other categories there, by the rule
 //! `categories-are-the-same`.

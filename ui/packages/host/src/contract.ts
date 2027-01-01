@@ -741,6 +741,7 @@ export const RULE_NAMES = [
   'element-dtype-is-implemented',
   'element-dtype-is-measured',
   'cast-gives-the-named-dtype',
+  'nested-structs-share-fields',
   'element-only-in-a-body',
   'aggregated-body-is-no-constant',
   'list-filter-predicate-is-boolean',

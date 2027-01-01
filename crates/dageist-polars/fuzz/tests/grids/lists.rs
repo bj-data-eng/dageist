@@ -104,7 +104,8 @@ const STRUCT: &str = "st";
 /// The column of lists of two integers each, which `to_array` of a width of two makes arrays of.
 const PAIRS: &str = "lists_of_two";
 
-/// The columns that are no class of the tables: lists of lists, of arrays and of structs.
+/// The columns of lists of lists, of lists of arrays and of lists of structs of one field. The
+/// first two are no class of the tables.
 const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
 
 fn nested(class: Representative, name: &str) -> Series {
@@ -120,8 +121,8 @@ fn make_frame() -> DataFrame {
         columns.push(nested(class, &column_of(class)).into());
     }
     let ints = |name: &str, rows: [Option<i64>; 3]| Series::new(name.into(), rows);
-    // A list of lists, of arrays and of structs: no class, and the methods are asked of them to see
-    // that the walk reports no dtype.
+    // A list of lists, of arrays and of structs of one field. The first two have no class, and the
+    // methods are asked of them to see that the walk reports no dtype; a list of structs has one.
     columns.push(
         ListChunked::from_iter([
             Some(ListChunked::from_iter([Some(Series::new("".into(), [1_i64, 3]))]).into_series()),
@@ -195,7 +196,7 @@ fn make_frame() -> DataFrame {
             .into_iter()
             .map(|(_, values)| Column::from(values)),
     );
-    // A column of each scalar dtype a list or an array holds, which a method that looks for an
+    // A column of each dtype that a class of list or array holds, which a method that looks for an
     // element is given.
     for inner in Inner::ALL {
         columns.push(
@@ -2118,6 +2119,16 @@ fn known_literals() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
+                .is("column", "deep_struct")
+                .contains_one_of("call", ["count_matches"]),
+            "Polars casts a number to a `Struct` of one field, which this column holds; the tables \
+             measured a number beside a `Struct` of two fields, and refuse it (#895)",
+        )
+        .saying("could not evaluate comparison")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
                 .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS)
                 .is("dtype", "Binary")
                 .is("value", "null"),
@@ -2317,6 +2328,17 @@ fn known_values() -> Vec<Known<Kind>> {
                  column of them as a literal cannot be built",
             )
             .saying("a document reads no literal of Decimal"),
+        ),
+        shared(
+            Known::new(
+                Kind::Unreadable,
+                Pattern::new()
+                    .contains_one_of("column", ["List_Struct", "Array_Struct"])
+                    .is("given", "a literal of the element's dtype"),
+                "a document reads no literal of a `Struct`, so a cell that gives an element of a \
+                 column of them as a literal cannot be built",
+            )
+            .saying("a document reads no literal of Struct"),
         ),
         shared(
             Known::new(
@@ -3096,9 +3118,9 @@ fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says(
     .assert_agree(&known, 5_520);
 }
 
-/// The arrays of a list, an array or a struct, which have no class of the tables, and the slices
-/// of them that make an array: what `array-cut-keeps-its-dtype` reads of an inner dtype at any
-/// depth.
+/// The arrays of a list, an array or a struct, of which the tables have a class for the arrays of
+/// structs alone, and the slices of them that make an array: what `array-cut-keeps-its-dtype` reads
+/// of an inner dtype at any depth.
 fn nested_arrays() -> Choices<Held> {
     held(
         world::arrays_of_nested_values()
@@ -3112,7 +3134,16 @@ fn nested_arrays() -> Choices<Held> {
 /// Polars does of each: it panics where a row holds no array and the slice holds values, and
 /// answers elsewhere.
 fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
-    let kept = || Pattern::new().one_of("column", world::KEPT_NESTED_ARRAYS.map(world::name_of));
+    // The walk has a class for an array of structs, so it judges the slices of one.
+    let kept = || {
+        Pattern::new().one_of(
+            "column",
+            world::KEPT_NESTED_ARRAYS
+                .into_iter()
+                .filter(|label| !label.starts_with("Array(Struct"))
+                .map(world::name_of),
+        )
+    };
     let of_values = ["(n)", "(length)"];
     [
         Known::new(
@@ -3120,7 +3151,7 @@ fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
             kept()
                 .one_of("receiver", ["Column", "Scalar"])
                 .contains_one_of("call", of_values),
-            "the walk has no measured class for an array of lists, arrays or structs, and no rule \
+            "the walk has no measured class for an array of lists or of arrays, and no rule \
              refuses a slice of one whose inner dtype Polars stores as it is. Polars panics where \
              a row holds no array and the slice holds values: the null row of the column, and, for \
              its first value, the null of a table with no rows (#742)",
@@ -3131,7 +3162,7 @@ fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
             kept()
                 .one_of("receiver", ["Column", "Scalar"])
                 .contains_one_of("call", ["(offset)"]),
-            "the walk has no measured class for an array of lists, arrays or structs, and Polars \
+            "the walk has no measured class for an array of lists or of arrays, and Polars \
              answers: a slice from offset 1 of arrays of width 1 holds no value, which a null row \
              does not stop",
         )
@@ -3139,7 +3170,7 @@ fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
         Known::new(
             Kind::Unknown,
             kept().is("receiver", "FirstRow"),
-            "the walk has no measured class for an array of lists, arrays or structs, and Polars \
+            "the walk has no measured class for an array of lists or of arrays, and Polars \
              answers: the first row of the column holds an array where the table has rows",
         )
         .saying("Polars Accepts"),
@@ -3150,6 +3181,22 @@ fn known_of_the_kept_nested_arrays() -> [Known<Kind>; 3] {
 fn an_array_of_nested_values_sliced_as_an_array_is_what_polars_says() {
     let mut known = known_slices();
     known.extend(known_of_the_kept_nested_arrays());
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "column",
+                [
+                    "Array(Struct(x: Time), 1)",
+                    "Array(Struct(x: Categorical), 1)",
+                ]
+                .map(world::name_of),
+            ),
+            "Polars gives the field as it is stored, an `Int64` or a `UInt32`, under the dtype of \
+             its schema, which this judge, comparing what each accepts, does not see (#831)",
+        )
+        .saying("array-cut-keeps-its-dtype"),
+    );
     literal_grid(
         "list-and-array-slices-of-nested-values",
         &[Context::Select],

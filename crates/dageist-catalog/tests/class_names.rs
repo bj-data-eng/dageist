@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{Inner, Representative as R};
 
 #[test]
 fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_not_say() {
-    let spellings: [(R, &str); 76] = [
+    let spellings: [(R, &str); 78] = [
         (R::Int8, "Int8"),
         (R::Int16, "Int16"),
         (R::Int32, "Int32"),
@@ -58,6 +58,7 @@ fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_no
         (R::List(Inner::Duration), "List(Duration)"),
         (R::List(Inner::Null), "List(Null)"),
         (R::List(Inner::Decimal), "List(Decimal)"),
+        (R::List(Inner::Struct), "List(Struct)"),
         (R::Array(Inner::Int8), "Array(Int8)"),
         (R::Array(Inner::Int16), "Array(Int16)"),
         (R::Array(Inner::Int32), "Array(Int32)"),
@@ -83,6 +84,7 @@ fn every_class_is_written_as_polars_names_it_with_no_parameter_the_class_does_no
         (R::Array(Inner::Duration), "Array(Duration)"),
         (R::Array(Inner::Null), "Array(Null)"),
         (R::Array(Inner::Decimal), "Array(Decimal)"),
+        (R::Array(Inner::Struct), "Array(Struct)"),
     ];
     // The table holds every class once.
     assert_eq!(spellings.len(), R::ALL.len());

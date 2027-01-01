@@ -157,6 +157,7 @@ pub struct dageist_editor::allowed::Fields(_)
 impl dageist_editor::allowed::Fields
 pub fn dageist_editor::allowed::Fields::dtype(&self) -> dageist_engine_contract::types::Dtype
 pub fn dageist_editor::allowed::Fields::get(&self, name: &str) -> core::option::Option<&dageist_editor::allowed::Field>
+pub fn dageist_editor::allowed::Fields::held_by(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub fn dageist_editor::allowed::Fields::holds_binary(&self) -> core::option::Option<bool>
 pub const fn dageist_editor::allowed::Fields::is_empty(&self) -> bool
 pub fn dageist_editor::allowed::Fields::iter(&self) -> core::slice::iter::Iter<'_, dageist_editor::allowed::Field>

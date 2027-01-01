@@ -1,5 +1,5 @@
 = - | all | -
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | - | refused schema: expected Array datatype for array operation, got: {R}
 Array(Binary) | - | refused rows: the schema says Binary and the rows give Float64
 Array(Categorical) | - | refused rows: the schema says Categorical and the rows give Float64
 Array(Date) Array(Datetime) | - | refused rows: the schema says Datetime(us) and the rows give Float64
@@ -11,6 +11,7 @@ Array(Float32) | - | allowed Float32 many
 Array(Int*) Array(UInt*) Array(Float64) Array(Boolean) Array(Decimal) | - | allowed Float64 many
 Array(Null) | - | refused rows: the schema says Null and the rows give Float64
 Array(String) | - | refused rows: the schema says String and the rows give Float64
+Array(Struct) | - | refused rows: the schema says Struct(x: Int64, y: String) and the rows give Float64
 Array(Time) | - | refused rows: the schema says Time and the rows give Float64
 Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
@@ -20,4 +21,5 @@ List(Datetime) | - | refused schema: expected Array datatype for array operation
 List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | - | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | - | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

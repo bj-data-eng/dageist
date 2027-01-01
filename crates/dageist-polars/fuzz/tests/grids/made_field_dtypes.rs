@@ -1,6 +1,6 @@
 //! The grid of this file holds to Polars the dtype that the walk claims of each field that a call
-//! makes of a value, and of each field of a `Struct` that another call reads or stores of it. A
-//! claim of a field in full is compared with the dtype that Polars resolves, its time unit,
+//! makes of a value, and of each field of a `Struct` that another call reads, gathers or stores of
+//! it. A claim of a field in full is compared with the dtype that Polars resolves, its time unit,
 //! time zone, width, precision and categories included. A field of the class alone is no failure,
 //! and the tally counts it. The grid asks at the schema only, whatever the walk refuses, so that no
 //! step runs on rows. The claims of a walk that refuses the step are not read. A cell where the
@@ -22,13 +22,13 @@
 //!   dimensions;
 //! - the maker: `polars.struct`, `value_counts`, `rle`, `list.to_struct`, `arr.to_struct`,
 //!   `struct.with_fields`, `struct.eval`, `bin_intervals` with its breakpoints, a field of a made
-//!   `Struct` read back by `struct.field` and by `field()`, and `to_physical`;
+//!   `Struct` read back by `struct.field` and by `field()`, `concat_list` of two `Struct` values of
+//!   one dtype and of two, and `to_physical`;
 //! - the context: a `select`, a group, a window, a body over the elements of a list, of an array
 //!   and of `cumulative_eval`, and a body of a list inside another. In a body the maker takes the
 //!   element, and the call stands before the body.
 //!
-//! What the axes leave out: `concat_list` of two `Struct` values, whose `List` of `Struct` the walk
-//! has no class of; and a connected list or value, whose dtype the walk does not follow into a
+//! What the axes leave out: a connected list or value, whose dtype the walk does not follow into a
 //! field.
 
 use dageist_catalog::allowed::{Context, Outer};
@@ -365,7 +365,7 @@ fn after(mut expression: Value, between: Between, start: Start) -> Value {
     expression
 }
 
-/// The call that makes a `Struct` of the value, or reads what one made.
+/// The call that makes a `Struct` of the value, or reads and gathers what one made.
 #[derive(Debug, Clone, Copy)]
 enum Maker {
     Struct,
@@ -378,10 +378,12 @@ enum Maker {
     FieldRead,
     FieldRoot,
     Bins,
+    Gathered,
+    GatheredOfTwo,
     Physical,
 }
 
-const MAKERS: [(&str, Maker); 11] = [
+const MAKERS: [(&str, Maker); 13] = [
     ("polars.struct", Maker::Struct),
     ("value_counts", Maker::ValueCounts),
     ("rle", Maker::Rle),
@@ -392,11 +394,13 @@ const MAKERS: [(&str, Maker); 11] = [
     ("struct.field of a made struct", Maker::FieldRead),
     ("field() of a made struct", Maker::FieldRoot),
     ("bin_intervals", Maker::Bins),
+    ("concat_list of two structs", Maker::Gathered),
+    ("concat_list of structs of two dtypes", Maker::GatheredOfTwo),
     ("to_physical of a made struct", Maker::Physical),
 ];
 
-/// What `maker` makes of `taken`.
-fn made(maker: Maker, taken: Value) -> Value {
+/// What `maker` makes of `taken`, beside the column `other` where it takes two values.
+fn made(maker: Maker, taken: Value, other: &str) -> Value {
     let named = |value: Value| {
         doc::then(
             value,
@@ -481,6 +485,22 @@ fn made(maker: Maker, taken: Value) -> Value {
                 }),
             )],
         ),
+        Maker::Gathered | Maker::GatheredOfTwo => {
+            let second = match maker {
+                Maker::GatheredOfTwo => doc::column(other),
+                _ => taken.clone(),
+            };
+            doc::expression_from(
+                doc::call(
+                    "polars.concat_list",
+                    json!({
+                        "exprs": structs(taken),
+                        "more_exprs": doc::many(vec![structs(second)]),
+                    }),
+                ),
+                Vec::new(),
+            )
+        }
         Maker::Physical => doc::then(structs(taken), [doc::call("Expr.to_physical", json!({}))]),
     }
 }
@@ -529,6 +549,7 @@ fn case(point: &Point) -> Result<Case, String> {
     let implode = || doc::call("Expr.implode", json!({}));
     let body = |entry: &str, inner: Value| doc::call(entry, json!({ "expr": inner }));
     let last = |inner: Value| doc::then(inner, [doc::call("Expr.last", json!({}))]);
+    let made = |maker, taken| made(maker, taken, other_of(start));
     let expression = match at {
         Where::Select | Where::Group => made(maker, held),
         Where::Window => doc::then(

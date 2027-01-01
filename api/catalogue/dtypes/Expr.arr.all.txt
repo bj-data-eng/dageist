@@ -1,5 +1,5 @@
 = - | all | -
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | - | refused schema: expected Array datatype for array operation, got: {R}
 Array(Binary) | - | refused rows: casting from BinaryView to Boolean not supported
 Array(Categorical) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got cat)
 Array(Date) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got date)
@@ -9,6 +9,7 @@ Array(Duration) | - | refused schema: expected boolean input for 'all_ignore_nul
 Array(Enum) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got enum)
 Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Null) Array(Decimal) | - | allowed Boolean many
 Array(String) | - | refused rows: casting from Utf8View to Boolean not supported
+Array(Struct) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got struct[2])
 Array(Time) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got time)
 Datetime | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
@@ -18,4 +19,5 @@ List(Datetime) | - | refused schema: expected Array datatype for array operation
 List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | - | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | - | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
