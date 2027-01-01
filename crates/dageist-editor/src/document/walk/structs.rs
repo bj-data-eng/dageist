@@ -1,11 +1,12 @@
 //! The fields of the structs and the widths of the arrays that an expression holds.
 
 use super::bodies::field_names;
+use super::conditions::are_shown_as;
 use super::{FieldsAt, Operand, WalkedCall, Walker};
-use crate::allowed::{Field, Fields, StructArgument};
+use crate::allowed::{Field, Fields, StructArgument, dtype_of_categories, keeps_the_width};
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::Representative;
-use dageist_engine_contract::{Call, Dtype, Expression, Root, Segment, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Root, Segment, TimeUnit, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
 /// it holds where it is a struct, whether it is a numeric literal without an explicit dtype, and
@@ -62,7 +63,7 @@ pub(super) fn struct_inputs(root: &Call) -> Vec<(Option<String>, &Expression)> {
 
 /// Whether the call of `entry` gives some of the values it follows, of their dtype: one value of
 /// them, or a head or a tail.
-fn gives_the_dtype_it_follows(entry: &str) -> bool {
+pub(super) fn gives_the_dtype_it_follows(entry: &str) -> bool {
     matches!(
         entry,
         "Expr.first" | "Expr.item" | "Expr.last" | "Expr.head" | "Expr.tail"
@@ -81,6 +82,37 @@ pub(super) fn cast_dtype(method: &Call) -> Option<&Dtype> {
 /// and so is as exact as that one.
 pub(super) fn keeps_the_dtype_in_full(method: &Call) -> bool {
     method.entry_id() == "Expr.implode" || gives_the_dtype_it_follows(method.entry_id())
+}
+
+/// Whether `method` changes the name of the value it follows and nothing else. `prefix_fields` and
+/// `suffix_fields` change the names in its dtype, and are none of these.
+pub(super) fn changes_the_name_only(method: &Call) -> bool {
+    matches!(
+        method.entry_id(),
+        "Expr.alias"
+            | "Expr.name.keep"
+            | "Expr.name.prefix"
+            | "Expr.name.replace"
+            | "Expr.name.strip_prefix"
+            | "Expr.name.strip_suffix"
+            | "Expr.name.suffix"
+            | "Expr.name.to_lowercase"
+            | "Expr.name.to_uppercase"
+    )
+}
+
+/// `followed` in the time unit that `method`, a `dt.cast_time_unit`, names: a `Datetime` keeps
+/// its time zone.
+pub(super) fn in_the_unit_named(method: &Call, followed: Dtype) -> Option<Dtype> {
+    let Some(Value::Choice(word)) = method.argument("time_unit") else {
+        return None;
+    };
+    let unit = TimeUnit::from_ascii(word)?;
+    match followed {
+        Dtype::Datetime(_, zone) => Some(Dtype::Datetime(unit, zone)),
+        Dtype::Duration(_) => Some(Dtype::Duration(unit)),
+        _ => None,
+    }
 }
 
 /// The dtype in full of what `method` gives after a value of the dtype `followed`, where the walk
@@ -103,12 +135,16 @@ pub(super) fn carried_after(
     }
 }
 
-/// The width of the array the expression gives after a call that follows one of the width `before`:
-/// the same where the call gives an array, as sorting and reversing one does, and none where it
-/// gives anything else.
-pub(super) fn width_after(before: Option<usize>, walked_call: &WalkedCall) -> Option<usize> {
+/// The width of the array the expression gives after `method`, a call that follows one of the
+/// width `before`: the same where the call gives an array of that width, as sorting and reversing
+/// one does, and none where it gives anything else or an array of another width.
+pub(super) fn width_after(
+    method: &Call,
+    before: Option<usize>,
+    walked_call: &WalkedCall,
+) -> Option<usize> {
     let result = walked_call.verdict()?.allowance()?.result()?;
-    matches!(result.class(), Some(Representative::Array(_)))
+    (matches!(result.class(), Some(Representative::Array(_))) && keeps_the_width(method.entry_id()))
         .then_some(before)
         .flatten()
 }
@@ -168,11 +204,21 @@ impl Walker<'_> {
                 from_literal_without_dtype: !sums
                     && (operand.literal_without_dtype.is_some() || operand.dynamic),
                 width: operand.width.filter(|_| !sums),
-                dtype: operand
-                    .carried
-                    .map(|at| self.fulls[at.0].clone())
-                    .or_else(|| operand.categories.and_then(|_| self.dtype_given(operand)))
-                    .filter(|_| !sums),
+                // The dtype in full where the walk follows it exactly, and that of the categories
+                // it knows. A literal without an explicit dtype takes the dtype of what it is
+                // combined with, which this is not.
+                dtype: {
+                    let open = operand.literal_without_dtype.is_some() || operand.dynamic;
+                    operand
+                        .exact
+                        .filter(|_| !open)
+                        .map(|at| self.fulls[at.0].clone())
+                        .or_else(|| {
+                            let categories = self.categories_at(operand.categories)?;
+                            dtype_of_categories(operand.dtype?, categories, operand.width)
+                        })
+                        .filter(|_| !sums)
+                },
             })
             .collect()
     }
@@ -198,14 +244,7 @@ impl Walker<'_> {
             .collect();
         made.into_iter()
             .zip(items)
-            .flat_map(|(mut input, (item, operand))| {
-                // The class of a temporal value holds one time unit and one time zone, so the
-                // dtype that the walk follows in full says the item's.
-                if operand.unit.is_some()
-                    && let Some(dtype) = self.dtype_given(operand)
-                {
-                    (input.class, input.dtype) = (None, Some(dtype));
-                }
+            .flat_map(|(input, (item, _))| {
                 let names = match item.root() {
                     Root::Call(root) if item.methods().is_empty() && input.name.is_none() => {
                         field_names(root)
@@ -327,11 +366,7 @@ impl Walker<'_> {
             .filter(|(_, operand)| operand.dtype == Some(Representative::Struct))
             .map(|(_, operand)| self.fields_of(Some(operand)))
             .collect();
-        if fields.len() > 1
-            && !fields
-                .iter()
-                .all(|held| held.is_some() && *held == fields[0])
-        {
+        if fields.len() > 1 && !fields.iter().all(|held| are_shown_as(&fields[0], held)) {
             return Some(
                 "the fields of the supertype of `Struct`s with different fields are not known",
             );
@@ -354,5 +389,39 @@ impl Walker<'_> {
             Dtype::Array(_, width) => Some(*width),
             _ => None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::allowed::{Allowance, Verdict};
+    use dageist_catalog::allowed::ResultDtype;
+
+    #[test]
+    fn an_array_keeps_its_width_through_a_call_that_gives_its_values() {
+        let array = Dtype::Array(Box::new(Dtype::Boolean), 2);
+        let gives = |result: &Dtype| WalkedCall {
+            follows: None,
+            verdict: Some(Verdict::Allowed(Allowance::of_an_element(Some(
+                ResultDtype::of_dtype(result.clone()),
+            )))),
+        };
+        let method = |entry: &'static str| Call::from_parts(entry, Vec::new());
+        for (entry, width) in [
+            ("Expr.sort", Some(3)),
+            ("Expr.reshape", None),
+            ("Expr.cast", None),
+        ] {
+            assert_eq!(
+                width_after(&method(entry), Some(3), &gives(&array)),
+                width,
+                "{entry}"
+            );
+        }
+        assert_eq!(
+            width_after(&method("Expr.sort"), Some(3), &gives(&Dtype::Int64)),
+            None
+        );
     }
 }

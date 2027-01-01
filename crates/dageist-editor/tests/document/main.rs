@@ -31,6 +31,7 @@ mod list_literal;
 mod list_pairs;
 mod lists;
 mod literal_pairs;
+mod made_fields;
 mod names;
 mod nanosecond_datetimes;
 mod nesting;

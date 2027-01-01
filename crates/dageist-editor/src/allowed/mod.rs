@@ -49,13 +49,14 @@ pub use candidates::{
     ArgumentSlot, Candidate, DefaultArgument, Fit, OptionOffer, OptionWord, Slot, default_argument,
     fit, left_out_at_start, option_offers, unset_parameters_at_root,
 };
-pub(crate) use fields::column_at;
 pub use fields::{DuplicateFieldName, Field, Fields, StructArgument};
+pub(crate) use fields::{column_at, dtype_of_categories};
 pub use literal::Literal;
 pub use literal_reading::{LiteralTarget, MAX_SAFE_INTEGER, Read, Unread, read_literal};
 pub(crate) use offers::chosen::RolledResult;
 pub use offers::chosen::{Bins, Chosen};
 pub use offers::insertion_point::{After, ConditionState, InsertionPoint};
+pub(crate) use offers::keeps_the_width;
 pub use offers::literals_without_dtype::refusal_parts;
 pub(crate) use offers::literals_without_dtype::{
     refused_as_ambiguous, refused_for_every_literal_without_dtype,

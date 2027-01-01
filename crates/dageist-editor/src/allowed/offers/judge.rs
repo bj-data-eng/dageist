@@ -21,6 +21,14 @@ use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
+/// Whether the `Array` that the call of `id` gives of an `Array` is as wide as the one it follows,
+/// among the calls that give one: a `reshape` makes the widths of its dimensions, and a document
+/// names no width of an `Array` for a cast. Every other call gives the values of the `Array` that
+/// it follows, or refuses an operand of another width.
+pub(crate) fn keeps_the_width(id: &str) -> bool {
+    !matches!(id, "Expr.cast" | "Expr.reshape")
+}
+
 /// The result that is a `Datetime` in the time unit `unit`, in the time zone `zone` or naive.
 pub(super) fn datetime(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
     ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
@@ -916,11 +924,19 @@ pub(super) fn judge(
     {
         ending = Ending::NotKnown(Unknown::SeveralColumnsOfAFieldRead);
     }
-    // An `Array` is written at the width it has, where the expression knows it.
-    if let (Some(width), Some(found)) = (chosen.width, &result)
-        && matches!(found.class(), Some(Representative::Array(_)))
+    // An `Array` is written at the width it has, where the expression knows it. A `reshape` that
+    // the walk shapes is written at the width of its own dimensions, and what a cast gives of an
+    // `Array` is of no width that the walk knows.
+    if let Some(found) = &result
+        && let Some(class @ Representative::Array(_)) = found.class()
     {
-        result = Some(found.of_width(width));
+        if !keeps_the_width(id) {
+            if id != "Expr.reshape" {
+                result = Some(ResultDtype::of_class_alone(class));
+            }
+        } else if let Some(width) = chosen.width {
+            result = Some(found.of_width(width));
+        }
     }
     // `list.to_array` makes an `Array` of the width it is given, as no list has one: it is written
     // at that width, and an expression that continues after it holds that width.

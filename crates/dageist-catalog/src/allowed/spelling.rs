@@ -404,6 +404,52 @@ pub fn unknown_dtype() -> Dtype {
     }
 }
 
+/// The dtype a field of a struct is when the walk knows its class and not the dtype in full. It is
+/// written as [`unknown_dtype`] is, `?`, and keeps the class, which [`class_of_unknown_dtype`]
+/// reads back where the field is read from the dtype of its struct. Its name is the place of the
+/// class in [`Representative::ALL`], so that it holds no dtype that the tables measured.
+#[must_use]
+pub fn unknown_dtype_of_class(class: Representative) -> Dtype {
+    let place = Representative::ALL
+        .iter()
+        .position(|listed| *listed == class)
+        .unwrap_or(Representative::ALL.len());
+    Dtype::Unclassified {
+        name: format!("{UNKNOWN_DTYPE}{place}"),
+        display: UNKNOWN_DTYPE.to_owned(),
+    }
+}
+
+/// The class that `dtype` keeps, where it is one that [`unknown_dtype_of_class`] gives.
+#[must_use]
+pub fn class_of_unknown_dtype(dtype: &Dtype) -> Option<Representative> {
+    let Dtype::Unclassified { name, .. } = dtype else {
+        return None;
+    };
+    let place: usize = name.strip_prefix(UNKNOWN_DTYPE)?.parse().ok()?;
+    Representative::ALL.get(place).copied()
+}
+
+/// `dtype` as a rule reads it: a field of a class alone, at any depth, is of the dtype the tables
+/// measured its class on, by which the rule judges the class. A message shows the dtype as it is
+/// given, never this one.
+pub(super) fn with_class_examples(dtype: &Dtype) -> Dtype {
+    if let Some(class) = class_of_unknown_dtype(dtype) {
+        return class.example_dtype();
+    }
+    match dtype {
+        Dtype::List(inner) => Dtype::List(Box::new(with_class_examples(inner))),
+        Dtype::Array(inner, width) => Dtype::Array(Box::new(with_class_examples(inner)), *width),
+        Dtype::Struct(fields) => Dtype::Struct(
+            fields
+                .iter()
+                .map(|field| Field::new(field.name(), with_class_examples(field.dtype())))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// How the tables write `dtype`: Polars' own name, with the parameters
 /// spelled out and no symbol outside ASCII, such as `Datetime(us, UTC)`,
 /// `Duration(ns)`, `List(Int64)` and `Array(Int64, 2)`.
@@ -430,6 +476,9 @@ pub fn dtype_name(dtype: &Dtype) -> String {
                 })
                 .collect();
             format!("Struct({})", fields.join(", "))
+        }
+        Dtype::Unclassified { .. } if class_of_unknown_dtype(dtype).is_some() => {
+            UNKNOWN_DTYPE.to_owned()
         }
         Dtype::Unclassified { name, .. } => name.clone(),
         scalar => Representative::of(scalar)

@@ -114,6 +114,10 @@ pub struct Chosen<'a> {
     /// The `Categorical` or `Enum` of the value the method follows, or inside its lists and
     /// arrays, where the expression knows it.
     pub(in crate::allowed) categories: Option<&'a Dtype>,
+    /// The dtype in full of the value the method follows, where the expression follows it
+    /// exactly: a column read, a typed value or a call that gathers expressions, through the calls
+    /// that give the dtype they follow.
+    pub(in crate::allowed) followed: Option<&'a Dtype>,
     /// The name the value the call follows is written under, where the expression knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
@@ -330,6 +334,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn following_categories(mut self, categories: Option<&'a Dtype>) -> Self {
         self.categories = categories;
+        self
+    }
+
+    /// The dtype in full of the value the method follows, where the expression follows it
+    /// exactly, which a field made of that value is written with.
+    #[must_use]
+    pub(crate) const fn following_dtype(mut self, followed: Option<&'a Dtype>) -> Self {
+        self.followed = followed;
         self
     }
 

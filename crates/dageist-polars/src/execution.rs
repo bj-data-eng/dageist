@@ -1527,6 +1527,7 @@ impl Builder<'_> {
                     ) {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
+                    self.refuse_a_struct_beside_a_null(method_entry, receiver)?;
                 }
             }
             state = match (build, state) {
@@ -1572,6 +1573,29 @@ impl Builder<'_> {
             Built::Expr(expr) => Ok(expr),
             Built::Condition(condition) => self.built(condition.into_expr()),
         }
+    }
+
+    /// Refuses the operator of `entry` built last, in a step with a part that the walk did not
+    /// judge, where it puts a null beside a `Struct`, or the other way round, that holds a field
+    /// the clause of `struct-arithmetic-needs-numbers` refuses, by the dtypes Polars resolves. The
+    /// walk cannot tell arithmetic on a `Struct`, and it may not know the dtype of a field. Nothing
+    /// is asked where a dtype does not resolve here: of the value followed, or of the argument.
+    fn refuse_a_struct_beside_a_null(
+        &self,
+        entry: &'static Entry,
+        receiver: &Dtype,
+    ) -> Result<(), Stop> {
+        for (_, argument) in &self.given {
+            let held = match (receiver, argument) {
+                (Dtype::Struct(_), Dtype::Null) => receiver,
+                (Dtype::Null, Dtype::Struct(_)) => argument,
+                _ => continue,
+            };
+            if let Err(refusal) = allowed::rule_forbids_a_struct_beside_a_null(entry, held) {
+                return self.stop(RunCause::NotAllowed(refusal));
+            }
+        }
+        Ok(())
     }
 
     /// The dtypes of the value `state` is, which a call that follows it is given: the one dtype it
