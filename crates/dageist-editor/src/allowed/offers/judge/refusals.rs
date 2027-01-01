@@ -5,13 +5,13 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{
-    Representative, forbids, forbids_argument_of_classes, forbids_constants, forbids_conversion,
-    forbids_decay, forbids_integers, forbids_overlapping_with_leftmost, forbids_receiver,
-    forbids_receiver_with_options, rule_refusal, rule_refusal_because,
+    Representative, forbids, forbids_argument, forbids_argument_of_classes, forbids_constants,
+    forbids_conversion, forbids_decay, forbids_integers, forbids_overlapping_with_leftmost,
+    forbids_receiver, forbids_receiver_with_options, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
-    EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
+    Dtype, EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
 };
 
 use super::{After, Chosen, ConditionState, InsertionPoint};
@@ -168,22 +168,19 @@ pub(super) fn by_rules(
     // An `Array` of an inner dtype stored as another dtype is not sliced as an `Array`.
     if let After::Value { dtype, .. } = insertion_point.after
         && let Some(rule) =
-            forbids_receiver_with_options(id, chosen.options, &dtype.example_dtype())
+            forbids_receiver_with_options(id, chosen.options, &followed_dtype(dtype, chosen))
     {
         // The inner dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));
     }
     // What Polars panics on is refused before it is asked, by the rule alone: the method and the
     // dtype of the receiver at fault are the case, which the case line shows. The fields of a
-    // `Struct` are those of the expression, where the walk knows them.
-    if let After::Value { dtype, .. } = insertion_point.after {
-        let receiver = match (dtype, chosen.fields) {
-            (Representative::Struct, Some(fields)) => fields.dtype(),
-            _ => dtype.example_dtype(),
-        };
-        if let Some(rule) = forbids_receiver(id, &receiver) {
-            return Some(rule_refusal(rule));
-        }
+    // `Struct`, and of one that a `List` or an `Array` holds, are those of the expression, where
+    // the walk knows them.
+    if let After::Value { dtype, .. } = insertion_point.after
+        && let Some(rule) = forbids_receiver(id, &followed_dtype(dtype, chosen))
+    {
+        return Some(rule_refusal(rule));
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its
     // rule: a collection nested as deeply as the value `is_in` follows.
@@ -195,12 +192,41 @@ pub(super) fn by_rules(
             .iter()
             .map(|name| (*name, Representative::Int64));
         for (name, argument) in chosen.arguments.iter().copied().chain(literals) {
-            if let Some((rule, said)) = forbids_argument_of_classes(id, name, dtype, argument) {
+            // Where a `List` or an `Array` of `Struct` stands on either side, the fields decide
+            // what Polars does, and they are the expression's where the walk knows them.
+            let given = chosen
+                .argument_fields
+                .iter()
+                .find(|(held, _)| *held == name)
+                .and_then(|(_, fields)| argument.dtype_of_fields(fields.dtype(), Some(2)));
+            let refused = if dtype.is_of_structs() || argument.is_of_structs() {
+                forbids_argument(
+                    id,
+                    name,
+                    &followed_dtype(dtype, chosen),
+                    &given.unwrap_or_else(|| argument.example_dtype()),
+                )
+            } else {
+                forbids_argument_of_classes(id, name, dtype, argument)
+            };
+            if let Some((rule, said)) = refused {
                 return Some(rule_refusal_because(rule, &said));
             }
         }
     }
     None
+}
+
+/// The dtype of the value of the class `class` that a call follows, as the rules read it: of the
+/// fields that the expression carries where the value holds a `Struct` and the walk knows them,
+/// and otherwise the dtype that the tables measured the class on. The width of an `Array` is not
+/// read by a rule, and stands as the width that the tables measured where the walk does not know
+/// it.
+fn followed_dtype(class: Representative, chosen: &Chosen<'_>) -> Dtype {
+    chosen
+        .fields
+        .and_then(|fields| class.dtype_of_fields(fields.dtype(), chosen.width.or(Some(2))))
+        .unwrap_or_else(|| class.example_dtype())
 }
 
 /// What the key a window follows is, by the class of the argument `by`, or `None` where no

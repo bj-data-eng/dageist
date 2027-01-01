@@ -514,8 +514,7 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .contains_one_of("holidays", ["imploded", "a scalar of", "the first row of"]),
             "Polars takes only a list of dates as the holidays, and refuses a list of lists, of \
-             arrays or of structs, which the tables have no class for, that a call made of a \
-             column of a dtype with no class, or of a column of lists imploded, gives, so the \
+             arrays or of structs that a call made of a column of a dtype with no class, or of a column of lists imploded, gives, so the \
              walk, which reads the dtype in full only of a column or a value with an explicit \
              dtype, does not tell what the call takes of one (#237)",
         )

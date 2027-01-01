@@ -16,7 +16,8 @@ use std::process::Command;
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::{
-    Looked, Outcome, Produces, SENSITIVE, Tables, measured_classes, restored,
+    Looked, Outcome, Produces, SENSITIVE, Tables, is_read_apart_from_structs, measured_classes,
+    restored,
 };
 
 use super::generate::{
@@ -106,7 +107,23 @@ fn measure_the_siblings() {
             &line.outcome,
             Outcome::Refused(reason) if reason.text.starts_with("Polars panicked")
         );
-        let sibling = |class: Option<Representative>| class.map(Representative::sibling);
+        // A list or an array of structs that the method is measured on is read as itself.
+        let sibling = |class: Option<Representative>| {
+            class.map(|class| {
+                let measured = measured_classes(job.entry.id().as_str());
+                if class.is_of_structs() && measured.contains(&class) {
+                    class
+                } else {
+                    class.sibling()
+                }
+            })
+        };
+        // The walk judges none of these.
+        if let (Some(receiver), Some(argument)) = (line.receiver, line.argument)
+            && is_read_apart_from_structs(line.entry, receiver, argument)
+        {
+            return None;
+        }
         let table = match tables.dtype(
             line.entry,
             line.parameter,
@@ -276,7 +293,7 @@ fn a_method_that_depends_on_the_inner_dtype_is_judged_for_the_classes_it_is_meas
         let measured = measured_classes(id);
         // The classes of the tables' own, and a list and an array of each class that such a
         // method is measured on as well.
-        assert_eq!(measured.len(), 44, "{id}");
+        assert_eq!(measured.len(), 46, "{id}");
         for job in dtype_jobs_over(|_| Representative::ALL.to_vec())
             .into_iter()
             .filter(|job| job.entry.id().as_str() == id)

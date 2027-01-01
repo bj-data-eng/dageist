@@ -730,6 +730,14 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans slices an `Array` of a dtype that Polars stores as another dtype with `as_array`, for it gives `as_array` only with literals; the grids of the slices hold each cell of it to Polars",
     ),
     (
+        "nested-structs-share-fields",
+        "the run raises it, where the walk cannot judge a call of lists or arrays of structs, and no document the corpus plans is one; the tests of the run in `dageist-polars-fuzz` hold it",
+    ),
+    (
+        "nested-struct-casts-to-strings",
+        "no document the corpus plans casts a `List` or an `Array` of `Struct`, for the tables measure no option of `cast` after one; the grid of the casts in `struct_lists.rs` holds each cell of it to Polars",
+    ),
+    (
         "bound-needs-a-dtype",
         "no document the corpus plans asks a literal without an explicit dtype for its minimum or maximum; the grids of the bounds and of the literals without an explicit dtype hold each cell of it to Polars",
     ),

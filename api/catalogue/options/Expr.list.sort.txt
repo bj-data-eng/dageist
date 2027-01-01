@@ -1,8 +1,8 @@
 = all
-* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: {R}
-* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: {R}
-* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: {R}
-* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Struct) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Struct) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Struct) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Struct) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(Datetime) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(Datetime) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
@@ -19,6 +19,10 @@ Array(Enum) | descending=false, nulls_last=false | refused schema: expected List
 Array(Enum) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
 Array(Enum) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
 Array(Enum) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
+Array(Struct) | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Struct({'x': Int64, 'y': String}), 2)
+Array(Struct) | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Struct({'x': Int64, 'y': String}), 2)
+Array(Struct) | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Array(Struct({'x': Int64, 'y': String}), 2)
+Array(Struct) | descending=true, nulls_last=true | refused schema: expected List data type for list operation, got: Array(Struct({'x': Int64, 'y': String}), 2)
 Datetime | descending=false, nulls_last=false | refused schema: expected List data type for list operation, got: Datetime('μs')
 Datetime | descending=false, nulls_last=true | refused schema: expected List data type for list operation, got: Datetime('μs')
 Datetime | descending=true, nulls_last=false | refused schema: expected List data type for list operation, got: Datetime('μs')

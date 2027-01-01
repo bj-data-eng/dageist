@@ -1155,6 +1155,24 @@ fn known() -> Vec<Known<Kind>> {
                  compute with the other operand (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .contains_one_of("call", ["spearman"])
+                    .contains_one_of("operand", ["Struct("]),
+                "the tables measure `corr` by `pearson`, and `spearman` casts a number to the \
+                 `Struct` of the other values, which Polars refuses as it ranks them",
+            )
+            .saying("must specify one field in the struct"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .contains_one_of("call", ["spearman"])
+                    .contains_one_of("receiver", ["Struct("]),
+                "the tables measure `corr` by `pearson`, and `spearman` casts a number to the \
+                 `Struct` of the other values, which Polars refuses as it ranks them",
+            )
+            .saying("must specify one field in the struct"),
         ]
         .map(Known::shared),
     );

@@ -183,16 +183,8 @@ impl Walker<'_> {
             Representative::Decimal => parts
                 .decimal
                 .map(|(precision, scale)| Dtype::Decimal(precision, scale)),
-            Representative::Struct => {
-                // A struct whose fields the walk reads as none may be one whose fields Polars reads
-                // from the rows, as `list.to_struct` without names makes.
-                let fields = &self.fieldsets[parts.fields?.0];
-                (!fields.is_empty()
-                    && fields
-                        .clone()
-                        .into_iter()
-                        .all(|field| field.dtype().is_some()))
-                .then(|| fields.dtype())
+            class if class.holds_a_struct() => {
+                class.dtype_of_fields(self.struct_of(parts.fields)?, parts.width)
             }
             class if class.holds_categories() => {
                 let categories = self.categories_at(parts.categories)?;
@@ -287,7 +279,7 @@ impl Walker<'_> {
         let leaf = received.map(|dtype| leaf_of(dtype).clone()).or_else(|| {
             // What the walk follows of a list or an array is of its inner dtype, and a width
             // is of an array.
-            let fields = parts.fields.filter(|_| class == Representative::Struct);
+            let fields = parts.fields.filter(|_| class.holds_a_struct());
             self.dtype_of_parts(
                 leaf_class,
                 Parts {

@@ -1,9 +1,10 @@
 = - | all | -
-* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | - | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Struct) | - | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(DatetimeZoned) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
 Array(Duration) | - | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
 Array(Enum) | - | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
+Array(Struct) | - | refused schema: expected List data type for list operation, got: Array(Struct({'x': Int64, 'y': String}), 2)
 Datetime | - | refused schema: expected List data type for list operation, got: Datetime('μs')
 DatetimeZoned | - | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
 Duration | - | refused schema: expected List data type for list operation, got: Duration('μs')
@@ -19,5 +20,6 @@ List(Float32) | - | allowed Float32 many
 List(Int*) List(UInt*) List(Float64) List(Boolean) List(Decimal) | - | allowed Float64 many
 List(Null) | - | refused rows: the schema says Null and the rows give Float64
 List(String) | - | refused rows: the schema says String and the rows give Float64
+List(Struct) | - | refused rows: the schema says Struct(x: Int64, y: String) and the rows give Float64
 List(Time) | - | refused rows: the schema says Time and the rows give Float64
 Struct | - | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

@@ -5,7 +5,8 @@ use dageist_catalog::allowed::{
     Context, Outer, Representative, ResultLength, ShiftFill, forbids_argument_of_classes,
     forbids_constants, forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
     rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
-    rule_forbids_a_receiver, rule_forbids_a_receiver_as_called, rule_refusal, rule_refusal_because,
+    rule_forbids_a_receiver, rule_forbids_a_receiver_as_called, rule_forbids_a_struct_cast,
+    rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::binning::{category_slice_length_refused, category_target_refused};
 use dageist_catalog::call::{
@@ -97,6 +98,21 @@ impl Walker<'_> {
             && let Err(refusal) = rule_forbids_a_receiver_as_called(method, dtype)
         {
             return Ok(Some(refusal));
+        }
+        // A cast of a `List` or an `Array` of `Struct`, followed or given to a call that casts
+        // what it is given, gives another dtype than planned unless it is to strings.
+        let followed = self.nested_structs_of(receiver_class, carried);
+        let given = arguments.iter().filter_map(|(name, operand)| {
+            let carried = operand.full.or(operand.carried).map(|at| &self.fulls[at.0]);
+            Some((
+                Some(name.as_str()),
+                self.nested_structs_of(operand.dtype, carried)?,
+            ))
+        });
+        for (parameter, dtype) in followed.map(|dtype| (None, dtype)).into_iter().chain(given) {
+            if let Err(refusal) = rule_forbids_a_struct_cast(method, parameter, &dtype) {
+                return Ok(Some(refusal));
+            }
         }
         // `name.keep` keeps the name of the first column the expression reads, and Polars refuses
         // an expression that reads none, whatever the rows.

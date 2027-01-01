@@ -1,4 +1,6 @@
 = quantile | measured+core | measured+core
+* - List(Struct) Array(Struct) | Int* UInt* Float* Decimal | allowed {R} one
+* - List(Struct) Array(Struct) | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 * | * - List(*) Array(*) Int* UInt* Float* Null Struct Decimal | refused schema: expected expression of dtype 'numeric' for quantile, got '{a}'
 * | Array(Binary) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Boolean) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
@@ -8,7 +10,7 @@
 * | Array(Float64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Int64) Array(Datetime) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 * | Array(String) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
-* | Int* UInt* Float* Decimal | allowed {R} one
+* | Array(Struct) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Struct([Field { name: "x", dtype: Int64, is_nullable: true, metadata: None }, Field { name: "y", dtype: Utf8View, is_nullable: true, metadata: None }]), is_nullable: true, metadata: None }, 2) not supported
 * | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
-* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 * | Struct | refused schema: must specify one field in the struct
+List(Struct) Array(Struct) | Int* UInt* Float* Null Decimal | allowed {R} one

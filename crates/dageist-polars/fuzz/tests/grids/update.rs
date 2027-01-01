@@ -709,12 +709,15 @@ fn known_of_the_values() -> Vec<Known<Kind>> {
             "the walk does not know the width of the supertype of `Array`s of different widths, \
              so it cannot tell the step, and Polars gives a `List` for the two",
         ),
-        not_known(
-            "List(Struct(z: Int64))",
-            "the dtype of an argument of `polars.coalesce` is not known",
-            "the tables have no class of a `List` of a `Struct` of the field `z`, so the walk \
-             cannot tell the step, and Polars judges it",
-        ),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .contains_one_of("dtypes", ["List(Struct(z: Int64))"])
+                .contains_one_of("dtypes", ["List(String)", "Array(String, 2)"]),
+            "Polars casts a `Struct` to a `String` by its values, and refuses a struct of null \
+             fields, which the data decide",
+        )
+        .saying("to `str` failed"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("dtypes", [pair_label(XY, YX), pair_label(YX, XY)]),

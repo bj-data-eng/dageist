@@ -318,6 +318,21 @@ fn known_of_both() -> Vec<Known<Cell>> {
         Known::new(
             Cell::WalkRefusesOnly,
             Pattern::new()
+                .one_of(
+                    "column",
+                    [
+                        "List(Struct(x: Int64, y: String))",
+                        "Array(Struct(x: Int64, y: String), 2)",
+                    ],
+                )
+                .is("inner", "Null"),
+            "the rule takes a cast of a `List` or an `Array` of `Struct` to a `List` of `String` \
+             only, where Polars casts each field; Polars takes this one: stricter by design",
+        )
+        .saying("nested-struct-casts-to-strings"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
                 .one_of("column", ["List(String)", "Array(String, 2)"])
                 .is("inner", "Int64"),
             "the tables measured the cast of a `String` to `Int64` on values that hold no integer, \

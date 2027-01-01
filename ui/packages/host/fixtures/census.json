@@ -750,6 +750,7 @@
     "List(Duration(us))",
     "List(Null)",
     "List(Decimal(10, 2))",
+    "List(Struct(x: Int64, y: String))",
     "Array(Int8, 2)",
     "Array(Int16, 2)",
     "Array(Int32, 2)",
@@ -773,7 +774,8 @@
     "Array(Datetime(us, UTC), 2)",
     "Array(Duration(us), 2)",
     "Array(Null, 2)",
-    "Array(Decimal(10, 2), 2)"
+    "Array(Decimal(10, 2), 2)",
+    "Array(Struct(x: Int64, y: String), 2)"
   ],
   "resultLengths": ["scalar", "frameLength", "counted"],
   "afterKinds": ["root", "value", "condition"],
@@ -1025,7 +1027,15 @@
     },
     {
       "name": "element-dtype-is-measured",
-      "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
+      "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date`, `Datetime` or `Struct` only. Cast the inner dtype to one of them."
+    },
+    {
+      "name": "nested-struct-casts-to-strings",
+      "statement": "A `List` or an `Array` of `Struct` is cast to a `List` or an `Array` of `String` only: Polars casts each field of the `Struct` in its place. Read the fields with `list.eval` or `arr.eval` first."
+    },
+    {
+      "name": "nested-structs-share-fields",
+      "statement": "A `List` or an `Array` of `Struct` is combined with `Struct` values of the same fields and with nulls. Give every other value those fields in a step before."
     },
     {
       "name": "element-only-in-a-body",

@@ -1535,7 +1535,7 @@ fn known_of_methods() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             of(&["Expr.implode", "Expr.repeat_by"]),
-            "a list of lists, arrays or structs has no class, and the walk judges no call of the \
+            "a list of lists or of arrays has no class, and the walk judges no call of the \
              tables that follows one, such as `last` (#237)",
         )
         .saying("the dtype of the expression before"),
@@ -1667,7 +1667,7 @@ fn known_of_functions() -> Vec<Known<Kind>> {
                 "polars.cum_sum_horizontal",
                 "polars.list",
             ]),
-            "a list of lists, arrays or structs has no class, and the walk judges no call of the \
+            "a list of lists or of arrays has no class, and the walk judges no call of the \
              tables that follows one, such as `last` (#237)",
         )
         .saying("the dtype of the expression before"),
@@ -1755,12 +1755,11 @@ fn known_of_bodies() -> Vec<Known<Kind>> {
         .saying("the dtype of an argument of `Expr.mul`"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("body", "a body in the body").one_of(
-                "inner dtype",
-                ["List(Int64)", "Struct(x: Int64, y: String)"],
-            ),
-            "a list of lists and a list of structs have no class, and the walk judges no call of \
-             the tables that follows one, such as `list.sum` (#237)",
+            Pattern::new()
+                .is("body", "a body in the body")
+                .is("inner dtype", "List(Int64)"),
+            "a list of lists has no class, and the walk judges no call of the tables that follows \
+             one, such as `list.sum` (#237)",
         )
         .saying("the dtype of the expression before"),
         Known::new(

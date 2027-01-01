@@ -1,21 +1,30 @@
-= - | measured | -
+= - | Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(Int64) List(String) Struct Array(Int64) Decimal List(Struct) Array(Struct) | -
 * | - | allowed {R} many
-= fill_value | measured | measured
-* - Float* Int32 Int64 String Enum Time Datetime DatetimeZoned Duration Null Struct | Time | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-* - Float* Int32 Int64 UInt32 UInt64 String Enum Date Datetime DatetimeZoned Duration Null Struct | Date | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-* - Float* Int32 Int64 UInt32 UInt64 String Enum Date Datetime DatetimeZoned Duration Null Struct | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Datetime('μs')"))
-* - Float* Int32 Int64 UInt32 UInt64 String Enum Date Datetime DatetimeZoned Duration Null Struct | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Datetime('μs', 'UTC')"))
-* - Float* Int32 Int64 UInt32 UInt64 String Enum Date Datetime DatetimeZoned Duration Null Struct | Duration | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Duration('μs')"))
-* - List(*) Binary Categorical Enum Duration Array(Int64) | String | allowed {A} many
-* - List(*) String Binary Categorical Enum Struct Array(Int64) | Float64 | allowed {A} many
-* - String Binary Enum Datetime DatetimeZoned Duration Null Struct | Binary | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-* - String Enum Datetime DatetimeZoned Duration Null Struct | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}([...])"))
-* - Struct | Struct | refused schema: must specify one field in the struct
-* | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
-* | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
-* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+= fill_value | Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(Int64) List(String) Struct Array(Int64) Decimal List(Struct) Array(Struct) | Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(Int64) List(String) Struct Array(Int64) Decimal List(Struct) Array(Struct)
+* - List(*) Array(*) Binary Categorical Enum Duration | String | allowed {A} many
+* - List(*) Array(*) Float* Int128 UInt64 UInt128 String Binary Categorical Enum Struct Decimal | Int64 | allowed {A} many
+* - List(*) Array(*) String Binary Categorical Enum Struct | Float64 | allowed {A} many
+* - List(Struct) Array(Struct) | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+* - List(Struct) Array(Struct) | List(Int64) List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+* - List(Struct) Array(Struct) | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+* - String Enum Datetime DatetimeZoned Duration Null Struct List(Struct) Array(Struct) | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}([...])"))
+* - Struct List(Struct) Array(Struct) | Struct | refused schema: must specify one field in the struct
 Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: '{A}')
+Array(Struct) | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': Int64, 'y': String}), 2) is incompatible with expected type Datetime('μs')"))
+Array(Struct) | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': Int64, 'y': String}), 2) is incompatible with expected type Datetime('μs', 'UTC')"))
+Array(Struct) | Duration | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': Int64, 'y': String}), 2) is incompatible with expected type Duration('μs')"))
+Array(Struct) | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': Int64, 'y': String}), 2) is incompatible with expected type {A}([...])"))
+Array(Struct) | Int64 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': {A}, 'y': String}), 2) is incompatible with expected type {A}"))
+Array(Struct) | Null | allowed {R} many
+Array(Struct) | String | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
+Array(Struct) | Struct | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': Int64, 'y': String}), 2) is incompatible with expected type Struct({'x': Int64, 'y': String})"))
+Array(Struct) | UInt* Float* Int8 Int16 Int32 Int128 Binary Categorical Boolean Date Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Array(Struct({'x': Int64, 'y': String}), 2) is incompatible with expected type {A}"))
+Binary Categorical Boolean Date Time List(Int64) List(String) Array(Int64) | Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
+Binary Categorical Date Time List(Int64) List(String) Array(Int64) Decimal | Boolean | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
+Binary Categorical Date Time List(Int64) List(String) Array(Int64) | Int8 Int16 Int128 UInt8 UInt16 UInt128 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
 Binary Categorical Enum | String | allowed {R} many
+Binary Categorical List(Int64) List(String) Array(Int64) | Float* Int32 Int64 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
+Binary Categorical Time List(Int64) List(String) Array(Int64) | UInt32 UInt64 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
 Boolean Null | Boolean | allowed {A} many
 Categorical Null | Categorical | allowed {A} many
 Date Datetime Null | Datetime | allowed {A} many
@@ -24,32 +33,42 @@ Date Null | Date | allowed {A} many
 Date | UInt32 UInt64 | allowed Int64 many
 Datetime DatetimeZoned Duration | Int32 UInt32 UInt64 | allowed Int64 many
 Datetime DatetimeZoned | Date | allowed {R} many
+Datetime | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs') is incompatible with expected type Array(Struct({'x': Int64, 'y': String}), 2)"))
 Datetime | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs') is incompatible with expected type Datetime('μs', 'UTC')"))
 Datetime | Duration | refused schema: casting from Duration('μs') to Datetime('μs') not supported
 Datetime | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs') is incompatible with expected type {A}([...])"))
 Datetime | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs') is incompatible with expected type {A}"))
+Datetime | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs') is incompatible with expected type List(Struct({'x': Int64, 'y': String}))"))
+DatetimeZoned | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs', 'UTC') is incompatible with expected type Array(Struct({'x': Int64, 'y': String}), 2)"))
 DatetimeZoned | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs', 'UTC') is incompatible with expected type Datetime('μs')"))
 DatetimeZoned | Duration | refused schema: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
 DatetimeZoned | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs', 'UTC') is incompatible with expected type {A}([...])"))
 DatetimeZoned | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs', 'UTC') is incompatible with expected type {A}"))
+DatetimeZoned | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Datetime('μs', 'UTC') is incompatible with expected type List(Struct({'x': Int64, 'y': String}))"))
 Decimal | Int32 Int64 Int128 UInt32 UInt64 UInt128 | allowed Decimal(38, 2) many
 Decimal | Int8 Int16 UInt8 UInt16 | allowed {R} many
 Duration Null | Duration | allowed {A} many
+Duration | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Duration('μs') is incompatible with expected type Array(Struct({'x': Int64, 'y': String}), 2)"))
 Duration | Datetime | refused rows: casting from Duration('μs') to Datetime('μs') not supported
 Duration | DatetimeZoned | refused rows: casting from Duration('μs') to Datetime('μs', 'UTC') not supported
 Duration | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Duration('μs') is incompatible with expected type {A}([...])"))
 Duration | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Duration('μs') is incompatible with expected type {A}"))
+Duration | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Duration('μs') is incompatible with expected type List(Struct({'x': Int64, 'y': String}))"))
 Duration | String Date | refused rows: casting from Duration('μs') to {A} not supported
 Enum Null | Enum | allowed {A} many
+Enum | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R}([...]) is incompatible with expected type Array(Struct({'x': Int64, 'y': String}), 2)"))
 Enum | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R}([...]) is incompatible with expected type Datetime('μs')"))
 Enum | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R}([...]) is incompatible with expected type Datetime('μs', 'UTC')"))
 Enum | Duration | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R}([...]) is incompatible with expected type Duration('μs')"))
 Enum | Int* UInt* Float* Binary Categorical Boolean Date Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R}([...]) is incompatible with expected type {A}"))
+Enum | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R}([...]) is incompatible with expected type List(Struct({'x': Int64, 'y': String}))"))
 Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Time Datetime DatetimeZoned Duration Decimal | allowed Float64 many
 Float16 | Int16 UInt16 Date | allowed Float32 many
 Float32 | Int8 Int16 UInt8 UInt16 Float16 Boolean Date | allowed {R} many
-Float64 | * - List(*) Float64 String Binary Categorical Enum Null Struct Array(Int64) | allowed {R} many
+Float64 | * - List(*) Array(*) Float64 String Binary Categorical Enum Null Struct | allowed {R} many
 Int* UInt* Boolean Null | Int128 | allowed {A} many
+Int* UInt* Float* Binary Boolean Date Time List(Int64) List(String) Array(Int64) Decimal | Categorical | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
+Int* UInt* Float* Categorical Boolean Date Time List(Int64) List(String) Array(Int64) Decimal | Binary | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
 Int128 | UInt* Int8 Int16 Int32 Int64 Boolean | allowed {R} many
 Int16 Float16 | Int8 UInt8 Boolean | allowed {R} many
 Int16 UInt16 Date | Float16 | allowed Float32 many
@@ -57,9 +76,14 @@ Int32 Int64 Int128 UInt32 UInt64 UInt128 Time Datetime DatetimeZoned Duration De
 Int32 Int64 Int128 UInt32 UInt64 UInt128 | Decimal | allowed Decimal(38, 2) many
 Int32 | Int8 Int16 UInt8 UInt16 Boolean Date | allowed {R} many
 Int32 | UInt32 Time Datetime DatetimeZoned Duration | allowed Int64 many
+Int64 | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Array(Struct({'x': {R}, 'y': String}), 2)"))
 Int64 | Int8 Int16 Int32 UInt8 UInt16 UInt32 Boolean Date Time Datetime DatetimeZoned Duration | allowed {R} many
+Int64 | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type List(Struct({'x': {R}, 'y': String}))"))
 Int8 Boolean Null | Int8 | allowed {A} many
-Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Boolean Date Time Datetime DatetimeZoned Duration Null | Int64 | allowed {A} many
+Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time List(Int64) List(String) Array(Int64) Decimal | Date | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
+Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time List(Int64) List(String) Array(Int64) Decimal | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Datetime('μs')"))
+Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time List(Int64) List(String) Array(Int64) Decimal | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Datetime('μs', 'UTC')"))
+Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Boolean Time List(Int64) List(String) Array(Int64) Decimal | Duration | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Duration('μs')"))
 Int8 Int16 Int32 Int64 | UInt64 UInt128 | allowed Int128 many
 Int8 Int16 Int32 UInt8 UInt16 Boolean Date Null | Int32 | allowed {A} many
 Int8 Int16 UInt8 Boolean Null | Int16 | allowed {A} many
@@ -70,26 +94,42 @@ Int8 Int16 | UInt32 | allowed Int64 many
 Int8 UInt8 Float16 Boolean Null | Float16 | allowed {A} many
 Int8 UInt8 | Boolean | allowed {R} many
 Int8 | UInt8 | allowed Int16 many
-List(*) Binary Categorical Array(Int64) | Float* Int32 Int64 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-List(*) Binary Categorical Boolean Date Time Array(Int64) | Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-List(*) Binary Categorical Date Time Array(Int64) Decimal | Boolean | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-List(*) Binary Categorical Date Time Array(Int64) | Int8 Int16 Int128 UInt8 UInt16 UInt128 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-List(*) Binary Categorical Time Array(Int64) | UInt32 UInt64 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
-List(*) Int* UInt* Float* Binary Boolean Date Time Array(Int64) Decimal | Categorical | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
+List(Int64) Array(Int64) | List(Struct) Array(Struct) | refused rows: must specify one field in the struct
 List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: '{A}')
+List(String) | List(Struct) Array(Struct) | allowed {R} many
 List(String) | String | refused rows: cannot cast List type (inner: '{A}', to: '{A}')
+List(Struct) Array(Struct) | List(Int64) Array(Int64) | refused rows: must specify one field in the struct
+List(Struct) Array(Struct) | List(String) | allowed {A} many
+List(Struct) | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': Int64, 'y': String})) is incompatible with expected type Datetime('μs')"))
+List(Struct) | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': Int64, 'y': String})) is incompatible with expected type Datetime('μs', 'UTC')"))
+List(Struct) | Duration | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': Int64, 'y': String})) is incompatible with expected type Duration('μs')"))
+List(Struct) | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': Int64, 'y': String})) is incompatible with expected type {A}([...])"))
+List(Struct) | Int64 | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': {A}, 'y': String})) is incompatible with expected type {A}"))
+List(Struct) | Null Array(Struct) | allowed {R} many
+List(Struct) | String | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
+List(Struct) | Struct | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': Int64, 'y': String})) is incompatible with expected type Struct({'x': Int64, 'y': String})"))
+List(Struct) | UInt* Float* Int8 Int16 Int32 Int128 Binary Categorical Boolean Date Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type List(Struct({'x': Int64, 'y': String})) is incompatible with expected type {A}"))
+Null Array(Struct) | Array(Struct) | allowed {A} many
+Null List(Struct) Array(Struct) | List(Struct) | allowed {A} many
 String Binary Null | Binary | allowed {A} many
 String Date | Duration | refused schema: casting from Duration('μs') to {R} not supported
-String | * - List(*) String Binary Duration Null Struct Array(Int64) | allowed {R} many
+String | * - List(*) Array(*) String Binary Duration Null Struct | allowed {R} many
+String | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
+String | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
+Struct | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type Array(Struct({'x': Int64, 'y': String}), 2)"))
 Struct | Binary Categorical Boolean Date Time Decimal | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type {A}"))
 Struct | Datetime | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type Datetime('μs')"))
 Struct | DatetimeZoned | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type Datetime('μs', 'UTC')"))
 Struct | Duration | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type Duration('μs')"))
 Struct | Enum | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type {A}([...])"))
 Struct | Int* UInt* Float* Struct | refused schema: must specify one field in the struct
+Struct | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type Struct({'x': Int64, 'y': String}) is incompatible with expected type List(Struct({'x': Int64, 'y': String}))"))
 Time Null | Time | allowed {A} many
 Time | Int32 | allowed Int64 many
 UInt* Boolean Null | UInt128 | allowed {A} many
+UInt* Float* Int8 Int16 Int32 Int128 Binary Categorical Boolean Date Time Decimal | Array(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type Array(Struct({'x': Int64, 'y': String}), 2)"))
+UInt* Float* Int8 Int16 Int32 Int128 Binary Categorical Boolean Date Time Decimal | List(Struct) | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type List(Struct({'x': Int64, 'y': String}))"))
+UInt* Int8 Int16 Int128 Binary Categorical Boolean Date List(Int64) List(String) Array(Int64) Decimal | Time | refused rows: Polars panicked: should not fail: SchemaMismatch(ErrString("type {R} is incompatible with expected type {A}"))
 UInt128 | UInt8 UInt16 UInt32 UInt64 Boolean | allowed {R} many
 UInt16 | Int8 Int16 | allowed Int32 many
 UInt16 | UInt8 Boolean | allowed {R} many
@@ -103,11 +143,13 @@ UInt8 UInt16 Boolean Null | UInt16 | allowed {A} many
 UInt8 UInt16 UInt32 Boolean Null | UInt32 | allowed {A} many
 UInt8 UInt16 UInt32 UInt64 Boolean Null | UInt64 | allowed {A} many
 UInt8 | Int8 | allowed Int16 many
-= n | measured | measured
-* | * - List(*) Binary Categorical Enum Null Struct Array(Int64) | allowed {R} many
+= n | Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(Int64) List(String) Struct Array(Int64) Decimal List(Struct) Array(Struct) | Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null List(Int64) List(String) Struct Array(Int64) Decimal List(Struct) Array(Struct)
+* - List(Struct) Array(Struct) | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
+* | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed {R} many
 * | Array(Int64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Struct) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Struct([Field { name: "x", dtype: Int64, is_nullable: true, metadata: None }, Field { name: "y", dtype: Utf8View, is_nullable: true, metadata: None }]), is_nullable: true, metadata: None }, 2) not supported
 * | Binary | refused rows: invalid value of 'n' in shift: BinaryOwned([49])
 * | Categorical Enum | refused rows: invalid value of 'n' in shift
 * | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
-* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 * | Struct | refused schema: must specify one field in the struct
+List(Struct) Array(Struct) | Null | refused rows: shift value 'n' must not be {a}.
