@@ -385,6 +385,8 @@ impl Walker<'_> {
         ElementScope {
             width: None,
             body: Body::GroupValues,
+            // A value of a column of the table.
+            exact: dtype.clone(),
             class: dtype.as_ref().and_then(Representative::of),
             dtype,
             depth: None,

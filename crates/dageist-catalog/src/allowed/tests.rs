@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use crate::allowed::context::{Context, ContextPosition, Nested, Outer};
-use crate::allowed::dtype::{Representative, ResultDtype};
+use crate::allowed::dtype::{Inner, Representative, ResultDtype};
 use crate::allowed::pack;
 use crate::allowed::packed::Packed;
 use crate::allowed::rules::{
@@ -1542,4 +1542,44 @@ fn a_struct_of_no_field_takes_the_fields_of_the_other_at_every_depth() {
             "{one} {other}"
         );
     }
+}
+
+/// A field of a class alone is written `?`, keeps its class, and is judged by the rules that read a
+/// dtype as its class: what holds `Binary`, what a matched schema casts, and what has no supertype
+/// with a `Binary`.
+#[test]
+fn a_field_of_a_class_alone_is_judged_by_its_class() {
+    use crate::allowed::rules::{
+        forbids_matched_dtype, forbids_receiver_with_options, holds_binary, string_supertype,
+    };
+    use crate::allowed::spelling::{class_of_unknown_dtype, unknown_dtype_of_class};
+
+    let decimal = unknown_dtype_of_class(Representative::Decimal);
+    let binaries = unknown_dtype_of_class(Representative::Array(Inner::Binary));
+    let structure = |dtype: &Dtype| Dtype::Struct(vec![Field::new("a", dtype.clone())]);
+
+    assert_eq!(
+        class_of_unknown_dtype(&decimal),
+        Some(Representative::Decimal)
+    );
+    assert_eq!(dtype_name(&structure(&decimal)), "Struct(a: ?)");
+    assert_eq!(holds_binary(&structure(&decimal)), Some(false));
+    assert_eq!(holds_binary(&structure(&binaries)), Some(true));
+    let matched = structure(&Representative::Decimal.example_dtype());
+    assert_eq!(
+        forbids_matched_dtype("s", &structure(&decimal), &matched, false, false),
+        None
+    );
+    assert!(
+        string_supertype(Rule::ConcatCastsToTheSupertype, &Dtype::Binary, &decimal)
+            .is_some_and(|found| found.is_err())
+    );
+    // Polars stores a `Datetime` as another dtype, which a linear `interpolate` of an array of
+    // structs that hold one does not keep.
+    let moments = unknown_dtype_of_class(Representative::Datetime);
+    let array = Dtype::Array(Box::new(structure(&moments)), 2);
+    assert_eq!(
+        forbids_receiver_with_options("Expr.interpolate", &[], &array),
+        Some(Rule::ArrayInterpolateKeepsItsDtype)
+    );
 }

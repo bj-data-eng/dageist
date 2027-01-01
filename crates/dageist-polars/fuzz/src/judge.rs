@@ -28,7 +28,7 @@ use dageist_editor::document::{Document, WalkRefusal};
 use dageist_engine_contract::{Dtype, Inputs, ListOrigin, ScalarValue};
 use dageist_engine_contract::{RefusalSource, Stage};
 use dageist_fuzz::grid::{self, Judged};
-use dageist_polars::polars_types::from_polars_schema;
+use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use polars::prelude::{DataFrame, Engine, Expr, IntoLazy, Scalar, Series, lit};
 use serde_json::Value;
 
@@ -1084,6 +1084,99 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
         .iter()
         .find(|trace| trace.location == *expression.location())?;
     end_dtype_difference(&claimed, trace)
+}
+
+/// What the walk claims of the fields of the `Struct`s that the expressions of a case's first step
+/// give, against what Polars resolves there.
+#[derive(Debug, Default)]
+pub struct FieldClaims {
+    /// How each claim of a field that is not what Polars resolves differs.
+    pub differences: Vec<String>,
+    /// How many fields the walk claims in full, as Polars resolves them.
+    pub in_full: usize,
+    /// How many fields the walk claims with a part it does not know, as of their class alone.
+    pub of_the_class_alone: usize,
+}
+
+/// What the walk claims of the fields of the `Struct`s that the expressions of a case's first step
+/// end in, in full, against what Polars resolves after the last call of each, at any depth of
+/// `List`, `Array` and `Struct`. A field whose claim is not known in full, which the tables write
+/// `?`, is compared with nothing and counted. The claims of a walk that refuses the step are not
+/// read. `None` where Polars resolves no schema of the step.
+#[must_use]
+pub fn made_field_claims(case: &Case) -> Option<FieldClaims> {
+    let step = &case.document.steps()[0];
+    let inputs = case.connections.inputs();
+    let walk = with_engine(|context| {
+        step.walk(
+            0,
+            &from_polars_schema(case.working.schema()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+    })
+    .ok()?;
+    let mut claims = FieldClaims::default();
+    if walk.refusal().is_some() {
+        return Some(claims);
+    }
+    let no_tables = |_: &str| None;
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
+    for expression in walk.expressions() {
+        let claimed = expression
+            .calls()
+            .last()
+            .and_then(|call| call.verdict()?.allowance()?.result()?.dtype());
+        let trace = resolved
+            .traces
+            .iter()
+            .find(|trace| trace.location == *expression.location());
+        let said = trace.map(|trace| trace.methods.last().unwrap_or(&trace.root));
+        if let (Some(claimed), Some(ask::Said::Dtype(dtype, ..))) = (claimed, said) {
+            compare_fields(claimed, &from_polars_dtype(dtype), false, &mut claims);
+        }
+    }
+    Some(claims)
+}
+
+/// Adds to `claims` how `claimed` stands to `resolved` at each field of a `Struct`: `of_a_field`
+/// where the two are the dtypes of one.
+fn compare_fields(claimed: &Dtype, resolved: &Dtype, of_a_field: bool, claims: &mut FieldClaims) {
+    match (claimed, resolved) {
+        (Dtype::Struct(claimed), Dtype::Struct(resolved)) => {
+            for field in claimed {
+                match resolved.iter().find(|held| held.name() == field.name()) {
+                    Some(held) => compare_fields(field.dtype(), held.dtype(), true, claims),
+                    None => claims
+                        .differences
+                        .push(format!("the walk gives a field {:?}", field.name())),
+                }
+            }
+        }
+        (Dtype::List(claimed), Dtype::List(resolved)) => {
+            compare_fields(claimed, resolved, of_a_field, claims);
+        }
+        (Dtype::Array(claimed, width), Dtype::Array(resolved, held)) if width == held => {
+            compare_fields(claimed, resolved, of_a_field, claims);
+        }
+        _ if !of_a_field => {}
+        _ => {
+            let claimed = dageist_catalog::allowed::dtype_name(claimed);
+            let resolved = dageist_catalog::allowed::dtype_name(resolved);
+            if claimed.contains('?') {
+                claims.of_the_class_alone += 1;
+            } else if claimed == resolved {
+                claims.in_full += 1;
+            } else {
+                claims.differences.push(format!(
+                    "the walk gives a field of {claimed}, Polars resolves {resolved}"
+                ));
+            }
+        }
+    }
 }
 
 /// Where the rows that `engine` gives of a case's first step hold another dtype than the schema

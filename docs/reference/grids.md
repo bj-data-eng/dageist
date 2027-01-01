@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 105 grid files with 658 grids. The engine worker judges the cells of 592 of them.
+The folder has 106 grid files with 659 grids. The engine worker judges the cells of 593 of them.
 
 ## Grid files
 
@@ -63,6 +63,7 @@ The folder has 105 grid files with 658 grids. The engine worker judges the cells
 | [`literal_dtype_claims.rs`](../../crates/dageist-polars/fuzz/tests/grids/literal_dtype_claims.rs) | 3 | Yes | The grids of this file check each concrete dtype that the walk claims for a numeric literal without an explicit dtype. The literal stands beside each representative class. |
 | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | 4 | Yes | The grids of this file ask about a numeric literal without an explicit dtype, whose dtype Polars keeps dynamic as `dyn int` or `dyn float`. The literal goes through every method that keeps that dtype, in every context where it can stand. Polars is the judge. |
 | [`lookup_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) | 1 | Yes | The grid of this file asks about `is_in`, which looks up a value in a list gathered from integer literals without an explicit dtype. It asks in every context, on tables of zero rows and of three rows. |
+| [`made_field_dtypes.rs`](../../crates/dageist-polars/fuzz/tests/grids/made_field_dtypes.rs) | 1 | Yes | The grid of this file holds to Polars the dtype that the walk claims of each field that a call makes of a value. The walk claims a dtype in full only of the fields whose dtype it follows exactly, and of the class alone otherwise, so each claim in full is compared with the dtype that Polars resolves, its time unit, time zone, width and precision included. A field of the class alone is no failure, and the tally counts it. The grid asks for schemas only, so no body runs on rows. A cell where the walk refuses a step that Polars takes, or cannot tell a part of it, is set aside once its claims are compared. |
 | [`match_to_schema.rs`](../../crates/dageist-polars/fuzz/tests/grids/match_to_schema.rs) | 3 | Yes | The grids of this file hold to Polars the step `LazyFrame.match_to_schema`. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`membership.rs`](../../crates/dageist-polars/fuzz/tests/grids/membership.rs) | 3 | Yes | The grids of this file hold `is_in` and `implode` to Polars. They check that the walk and Polars both allow or both refuse the step of each cell. |
 | [`merge_sorted.rs`](../../crates/dageist-polars/fuzz/tests/grids/merge_sorted.rs) | 3 | Yes | The grids of this file hold to Polars the step `LazyFrame.merge_sorted`. They check that the walk and Polars both allow or both refuse the step of each cell. |
@@ -533,6 +534,7 @@ The folder has 105 grid files with 658 grids. The engine worker judges the cells
 | `literals-without-dtype-elsewhere` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
 | `literals-without-dtype-keys` | [`literals_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/literals_without_dtype.rs) | Yes |
 | `lookup-without-dtype` | [`lookup_without_dtype.rs`](../../crates/dageist-polars/fuzz/tests/grids/lookup_without_dtype.rs) | Yes |
+| `made-field-dtypes` | [`made_field_dtypes.rs`](../../crates/dageist-polars/fuzz/tests/grids/made_field_dtypes.rs) | Yes |
 | `many-built` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
 | `many-contexts` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
 | `many-expression-patterns` | [`str_many.rs`](../../crates/dageist-polars/fuzz/tests/grids/str_many.rs) | Yes |
