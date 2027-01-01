@@ -1276,6 +1276,18 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
+                .is("param", "new")
+                .contains_one_of("other", ["Array(Struct"])
+                .contains_one_of("receiver", ["Binary"]),
+            "the tables record that Polars finds no supertype of a `Struct` and `Binary` where a \
+             value is replaced by `new`, and Polars takes the step here, where the data decide \
+             (#890)",
+        )
+        .saying("failed to determine supertype")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
                 .one_of("context", KEYS.into_iter().chain(["join_left"]))
                 .is("then", "an aggregate"),
             "a key that an aggregation makes a scalar is taken whole by Polars, in a sort, an \

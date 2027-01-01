@@ -822,3 +822,21 @@ fn two_structs_of_a_field_of_nothing_are_not_taken_as_of_the_same_fields() {
         assert!(!says_a_value_after(gathered(struct_of_an_untold_field)));
     }
 }
+
+/// A line of the tables for a method given a value of other fields does not judge one of a field
+/// of which the walk knows nothing: Polars runs this fill of a shift.
+#[test]
+fn a_fill_of_a_struct_of_a_field_of_nothing_is_not_refused_as_of_other_fields() {
+    let amount = expression_from(
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        Vec::new(),
+    );
+    let held = after(
+        struct_of_an_untold_field(),
+        call(
+            "Expr.shift",
+            json!({ "n": amount, "fill_value": struct_of_an_untold_field() }),
+        ),
+    );
+    assert_eq!(walked(held).refusal(), None);
+}

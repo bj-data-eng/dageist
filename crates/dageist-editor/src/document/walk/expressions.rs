@@ -317,7 +317,7 @@ impl Walker<'_> {
                 // function that makes a struct is made of.
                 let root_fields = self
                     .root_dtype(root)
-                    .and_then(|dtype| Fields::of_dtype(&dtype));
+                    .and_then(|dtype| Fields::held_by(&dtype));
                 let inputs_made: Vec<StructInput> =
                     self.struct_inputs_made(root, &all_root_arguments);
                 let input_names: Vec<StructArgument<'_>> =
@@ -558,6 +558,15 @@ impl Walker<'_> {
                 if let (Verdict::Allowed(allowance), Some(exact)) = (&verdict, exact) {
                     verdict = Verdict::Allowed(allowance.clone().with_result_dtype(exact));
                 }
+                // The `List` or the `Array` of `Struct` that a function gathers from values of
+                // one set of fields holds those fields, which the tables, measured on one set,
+                // do not say.
+                if let Verdict::Allowed(allowance) = &verdict
+                    && let Some(filled) =
+                        self.with_the_fields_gathered(root, &root_arguments, allowance.result())
+                {
+                    verdict = Verdict::Allowed(allowance.clone().with_result_dtype(filled));
+                }
                 // `repeat` casts its value to the dtype it is given.
                 if verdict.is_allowed() {
                     let value = root_arguments
@@ -652,7 +661,7 @@ impl Walker<'_> {
                 // the elements of a list or an array that the class of the tables
                 // does not say.
                 if let Verdict::Allowed(allowance) = &verdict
-                    && matches!(
+                    && (matches!(
                         root.entry_id(),
                         "polars.row_index"
                             | "polars.ones"
@@ -665,7 +674,8 @@ impl Walker<'_> {
                             | "polars.first"
                             | "polars.last"
                             | "polars.nth"
-                    )
+                    ) || root.entry_id() == "polars.col"
+                        && class.is_some_and(Representative::is_of_structs))
                     && let Some(exact) = self.root_dtype(root)
                 {
                     verdict = Verdict::Allowed(
@@ -907,13 +917,13 @@ impl Walker<'_> {
             Root::Call(root) => {
                 let held = self
                     .root_dtype(root)
-                    .and_then(|dtype| Fields::of_dtype(&dtype))
-                    .or_else(|| {
-                        calls.first().and_then(|walked_call| {
-                            walked_call.verdict()?.allowance()?.fields().cloned()
-                        })
-                    });
-                held.map(|found| self.hold(found))
+                    .and_then(|dtype| Fields::held_by(&dtype));
+                match held {
+                    Some(found) => Some(self.hold(found)),
+                    None => calls
+                        .first()
+                        .and_then(|walked_call| self.fields_after(walked_call)),
+                }
             }
             _ => None,
         };
@@ -1157,7 +1167,7 @@ impl Walker<'_> {
                 fields = excluded
                     .dtype
                     .as_ref()
-                    .and_then(Fields::of_dtype)
+                    .and_then(Fields::held_by)
                     .map(|found| self.hold(found));
                 held_fields.push(fields);
                 held_names.push(listed.clone());
@@ -1207,7 +1217,11 @@ impl Walker<'_> {
             // The items of a struct body are walked in the scope of the fields of what the call
             // follows, inside the scopes around it.
             let takes_struct_items = admitted_entry(method).takes_struct_items();
-            let receiver_fields = fields.map(|at| self.fieldsets[at.0].clone());
+            let receiver_fields = fields
+                .filter(|_| {
+                    !matches!(&cur, Cur::Value { dtype: Some(class), .. } if class.is_of_structs())
+                })
+                .map(|at| self.fieldsets[at.0].clone());
             let scope = if takes_struct_items {
                 let values = self.receiver_values(&cur, expression, at);
                 Some(BodyScope::Fields(FieldScope {
@@ -1433,7 +1447,6 @@ impl Walker<'_> {
             )?;
             let held = self.condition_categories.take().or(made);
             self.told_categories(&mut walked_call, held);
-            self.told_imploded_struct(method, &mut walked_call, fields, carried.as_ref());
             categories = self.categories_of_value(&next, Some(&walked_call));
             string = Walker::string_after(method, string);
             // What a call gives of such literals has a dtype of its own, and so does the root where
@@ -1630,7 +1643,7 @@ impl Walker<'_> {
             };
             followed_exact = exact_after(method, followed_exact);
             fields = match &made_of_the_body {
-                Some(made) => Fields::of_dtype(made).map(|found| self.hold(found)),
+                Some(made) => Fields::held_by(made).map(|found| self.hold(found)),
                 None => self.fields_after(&walked_call),
             };
             held_fields.push(fields);
@@ -3103,22 +3116,22 @@ impl Walker<'_> {
             Verdict::Allowed(allowance) => allowance,
         };
         // What the walk does not know of the fields may be `Binary`, which Polars panics on as it
-        // writes it, so the walk cannot tell the call. The builder of the call judges what Polars'
-        // planned dtype shows of them.
-        if entry.id().as_str() == "Expr.struct.json_encode"
-            && matches!(
-                cur,
-                Cur::Value {
-                    dtype: Some(Representative::Struct),
-                    ..
-                }
-            )
-            && fields_followed
-                .as_ref()
-                .and_then(Fields::holds_binary)
-                .is_none()
+        // writes it, or a dtype that an `Array` is cut or interpolated in the wrong way, so the
+        // walk cannot tell the call. The builder of the call judges what Polars' planned dtype
+        // shows of them.
+        if let Cur::Value {
+            dtype: Some(class), ..
+        } = cur
+            && class.holds_a_struct()
+            && rule_reads_the_fields(method, class)
         {
-            self.blind("the dtype of a field before `Expr.struct.json_encode` is not known");
+            let holds_binary = fields_followed.as_ref().and_then(Fields::holds_binary);
+            if holds_binary.is_none() {
+                self.blind(format!(
+                    "the dtype of a field before `{}` is not known",
+                    entry.id().as_str()
+                ));
+            }
         }
         // Arrays that are cast to a supertype and give an array, or that one is looked up in, or
         // that are joined into a list or multiplied, are of one width, which is known: Polars
@@ -3753,6 +3766,27 @@ impl Walker<'_> {
             },
             ..unasked(None, false)
         })
+    }
+}
+
+/// Whether a rule reads the dtypes of the fields of what `method`, which follows a value of the
+/// class `class` that holds a `Struct`, is applied to: `struct.json_encode` panics on a field that
+/// holds `Binary`, and a slice of an `Array` with `as_array` and a linear `interpolate` of an
+/// `Array` give a field that is stored as another dtype with the wrong dtype.
+fn rule_reads_the_fields(method: &Call, class: Representative) -> bool {
+    match method.entry_id() {
+        "Expr.struct.json_encode" => true,
+        "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice" => {
+            matches!(
+                method.argument("as_array"),
+                Some(Value::Boolean(Some(true)))
+            )
+        }
+        "Expr.interpolate" => {
+            matches!(class, Representative::Array(_))
+                && !matches!(method.argument("method"), Some(Value::Choice(word)) if word == "nearest")
+        }
+        _ => false,
     }
 }
 

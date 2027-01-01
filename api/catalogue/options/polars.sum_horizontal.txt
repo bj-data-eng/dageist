@@ -16,4 +16,4 @@ List(Categorical) | ignore_nulls=true | refused rows: fill null strategy not yet
 List(Date) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[i32]
 List(Datetime) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[i64]
 List(Enum) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[u8]
-List(Int64) List(String) Array(Int64) List(Float64) List(Binary) List(Boolean) Array(Float64) Array(String) Array(Binary) Array(Boolean) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: {r}
+List(Int64) List(String) Array(Int64) List(Float64) List(Binary) List(Boolean) List(Struct) Array(Float64) Array(String) Array(Binary) Array(Boolean) Array(Struct) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: {r}

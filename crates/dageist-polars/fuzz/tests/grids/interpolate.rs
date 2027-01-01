@@ -17,8 +17,8 @@
 //!   each engine of Polars;
 //! - a column of a few classes, with each method, in every context, on tables of no row, a null
 //!   among values, no null and all null, in each engine;
-//! - arrays of lists, arrays and structs, which have no class of the tables, with each method, in a
-//!   `select`, on tables of no row, a null among values and no null;
+//! - arrays of lists, arrays and structs, of which the tables have a class for the last alone, with
+//!   each method, in a `select`, on tables of no row, a null among values and no null;
 //! - calls after `interpolate`, which read the dtype it gives, in a `select`;
 //! - the step `LazyFrame.interpolate` over a column of every class and dtype of the world, and of
 //!   each of those arrays, beside a column of integers, on the tables of the first grid, in each
@@ -391,7 +391,8 @@ fn nested_table(values: &Series) -> DataFrame {
     .expect("two columns of three rows")
 }
 
-/// The arrays of a list, an array or a struct, which have no class of the tables.
+/// The arrays of a list, an array or a struct, of which the tables have a class for the arrays of
+/// structs alone.
 fn nested_columns() -> Choices<Series> {
     let mut axis = Choices::new("receiver");
     for (label, values) in world::arrays_of_nested_values() {

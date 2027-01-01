@@ -431,11 +431,11 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
 }
 
 #[test]
-fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numeric_values() {
+fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused() {
     // A struct, imploded, is a list of structs, which Polars has no kernel of a set for, and panics
     // on with a table of three rows in the in-memory and the streaming engine where it names a
-    // typed error for the bare struct (#237, #292). The walk gives a list of structs no class, so
-    // no rule of the dtypes can refuse it: the walk allows it.
+    // typed error for the bare struct (#292). The walk carries the field of the `Struct`, so the
+    // rule of the dtypes refuses it.
     let imploded = |root: Value| expression_from(root, vec![call("Expr.implode", json!({}))]);
     let a_struct =
         |expression: Value| call("polars.struct", json!({ "exprs": many(vec![expression]) }));
@@ -451,8 +451,8 @@ fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numeric_value
     ] {
         for method in SETS {
             assert_eq!(
-                refused_by(on("integers", method, "other", value.clone())),
-                None,
+                refused_by(on("integers", method, "other", value.clone())).as_deref(),
+                Some("element-dtype-is-implemented"),
                 "{name} as the other list of {method}"
             );
         }

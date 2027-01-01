@@ -19,5 +19,7 @@ List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | ign
 List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | ignore_nulls=true | allowed Boolean many
 List(String) | ignore_nulls=false | refused rows: casting from Utf8View to Boolean not supported
 List(String) | ignore_nulls=true | refused rows: casting from Utf8View to Boolean not supported
+List(Struct) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got struct[2])
+List(Struct) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got struct[2])
 List(Time) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got time)
 List(Time) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got time)

@@ -48,10 +48,10 @@ use serde_json::{Value, json};
 
 use super::list_bodies::{
     ARCTAN2_OF_A_STRUCT, GIVEN_A_LITERAL, INNERS_A_LITERAL_IS_NOT_TOLD_BESIDE, KEEP_THE_DTYPE,
-    NEAR_FORMS_THE_GUARD_HOLDS, NESTED_INNERS, UNITS_NO_CLASS_SAYS, bodies, body, body_axis,
-    col_root, column_bodies, constant_forms, constant_labels, context_bodies, element, elements,
-    engines, function_body, functions, in_a_context, inners, inners_of_lists_and_arrays, integer,
-    integers, lists_of, method_body, methods, own_inners, question,
+    NEAR_FORMS_THE_GUARD_HOLDS, UNITS_NO_CLASS_SAYS, bodies, body, body_axis, col_root,
+    column_bodies, constant_forms, constant_labels, context_bodies, element, elements, engines,
+    function_body, functions, in_a_context, inners, inners_of_lists_and_arrays, integer, integers,
+    lists_of, method_body, methods, own_inners, question,
 };
 use super::rolling::ExpressionContext;
 use super::shared_lines::a_string_is_no_code;
@@ -1733,19 +1733,6 @@ fn known_of_methods_not_told() -> Vec<Known<Kind>> {
              `arr.eval` or `arr.agg` gives (#425)",
         )
         .saying("the dtype of the body of"),
-        not_told(
-            of(&["Expr.str.extract_groups"]),
-            "the walk follows no fields of the struct that `str.extract_groups` gives, so it does \
-             not know the dtype in full of what `arr.eval` or `arr.agg` gives (#425)",
-        )
-        .saying("the dtype of the body of"),
-        not_told(
-            of(&["Expr.struct.eval"]).is("inner dtype", "Struct(x: Int64, y: String)"),
-            "the walk tells no dtype of a numeric literal without an explicit dtype that is the \
-             item of a struct body, so it does not know the dtype in full of what `arr.eval` or `arr.agg` \
-             gives (#459)",
-        )
-        .saying("the dtype of the body of"),
     ]
 }
 
@@ -1980,24 +1967,6 @@ fn known_of_functions() -> Vec<Known<Kind>> {
         )
         .saying("the dtype of an argument of"),
         not_told(
-            of(&["polars.struct"]),
-            "the walk knows no name of the element, so it knows no field name of a struct made \
-             of it, and so not the dtype in full of what `arr.eval` or `arr.agg` gives (#425)",
-        )
-        .saying(body_dtype),
-        not_told(
-            of(&[
-                "polars.coalesce",
-                "polars.max_horizontal",
-                "polars.min_horizontal",
-                "polars.sum_horizontal",
-            ])
-            .is("inner dtype", "Struct(x: Int64, y: String)"),
-            "the walk follows no fields of the struct that these give, as outside a body, so it \
-             does not know the dtype in full of what `arr.eval` or `arr.agg` gives (#425)",
-        )
-        .saying(body_dtype),
-        not_told(
             of(&["polars.cum_sum_horizontal"])
                 .one_of("inner dtype", ["Float64", "Int64", "String"]),
             "the walk does not know the dtype of the field of the struct that \
@@ -2048,6 +2017,12 @@ fn known_of_functions() -> Vec<Known<Kind>> {
              Polars of it in a child process (#292, #710)",
         )
         .saying(ARCTAN2_OF_A_STRUCT),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            of(&["polars.sum_horizontal"]).is("inner dtype", "Struct(x: Int64, y: String)"),
+            "Polars fills the nulls of what it sums with zero, which it does for no `Struct`",
+        )
+        .saying("fill null strategy not yet supported"),
     ]
 }
 
@@ -2127,10 +2102,10 @@ fn known_of_bodies_not_told() -> Vec<Known<Kind>> {
         not_told(
             Pattern::new()
                 .one_of("receiver", ["the first", "a window"])
-                .one_of("inner dtype", NESTED_INNERS),
-            "an array of lists and an array of structs have no class, and the walk judges no call \
-             of the tables that follows one, such as `first` and `over`, so it does not know \
-             what the call before the body gives (#237)",
+                .is("inner dtype", "List(Int64)"),
+            "an array of lists has no class, and the walk judges no call of the tables that \
+             follows one, such as `first` and `over`, so it does not know what the call before \
+             the body gives (#237)",
         )
         .saying("the dtype of the expression before"),
         not_told(

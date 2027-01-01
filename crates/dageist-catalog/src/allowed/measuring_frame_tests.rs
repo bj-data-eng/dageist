@@ -502,28 +502,36 @@ fn no_refusal_read_from_the_committed_tables_names_the_frame_they_were_measured_
 
 /// What `error` quotes of the frame outside the text of a dtype, in single quotes, double quotes or
 /// backticks: each name of a column or a series of the frame, wherever it stands, after the text of
-/// a `Struct({...})` is taken out of it, which spells the fields of a dtype and is Polars' own.
+/// a `Struct({...})`, and of a `Struct([...])` as Arrow writes it, is taken out of it, which spells
+/// the fields of a dtype and is Polars' own.
 /// Wider than [`names_the_frame`], which knows the forms Polars writes a name in today: a form a
 /// later refresh adds is found here when it quotes the name.
 fn quoted_names_outside_dtypes(error: &str) -> Vec<String> {
-    const STRUCT: &str = "Struct({";
+    const STRUCT: &str = "Struct(";
     let mut outside = String::new();
     let mut rest = error;
-    while let Some(at) = rest.find(STRUCT) {
+    while let Some(at) = ["{", "["]
+        .iter()
+        .filter_map(|open| rest.find(&format!("{STRUCT}{open}")))
+        .min()
+    {
         outside.push_str(&rest[..at]);
+        let (open, close) = if rest[at + STRUCT.len()..].starts_with('{') {
+            ('{', '}')
+        } else {
+            ('[', ']')
+        };
         let mut depth = 0_u32;
         let mut end = rest.len();
         for (index, character) in rest[at..].char_indices() {
-            match character {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        end = at + index + 1;
-                        break;
-                    }
+            if character == open {
+                depth += 1;
+            } else if character == close {
+                depth -= 1;
+                if depth == 0 {
+                    end = at + index + 1;
+                    break;
                 }
-                _ => {}
             }
         }
         rest = rest[end..].strip_prefix(')').unwrap_or(&rest[end..]);
@@ -534,6 +542,9 @@ fn quoted_names_outside_dtypes(error: &str) -> Vec<String> {
         .strip_prefix("invalid value of '")
         .and_then(|rest| rest.split_once("' in "))
     {
+        outside = after.to_owned();
+    }
+    if let Some(after) = outside.strip_prefix("shift value 'n' ") {
         outside = after.to_owned();
     }
     let mut found = Vec::new();
@@ -575,6 +586,8 @@ fn the_backstop_finds_a_name_of_the_frame_in_any_quotes_outside_the_text_of_a_dt
             vec![],
         ),
         ("a name is 'ab' and \"ax\"", vec![]),
+        // The `n` of a shift is its parameter.
+        ("shift value 'n' must not be null.", vec![]),
     ] {
         let mut found = quoted_names_outside_dtypes(error);
         found.sort();

@@ -1,8 +1,8 @@
 = all
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
 Array(Binary) | empty_as_null=false, keep_nulls=false | allowed Binary counted
 Array(Binary) | empty_as_null=false, keep_nulls=true | allowed Binary counted
 Array(Binary) | empty_as_null=true, keep_nulls=false | allowed Binary counted
@@ -79,6 +79,10 @@ Array(String) | empty_as_null=false, keep_nulls=false | allowed String counted
 Array(String) | empty_as_null=false, keep_nulls=true | allowed String counted
 Array(String) | empty_as_null=true, keep_nulls=false | allowed String counted
 Array(String) | empty_as_null=true, keep_nulls=true | allowed String counted
+Array(Struct) | empty_as_null=false, keep_nulls=false | allowed Struct(x: Int64, y: String) counted
+Array(Struct) | empty_as_null=false, keep_nulls=true | allowed Struct(x: Int64, y: String) counted
+Array(Struct) | empty_as_null=true, keep_nulls=false | allowed Struct(x: Int64, y: String) counted
+Array(Struct) | empty_as_null=true, keep_nulls=true | allowed Struct(x: Int64, y: String) counted
 Array(Time) | empty_as_null=false, keep_nulls=false | allowed Time counted
 Array(Time) | empty_as_null=false, keep_nulls=true | allowed Time counted
 Array(Time) | empty_as_null=true, keep_nulls=false | allowed Time counted
@@ -135,6 +139,10 @@ List(Enum) | empty_as_null=false, keep_nulls=false | refused schema: expected Ar
 List(Enum) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 List(Enum) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 List(Enum) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | empty_as_null=true, keep_nulls=true | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | empty_as_null=false, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | empty_as_null=false, keep_nulls=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | empty_as_null=true, keep_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

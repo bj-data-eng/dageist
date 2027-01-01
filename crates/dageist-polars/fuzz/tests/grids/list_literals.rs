@@ -298,6 +298,20 @@ fn known_parameters() -> Vec<Known<Kind>> {
             "casting from string to datetime",
         ]),
     );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "List(Struct(x: Int64, y: String))")
+                .one_of(
+                    "parameter",
+                    ["Expr.eq(other)", "Expr.search_sorted(element)"],
+                ),
+            "Polars casts a list literal of strings to the structs of the receiver, and refuses \
+             that cast. The tables measured a column of lists of `String`, which it takes (#259)",
+        )
+        .saying("must specify one field in the struct"),
+    );
     known
 }
 
@@ -668,6 +682,26 @@ fn known_shift_fills() -> Vec<Known<Kind>> {
              #292)",
         )
         .saying("rule enum-fill-takes-no-string-literal"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "List(Struct(x: Int64, y: String))")
+                .one_of(
+                    "list",
+                    [
+                        r#"["1", "1"]"#,
+                        r#"["1", null]"#,
+                        r#"["1"]"#,
+                        r#"[null, "1"]"#,
+                    ],
+                ),
+            "Polars casts a list literal of strings to the structs of the column, and refuses that \
+             cast. The tables measured the fill as a column of lists of `String`, which it takes \
+             (#259)",
+        )
+        .saying("must specify one field in the struct"),
     );
     known
 }

@@ -91,7 +91,8 @@ pub fn name_of(label: &str) -> String {
 /// Three values of the dtype of `class`, named `name`: one, a null and another, where they can be
 /// made of integers, and of the strings `"1"` and `"3"` for `Binary`, `Categorical` and `Enum`. A
 /// list or an array holds `[1, 3]`, a null and `[3]` (an array `[3, 1]`), and a struct `{x: 1, y:
-/// "a"}`, a null and `{x: 3, y: "c"}`.
+/// "a"}`, a null and `{x: 3, y: "c"}`. A list or an array of `Struct` holds the structs
+/// `{x: 1, y: "a"}` and `{x: 3, y: "c"}` where the others hold `1` and `3`.
 #[must_use]
 pub fn values_of(class: Representative, name: &str) -> Option<Series> {
     if let Some(inner) = class.element() {
@@ -115,6 +116,7 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
                     })
                 }))
             }
+            Inner::Struct => ListChunked::from_iter(rows.map(|row| row.map(|row| structs(&row)))),
             _ => ListChunked::from_iter(rows.map(|row| row.map(|row| Series::new("".into(), row)))),
         };
         return lists
@@ -143,6 +145,22 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
             .cast(&polars_example_dtype(class))
             .ok(),
     }
+}
+
+/// The structs `{x: n, y: s}` of each `n` of `values`, which is 1 or 3: `s` is `"a"` for 1 and
+/// `"c"` for 3.
+fn structs(values: &[i64]) -> Series {
+    let strings: Vec<&str> = values
+        .iter()
+        .map(|value| if *value == 1 { "a" } else { "c" })
+        .collect();
+    let fields = [
+        Series::new("x".into(), values),
+        Series::new("y".into(), strings),
+    ];
+    StructChunked::from_series("".into(), values.len(), fields.iter())
+        .expect("two columns of one height make a struct")
+        .into_series()
 }
 
 /// The dtypes the tables have no class of, or have one class of for several units, zones and
@@ -256,7 +274,8 @@ pub const KEPT_NESTED_ARRAYS: [&str; 4] = [
     "Array(Struct(x: Int64), 1)",
 ];
 
-/// The arrays of one list, array or struct each, which have no class of the tables: every dtype
+/// The arrays of one list, array or struct each, of which the tables have a class for the arrays
+/// of structs alone: every dtype
 /// that Polars stores as another dtype stands in one of them, behind a list, an array and a field,
 /// and each way of nesting also holds a dtype that Polars stores as it is. A row holds one such
 /// value, a null or another. No column of the world is one of them, so a grid that asks of them

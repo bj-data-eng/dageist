@@ -923,6 +923,22 @@ fn known() -> Vec<Known<Kind>> {
         .saying("aggregation 'item' expected a single value, got")
         .shared(),
     );
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("by", "Null").one_of(
+                "receiver",
+                [
+                    "Array(Struct(x: Int64, y: String), 2)",
+                    "List(Struct(x: Int64, y: String))",
+                ],
+            ),
+            "a null given as a count after a list or an array of structs is not judged: the line \
+             of the class that stands for these says nothing of a null (#228)",
+        )
+        .saying("the dtype the arguments decide is not known")
+        .shared(),
+    );
     known.extend(first_rows());
     known.extend(first_rows_where_the_engines_part());
     known.extend(known_panics_of_a_list_of_a_literal_without_a_dtype());
