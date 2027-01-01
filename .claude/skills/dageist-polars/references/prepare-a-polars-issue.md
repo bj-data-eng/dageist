@@ -23,22 +23,22 @@ The issue of each bug has a type that gives its state: `upstream-issue-draft`,
 names the project, `Polars`. The repository guide gives its labels.
 
 The priority label of a draft is an estimate of the label that Polars'
-maintainers would give. To select the next bug to file, start with the highest
-priority. Within one priority, follow the order of the sub-issues.
+maintainers would give:
 
 | Label | Label of Polars | Usual bugs |
 | --- | --- | --- |
-| `P0` | `P-critical` | A fault in a common query, usually a regression: wrong results, an error, a panic or a deadlock |
-| `P1` | `P-high` | A silent wrong result or lost data, and a memory fault or a deadlock that common input reaches |
-| `P2` | `P-medium` | A panic, a wrong planned dtype, a refusal of a correct call, a missing error, or a wrong result that needs unusual input |
-| `P3` | `P-low` | A fault that only extreme or invalid input reaches |
+| `P0` | `P-critical` | Rare: a regression that breaks a common query. Most other regressions and wrong results are `P1` |
+| `P1` | `P-high` | A silent wrong result or lost data from common input, and a panic, a memory fault or a deadlock that common input reaches |
+| `P2` | `P-medium` | A panic, a wrong planned dtype, a refusal of a correct call or a missing error in a usual call, and a wrong result that needs unusual input |
+| `P3` | `P-low` | A fault of a contrived call or of extreme or invalid input, and a minor fault in a message, a type hint, a display or performance |
 
 A filed bug keeps the label of its draft until Polars labels it. Then
 `upstream.py` gives its issue the level of Polars. A bug that was filed without
 a draft has no estimate.
 
 GitHub allows 100 sub-issues for one issue. The sub-issues of #838 and #839 are
-in the order in which to file them.
+in the order in which to file them, the highest priority first. Within one
+priority, file those of #838 before those of #839.
 
 ## The Working Folder
 
@@ -111,9 +111,9 @@ GitHub.
 8. Get an independent review of the case. The reviewer also looks for overlap
    and for earlier reports, and judges the priority. Correct the case. Where the
    substance changed, get a new review.
-9. Add the number to `tracker/order.py`, at its place in the filing order. If a
-   finding changes the place of an existing case, move its number. `SILENT` is
-   the list of #838, and `OTHER` that of #839.
+9. Add the number to `tracker/order.py`, at its place among the bugs of its
+   priority. If a finding changes the place of an existing case, move its
+   number. `SILENT` is the list of #838, and `OTHER` that of #839.
 10. Run `post.py post`, then `tracker/arrange.py`. Continue at step 12.
 11. Add the finding to the list of `tracker/index292.py` that gives its reason:
     `FIXED` on main, reported by `OTHERS`, `INTENDED`, or seen in a `DEBUG`
