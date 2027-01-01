@@ -32,6 +32,7 @@ mod bodies;
 mod categories;
 mod conditions;
 pub(super) mod counts;
+mod exact;
 mod expressions;
 mod flat_numbers;
 mod forms;
@@ -568,6 +569,10 @@ struct Operand {
     /// column, what `exclude` leaves or a field read of a `Struct`, and what `implode` and the
     /// calls that give the dtype they follow make of one of these.
     carried: Option<FullAt>,
+    /// The dtype it is in full where the walk follows it exactly: what [`full`](Self::full) is,
+    /// through the calls that give the dtype they follow. A dtype that a call of the tables gives
+    /// is the one they measured, and is none of these.
+    exact: Option<FullAt>,
     /// The name it is written under, where the expression knows it.
     name: Option<NameAt>,
     /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no
@@ -665,6 +670,9 @@ struct Around<'a> {
     /// The dtype in full of the value the method follows, where the walk carries it, as
     /// [`Operand::carried`] says.
     carried: Option<&'a Dtype>,
+    /// The dtype in full of the value the method follows, where the walk follows it exactly, as
+    /// [`Operand::exact`] says.
+    exact: Option<&'a Dtype>,
     /// Whether the root of the expression the method is part of is a connected list.
     from_a_list: bool,
     /// The name the value the method follows is written under, where the expression knows it.
@@ -781,6 +789,9 @@ struct ElementScope {
     dtype: Option<Dtype>,
     /// The class of an element, where the walk knows it.
     class: Option<Representative>,
+    /// The dtype in full of an element where the walk follows it exactly, not one it puts
+    /// together of the parts it follows.
+    exact: Option<Dtype>,
 }
 
 #[derive(Clone)]

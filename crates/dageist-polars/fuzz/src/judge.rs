@@ -24,11 +24,13 @@
 
 use std::time::{Duration, Instant};
 
+use dageist_catalog::allowed::Outer;
+
 use dageist_editor::document::{Document, WalkRefusal};
 use dageist_engine_contract::{Dtype, Inputs, ListOrigin, ScalarValue};
 use dageist_engine_contract::{RefusalSource, Stage};
 use dageist_fuzz::grid::{self, Judged};
-use dageist_polars::polars_types::from_polars_schema;
+use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use polars::prelude::{DataFrame, Engine, Expr, IntoLazy, Scalar, Series, lit};
 use serde_json::Value;
 
@@ -326,9 +328,12 @@ pub enum Depth {
     /// Only what it says at the schema resolution of the step.
     SchemaResolution,
     /// And, where the schema resolves, the execution of the step on the rows of the table. A cell
-    /// is asked this far too where the walk says Polars refuses it at execution, whatever the depth
-    /// is.
+    /// is asked this far too where the walk says Polars refuses it at execution, at every depth
+    /// but [`Depth::SchemaAlone`].
     Execution,
+    /// What it says at the schema resolution of the step, whatever the walk says, so that no cell
+    /// is executed.
+    SchemaAlone,
 }
 
 /// What a grid asks, which sets apart the refusals that answer it from the ones that do not.
@@ -779,7 +784,11 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     };
     let literals = |name: &str| case.connections.literal(name);
     let connected = Connected::new(&tables, &literals);
-    let rows = question.depth == Depth::Execution || walk_said_rows;
+    let rows = match question.depth {
+        Depth::SchemaResolution => walk_said_rows,
+        Depth::Execution => true,
+        Depth::SchemaAlone => false,
+    };
     let decided = std::cell::Cell::new(SCHEMA);
     let polars_started = Instant::now();
     // A panic of Polars is its answer, as a refusal is: one that unwinds to this thread, and one
@@ -1086,6 +1095,153 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     end_dtype_difference(&claimed, trace)
 }
 
+/// What the walk claims of the fields of the `Struct`s that the expressions of a case's first step
+/// give, against what Polars resolves there.
+#[derive(Debug, Default)]
+pub struct FieldClaims {
+    /// How each claim of a field that is not what Polars resolves differs, a claimed `Struct`
+    /// that Polars resolves as none among them.
+    pub differences: Vec<String>,
+    /// How many expressions the walk claims a `Struct` of in a step that Polars refuses at its
+    /// schema, where Polars gives them no dtype. One in a step that Polars takes is a difference.
+    pub unpaired: usize,
+    /// How many fields the walk claims in full, as Polars resolves them.
+    pub in_full: usize,
+    /// How many fields the walk claims with a part it does not know, as of their class alone.
+    pub of_the_class_alone: usize,
+}
+
+/// What the walk claims of the fields of the `Struct`s that the expressions of a case's first step
+/// end in, in full, against what Polars resolves after the last call of each, at any depth of
+/// `List`, `Array` and `Struct`. A field whose claim is not known in full, which the tables write
+/// `?`, is compared with nothing and counted. The claims of a walk that refuses the step are not
+/// read. `None` where Polars resolves no schema of the step.
+#[must_use]
+pub fn made_field_claims(case: &Case) -> Option<FieldClaims> {
+    let step = &case.document.steps()[0];
+    let inputs = case.connections.inputs();
+    let walk = with_engine(|context| {
+        step.walk(
+            0,
+            &from_polars_schema(case.working.schema()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+    })
+    .ok()?;
+    let mut claims = FieldClaims::default();
+    if walk.refusal().is_some() {
+        return Some(claims);
+    }
+    let no_tables = |_: &str| None;
+    let resolved = panics::watch(|| {
+        ask::resolve_schema(step, 0, &case.working, Connected::tables(&no_tables))
+    })
+    .ok()??;
+    for expression in walk.expressions() {
+        let claimed = expression
+            .calls()
+            .last()
+            .and_then(|call| call.verdict()?.allowance()?.result()?.dtype());
+        let trace = resolved
+            .traces
+            .iter()
+            .find(|trace| trace.location == *expression.location());
+        let said = trace.map(|trace| trace.methods.last().unwrap_or(&trace.root));
+        match (claimed, said) {
+            (Some(claimed), Some(ask::Said::Dtype(dtype, ..))) => {
+                let resolved = from_polars_dtype(dtype);
+                // The walk gives the dtype of the value of one group, and an aggregate that is no
+                // single value of its group gives a `List` of it.
+                let in_a_group = expression
+                    .context()
+                    .is_some_and(|context| context.outer() == Outer::Aggregate);
+                let of_one_group = match &resolved {
+                    Dtype::List(held)
+                        if in_a_group
+                            && lists_over_a_struct(&resolved)
+                                == lists_over_a_struct(claimed).map(|lists| lists + 1) =>
+                    {
+                        held
+                    }
+                    _ => &resolved,
+                };
+                compare_fields(claimed, of_one_group, false, &mut claims);
+            }
+            (Some(claimed), _) if lists_over_a_struct(claimed).is_some() => {
+                if resolved.schema.is_ok() {
+                    claims.differences.push(format!(
+                        "the walk gives {}, Polars gives no one dtype there",
+                        dageist_catalog::allowed::dtype_name(claimed)
+                    ));
+                } else {
+                    claims.unpaired += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(claims)
+}
+
+/// How many `List` and `Array` dtypes stand around the `Struct` that `dtype` is or holds, `None`
+/// where it holds none.
+fn lists_over_a_struct(dtype: &Dtype) -> Option<usize> {
+    match dtype {
+        Dtype::Struct(_) => Some(0),
+        Dtype::List(inner) | Dtype::Array(inner, _) => {
+            lists_over_a_struct(inner).map(|lists| lists + 1)
+        }
+        _ => None,
+    }
+}
+
+/// Adds to `claims` how `claimed` stands to `resolved` at each field of a `Struct`: `of_a_field`
+/// where the two are the dtypes of one.
+fn compare_fields(claimed: &Dtype, resolved: &Dtype, of_a_field: bool, claims: &mut FieldClaims) {
+    match (claimed, resolved) {
+        (Dtype::Struct(claimed), Dtype::Struct(resolved)) => {
+            for field in claimed {
+                match resolved.iter().find(|held| held.name() == field.name()) {
+                    Some(held) => compare_fields(field.dtype(), held.dtype(), true, claims),
+                    None => claims
+                        .differences
+                        .push(format!("the walk gives a field {:?}", field.name())),
+                }
+            }
+        }
+        (Dtype::List(claimed), Dtype::List(resolved)) => {
+            compare_fields(claimed, resolved, of_a_field, claims);
+        }
+        (Dtype::Array(claimed, width), Dtype::Array(resolved, held)) if width == held => {
+            compare_fields(claimed, resolved, of_a_field, claims);
+        }
+        _ if !of_a_field => {
+            if lists_over_a_struct(claimed).is_some() {
+                claims.differences.push(format!(
+                    "the walk gives {}, Polars resolves {}",
+                    dageist_catalog::allowed::dtype_name(claimed),
+                    dageist_catalog::allowed::dtype_name(resolved)
+                ));
+            }
+        }
+        _ => {
+            let said = dageist_catalog::allowed::dtype_name(claimed);
+            let resolved_as = dageist_catalog::allowed::dtype_name(resolved);
+            if said.contains('?') {
+                claims.of_the_class_alone += 1;
+            } else if claimed == resolved {
+                claims.in_full += 1;
+            } else {
+                // Two `Enum` or two `Categorical` of other categories are written alike.
+                claims.differences.push(format!(
+                    "the walk gives a field of {said}, Polars resolves {resolved_as}"
+                ));
+            }
+        }
+    }
+}
+
 /// Where the rows that `engine` gives of a case's first step hold another dtype than the schema
 /// of the step plans: the words of how. No difference is reported where Polars refuses the step,
 /// at its schema or at its rows.
@@ -1388,4 +1544,31 @@ fn dtype_difference(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FieldClaims, compare_fields};
+    use dageist_engine_contract::{Dtype, Field};
+
+    #[test]
+    fn a_claimed_struct_that_no_resolved_struct_answers_differs() {
+        let held = Dtype::Struct(vec![Field::new("x", Dtype::Int64)]);
+        let listed = Dtype::List(Box::new(held.clone()));
+        for (claimed, resolved, differences) in [
+            (&held, &listed, 1),
+            (&listed, &held, 1),
+            (&listed, &Dtype::List(Box::new(Dtype::Int64)), 1),
+            (&listed, &listed, 0),
+            (&Dtype::Int64, &listed, 0),
+        ] {
+            let mut claims = FieldClaims::default();
+            compare_fields(claimed, resolved, false, &mut claims);
+            assert_eq!(
+                claims.differences.len(),
+                differences,
+                "{claimed:?} beside {resolved:?}"
+            );
+        }
+    }
 }

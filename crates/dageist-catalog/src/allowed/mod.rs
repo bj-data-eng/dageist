@@ -73,6 +73,7 @@ pub use rules::{
     update_string_supertype, width_of_an_array_slice,
 };
 pub use several_tables::{ConcatRefusal, forbids_concat, supertype};
+pub use spelling::{class_of_unknown_dtype, unknown_dtype_of_class};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 
 #[cfg(test)]

@@ -1461,7 +1461,7 @@
     },
     {
       "name": "struct-arithmetic-needs-numbers",
-      "statement": "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`."
+      "statement": "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Beside a null, at any depth of `Struct`s, `-` takes no `Date`, `Datetime` or `Time` field and `+` no `Boolean` field; `+`, `-`, `*`, `//`, `%` and `truncdiv` take no `Decimal` field of a precision below 38, `List` of `Boolean` or `Array` of `Boolean` or `Null`; and `/` takes no `Struct` of numeric fields only. Apply the operation to a field with `struct.field`."
     },
     {
       "name": "struct-body-follows-no-field-of-one-value-in-a-group",

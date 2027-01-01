@@ -426,6 +426,7 @@ pub fn dageist_catalog::allowed::check_casts(entry: &dageist_catalog::Entry, arg
 pub fn dageist_catalog::allowed::check_options(entry: &dageist_catalog::Entry, receiver: core::option::Option<dageist_catalog::allowed::Representative>, chosen: &[(&str, &str)]) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::clash_in_order<'a>(dtypes: impl core::iter::traits::collect::IntoIterator<Item = &'a dageist_engine_contract::types::Dtype>) -> core::option::Option<(usize, (dageist_engine_contract::refusal::Rule, alloc::string::String))>
 pub fn dageist_catalog::allowed::clash_of(one: &dageist_engine_contract::types::Dtype, other: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::class_of_unknown_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::clause_quotes_polars(rule: dageist_engine_contract::refusal::Rule) -> bool
 pub fn dageist_catalog::allowed::combines_among_themselves(entry: &str) -> bool
 pub fn dageist_catalog::allowed::combines_with_the_receiver(entry: &dageist_catalog::Entry, parameter: &str) -> bool
@@ -536,6 +537,7 @@ pub fn dageist_catalog::allowed::rule_refusal_because(rule: dageist_engine_contr
 pub const fn dageist_catalog::allowed::rule_statement(rule: dageist_engine_contract::refusal::Rule) -> &'static str
 pub fn dageist_catalog::allowed::supertype(first: &dageist_engine_contract::types::Dtype, second: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::types::Dtype>
 pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
+pub fn dageist_catalog::allowed::unknown_dtype_of_class(class: dageist_catalog::allowed::Representative) -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::allowed::unpivot_string_supertype(held: &dageist_engine_contract::types::Dtype, next: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
 pub fn dageist_catalog::allowed::update_string_supertype(right: &dageist_engine_contract::types::Dtype, left: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
 pub fn dageist_catalog::allowed::width_of_an_array_slice(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], width: usize) -> core::option::Option<usize>
