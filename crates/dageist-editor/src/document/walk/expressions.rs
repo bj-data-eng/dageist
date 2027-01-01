@@ -15,6 +15,7 @@ use super::counts::{
     is_scalar_at_schema_resolution_after, replaces_by_another_count, taken_after,
     takes_expressions, wholly_scalar,
 };
+use super::exact::{exact_after, of_the_class_alone};
 use super::gathered::{Parts, has_a_part};
 use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
@@ -181,6 +182,7 @@ impl Walker<'_> {
             decimal: None,
             fields: None,
             full: None,
+            exact: None,
             categories: None,
             string: None,
             carried: None,
@@ -1008,6 +1010,9 @@ impl Walker<'_> {
         // carries: that of a connected list or value, or the one a cast names, through the calls
         // that give the dtype they follow.
         let mut elements_dtype = self.input_dtype(expression.root());
+        // The dtype in full of the value the expression has so far, where the walk follows it
+        // exactly.
+        let mut followed_exact = self.exact_of_root(expression.root(), excludes);
         // Whether schema resolution takes the root for a scalar, and then each method, judged
         // from the operands that each call does not leave out.
         let mut scalars = vec![match expression.root() {
@@ -1120,6 +1125,7 @@ impl Walker<'_> {
                     .and_then(|dtype| self.hold_categories(dtype));
                 string = None;
                 carried.clone_from(&excluded.dtype);
+                followed_exact = excluded.dtype.clone().filter(is_known_in_full);
                 fields = excluded
                     .dtype
                     .as_ref()
@@ -1155,6 +1161,7 @@ impl Walker<'_> {
                                 _ => None,
                             },
                             received: received.as_ref().filter(|_| !cast),
+                            exact: followed_exact.as_ref(),
                             carried: carried
                                 .as_ref()
                                 .filter(|_| carried_is_exact && !cast)
@@ -1352,6 +1359,7 @@ impl Walker<'_> {
             };
             self.condition_categories = None;
             let rolled = receiver_of_a_rolling(expression, at, scalars[at]);
+            let around_exact = followed_exact.clone();
             let (next, mut walked_call) = self.method(
                 method,
                 &arguments,
@@ -1375,6 +1383,7 @@ impl Walker<'_> {
                     string,
                     from_a_list,
                     received: received.as_ref(),
+                    exact: around_exact.as_ref(),
                     // A list that has no class is asked of `list.eval` by the dtype in full that
                     // its elements are of.
                     carried: carried
@@ -1515,7 +1524,7 @@ impl Walker<'_> {
                 .verdict()
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::width)
-                .or_else(|| width_after(width, &walked_call));
+                .or_else(|| width_after(method, width, &walked_call));
             // What a call makes of its body has the parts of the dtype that the walk says of it.
             let made_of_the_body = body.and_then(|_| {
                 walked_call
@@ -1590,6 +1599,7 @@ impl Walker<'_> {
                 Some(_) => carried.as_ref().is_some_and(is_known_in_full),
                 None => carried_is_exact && keeps_the_dtype_in_full(method),
             };
+            followed_exact = exact_after(method, followed_exact);
             fields = match &made_of_the_body {
                 Some(made) => Fields::of_dtype(made).map(|found| self.hold(found)),
                 None => self.fields_after(&walked_call),
@@ -1912,6 +1922,7 @@ impl Walker<'_> {
             _ => None,
         };
         let full = full_dtype.map(|dtype| self.hold_full(dtype));
+        let exact = followed_exact.map(|dtype| self.hold_full(dtype));
         let carried = carried.map(|dtype| self.hold_full(dtype));
         let operand = match cur {
             Cur::Value {
@@ -1945,6 +1956,7 @@ impl Walker<'_> {
                 decimal,
                 fields,
                 full,
+                exact,
                 categories,
                 string,
                 carried: carried.filter(|_| dtype.is_none()),
@@ -1991,6 +2003,7 @@ impl Walker<'_> {
                 decimal: None,
                 fields: None,
                 full: None,
+                exact: None,
                 categories: condition_categories.and_then(|(_, held)| held),
                 string: None,
                 carried: None,
@@ -2098,6 +2111,7 @@ impl Walker<'_> {
             output_name,
             null_kept,
             received,
+            exact,
             categories: receiver_categories,
             carried,
             rolled,
@@ -2203,7 +2217,12 @@ impl Walker<'_> {
                     },
                 )
             });
-            Some(self.binned(method, class, full)?)
+            // The breakpoints are written into fields, which take an exact dtype alone.
+            let mut binned = self.binned(method, class, full)?;
+            if exact.is_none() {
+                binned.bins.breakpoint = binned.bins.breakpoint.map(of_the_class_alone);
+            }
+            Some(binned)
         };
         if let Some((rule, said)) = binned.as_ref().and_then(|binned| binned.refused.clone()) {
             let refusal = rule_refusal_because(rule, &said);
@@ -2649,6 +2668,7 @@ impl Walker<'_> {
                     .following_width(width)
                     .following_fields(fields_followed.as_ref())
                     .following_categories(followed_categories.as_ref())
+                    .following_dtype(exact)
                     .with_names(&names)
                     .with_integers(&integer_arguments)
                     .with_floats(&floats)
@@ -2938,6 +2958,7 @@ impl Walker<'_> {
             }))
             .following_fields(fields_followed.as_ref())
             .following_categories(followed_categories.as_ref())
+            .following_dtype(exact)
             .with_names(&names)
             .with_integers(&integer_arguments)
             .with_floats(&floats)
@@ -3020,10 +3041,7 @@ impl Walker<'_> {
         };
         // A cast gives the dtype that it names, in full. Its class is that of the dtype, and none
         // where the dtype has none.
-        let cast_to = match (method.entry_id(), method.argument("dtype")) {
-            ("Expr.cast", Some(Value::Dtype(dtype))) => Some(dtype.as_dtype()),
-            _ => None,
-        };
+        let cast_to = cast_dtype(method);
         let with_the_dtype = |verdict: Verdict| match (verdict, &repeated, &reshaped) {
             (Verdict::Allowed(allowance), Some(list), _) => {
                 Verdict::Allowed(allowance.with_result_dtype(list.clone()))
@@ -3999,6 +4017,7 @@ mod tests {
             decimal: None,
             fields: None,
             full: None,
+            exact: None,
             categories: None,
             string: None,
             carried: None,

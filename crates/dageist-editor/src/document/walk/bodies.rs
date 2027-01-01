@@ -31,6 +31,7 @@
 //! that width, or that the walk does not know at the root of an expression, stands beside the
 //! elements, and a count that is known and differs from a known width is refused beside them.
 
+use super::exact::exact_of_the_elements;
 use super::selection::{Picked, is_a_selection, leading_excludes, names_one_column, picked};
 use super::{
     CategoriesAt, Cur, ElementScope, FieldsAt, FullAt, Operand, StructScope, Walker, Zone,
@@ -65,6 +66,8 @@ pub(super) struct Followed<'a> {
     pub(super) received: Option<&'a Dtype>,
     /// The dtype in full that the walk carries through the calls before, where it is exact.
     pub(super) carried: Option<&'a Dtype>,
+    /// The dtype in full of the value, where the walk follows it exactly.
+    pub(super) exact: Option<&'a Dtype>,
     pub(super) unit: Option<TimeUnit>,
     pub(super) zone: Option<Zone>,
     pub(super) decimal: Option<(usize, usize)>,
@@ -232,7 +235,8 @@ impl Walker<'_> {
     pub(super) fn scope_of_the_elements(&self, body: Body, followed: Followed<'_>) -> ElementScope {
         let class_of_the_value = followed.class.filter(|_| !followed.holds_a_nested_cast);
         // The dtype of a class is otherwise built of the parts that the walk follows beside it.
-        let full = followed.received.or(followed.carried).cloned().or_else(|| {
+        let full = followed.exact.or(followed.received).or(followed.carried);
+        let full = full.cloned().or_else(|| {
             self.dtype_of_parts(
                 class_of_the_value?,
                 Parts {
@@ -268,6 +272,7 @@ impl Walker<'_> {
         });
         ElementScope {
             body,
+            exact: exact_of_the_elements(body, followed.exact),
             dtype: dtype.filter(is_known_in_full),
             class,
             width,

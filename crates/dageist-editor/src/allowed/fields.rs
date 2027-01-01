@@ -5,15 +5,18 @@
 //! fields the walk carries, the way an `Array`'s width and a `Datetime`'s time zone are carried
 //! beside the class. A struct's fields are the names in order and the dtype of each, as far as
 //! they are known; a field whose dtype no class of the tables covers has no class. Where the walk
-//! lost the fields it carries none, and says so, as it does for any dtype it does not know.
+//! lost the fields it carries none, and says so, as it does for any dtype it does not know. A field
+//! that a call makes takes a time unit, a time zone and a precision only from a dtype that the walk
+//! follows exactly, as `walk/exact.rs` says, and the categories and the width that the walk knows.
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, ResultDtype, any_holds_binary, dtype_name, holds_binary, rule_refusal,
-    rule_refusal_because, unknown_dtype,
+    Inner, Representative, ResultDtype, any_holds_binary, class_of_unknown_dtype, dtype_name,
+    gives_another_dtype_beside_a_null, holds_binary, is_a_number, operator_beside_a_null,
+    rule_refusal, rule_refusal_because, unknown_dtype, unknown_dtype_of_class,
 };
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
-use dageist_engine_contract::{Categories, Dtype, EngineError, Refusal, Rule, TimeUnit};
+use dageist_engine_contract::{Categories, Dtype, EngineError, Refusal, Rule};
 
 use super::offers::chosen::Chosen;
 
@@ -25,9 +28,14 @@ const MOST_FIELDS: usize = 4096;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     name: String,
-    /// The dtype, `None` where it is not known. A field that is a struct holds the dtype made of
-    /// its fields, in which a dtype that is not known stands as the one the tables write `?`.
+    /// The dtype in full, `None` where it is not known. A field that is a struct holds the dtype
+    /// made of its fields, in which a dtype that is not known stands as the one the tables write
+    /// `?`.
     dtype: Option<Dtype>,
+    /// The class of a field whose dtype is not known in full, where the walk knows the class:
+    /// a time unit, a time zone, a precision or a width is not followed. What the class alone
+    /// decides is judged of it.
+    class_alone: Option<Representative>,
     /// What a field that is a struct holds, where that is known.
     fields: Option<Fields>,
     /// Whether the field was made of a numeric literal without an explicit dtype, whose dtype
@@ -41,7 +49,10 @@ pub struct Field {
 impl Field {
     /// The dtype of the field as a result, `None` where it is not known.
     pub(crate) fn result_dtype(&self) -> Option<ResultDtype> {
-        let result = ResultDtype::of_dtype(self.dtype.clone()?);
+        let result = match &self.dtype {
+            Some(dtype) => ResultDtype::of_dtype(dtype.clone()),
+            None => ResultDtype::of_class_alone(self.class_alone?),
+        };
         // A dynamic literal takes the dtype of the numeric value it is combined with,
         // which the tables do not say.
         Some(if self.from_literal_without_dtype {
@@ -54,9 +65,11 @@ impl Field {
     /// The field `name` of the runtime dtype `dtype`.
     #[must_use]
     pub fn of_dtype(name: impl Into<String>, dtype: &Dtype) -> Self {
+        let class_alone = class_of_unknown_dtype(dtype);
         Self {
             name: name.into(),
-            dtype: Some(dtype.clone()),
+            dtype: class_alone.is_none().then(|| dtype.clone()),
+            class_alone,
             fields: Fields::of_dtype(dtype),
             from_literal_without_dtype: false,
             width: match dtype {
@@ -76,17 +89,56 @@ impl Field {
             dtype: class
                 .filter(|class| !class.holds_categories())
                 .map(Representative::example_dtype),
+            class_alone: None,
             fields: None,
             from_literal_without_dtype: false,
             width: None,
         }
     }
 
+    /// The field `name` of a value of the class `class` whose dtype in full the walk does not
+    /// follow, an `Array` of the width `width` where it knows one. Where the class stands for more
+    /// than one dtype, by a time unit, a time zone, a precision or a width, the field has the
+    /// class and no dtype, so that the dtype the tables measured the class on is never given for
+    /// a value. Categories and fields are not the tables', so a class that holds them is none.
+    fn of_followed(name: &str, class: Option<Representative>, width: Option<usize>) -> Self {
+        let class =
+            class.filter(|class| !class.holds_categories() && *class != Representative::Struct);
+        match class {
+            Some(class) if class.holds_a_part_the_class_does_not_say() => {
+                Self::of_class_alone(name, class)
+            }
+            Some(array @ Representative::Array(_)) => width.map_or_else(
+                || Self::of_class_alone(name, array),
+                |width| Self::of_class(name, class).at_width(width),
+            ),
+            _ => Self::of_class(name, class),
+        }
+    }
+
+    /// The field `name` of the class `class` and of no dtype.
+    fn of_class_alone(name: &str, class: Representative) -> Self {
+        Self {
+            class_alone: Some(class),
+            ..Self::of_class(name, None)
+        }
+    }
+
     /// The field as the struct stores it: the physical dtype Polars keeps its values as, inside a
     /// `List`, an `Array` and a `Struct` too, and `None` where the walk does not say it.
     fn physical(&self) -> Self {
+        // The physical dtype of a class alone is the same for every dtype the class stands for,
+        // but for the width of an `Array`.
+        if let Some(class) = self.class_alone {
+            let stored =
+                physical_dtype(&class.example_dtype()).and_then(|dtype| Representative::of(&dtype));
+            let mut field = Self::of_followed(&self.name, stored, self.width);
+            field.from_literal_without_dtype = self.from_literal_without_dtype;
+            return field;
+        }
         let dtype = self.dtype.as_ref().and_then(physical_dtype);
         Self {
+            class_alone: None,
             name: self.name.clone(),
             fields: dtype.as_ref().and_then(Fields::of_dtype),
             width: match &dtype {
@@ -115,10 +167,13 @@ impl Field {
         &self.name
     }
 
-    /// The class of the field's dtype, `None` where the tables cover none.
+    /// The class of the field, `None` where it is not known or the tables cover none.
     #[must_use]
     pub fn class(&self) -> Option<Representative> {
-        self.dtype.as_ref().and_then(Representative::of)
+        self.dtype
+            .as_ref()
+            .and_then(Representative::of)
+            .or(self.class_alone)
     }
 
     /// The field's dtype, `None` where it is not known.
@@ -127,12 +182,15 @@ impl Field {
         self.dtype.as_ref()
     }
 
-    /// The dtype as it is shown: as the tables write it, and `?` where it is not known.
+    /// The dtype as it is shown: as the tables write it; the class where the dtype is not known in
+    /// full, as a refusal writes a class; and `?` where the class is not known either.
     #[must_use]
     pub fn shown(&self) -> String {
-        self.dtype
-            .as_ref()
-            .map_or_else(|| dtype_name(&unknown_dtype()), dtype_name)
+        match (&self.dtype, self.class_alone) {
+            (Some(dtype), _) => dtype_name(dtype),
+            (None, Some(class)) => class.class_name(),
+            (None, None) => dtype_name(&unknown_dtype()),
+        }
     }
 
     /// The same field, which is an `Array` of the width `width` where it is one the tables
@@ -218,6 +276,27 @@ impl std::error::Error for DuplicateFieldName {}
 pub struct Fields(Vec<Field>);
 
 impl Fields {
+    /// Whether `other` are these fields, as far as the walk shows it: they compare as equal, and
+    /// it knows of each field its dtype in full, its class, or what it holds. Fields of which it
+    /// knows none of these are not shown to be the same.
+    pub(crate) fn are_shown_as(&self, other: &Self) -> bool {
+        self == other && self.is_told()
+    }
+
+    /// Whether the walk knows of each field its dtype in full, its class, or what it holds.
+    fn is_told(&self) -> bool {
+        self.0.iter().all(|field| match &field.fields {
+            Some(fields) => fields.is_told(),
+            None => {
+                field.class_alone.is_some()
+                    || field
+                        .dtype
+                        .as_ref()
+                        .is_some_and(|dtype| !dtype_name(dtype).contains('?'))
+            }
+        })
+    }
+
     /// The fields of `dtype`, if it is a struct.
     #[must_use]
     pub fn of_dtype(dtype: &Dtype) -> Option<Self> {
@@ -288,7 +367,11 @@ impl Fields {
             match (&field.fields, &field.dtype) {
                 (Some(fields), _) => fields.holds_binary(),
                 // The dtype of the class of a `Struct` is that of no field of this one.
-                (None, Some(Dtype::Struct(_)) | None) => None,
+                (None, Some(Dtype::Struct(_))) => None,
+                // A class alone holds `Binary` where it is `Binary` or an `Array` of it.
+                (None, None) => field
+                    .class_alone
+                    .map(|class| class == Representative::Array(Inner::Binary)),
                 (None, Some(dtype)) => holds_binary(dtype),
             }
         }))
@@ -309,7 +392,11 @@ impl Fields {
                 .map(|field| {
                     dageist_engine_contract::Field::new(
                         field.name.as_str(),
-                        field.dtype.clone().unwrap_or_else(unknown_dtype),
+                        field.dtype.clone().unwrap_or_else(|| {
+                            field
+                                .class_alone
+                                .map_or_else(unknown_dtype, unknown_dtype_of_class)
+                        }),
                     )
                 })
                 .collect(),
@@ -479,22 +566,44 @@ fn inner_field(name: &str, class: Option<Representative>, chosen: &Chosen<'_>) -
         (Some(class), Some(categories)) if class.holds_categories() => {
             Field::of_dtype(name, categories)
         }
-        _ => Field::of_class(name, class),
+        // The inner dtype of what the method follows, where the walk follows it exactly.
+        _ => match chosen.followed {
+            Some(Dtype::List(inner) | Dtype::Array(inner, _))
+                if Representative::of(inner) == class =>
+            {
+                Field::of_dtype(name, inner)
+            }
+            _ => Field::of_followed(name, class, None),
+        },
     }
+}
+
+/// The dtype of a value of the class `class`, which holds categories, of the categories
+/// `categories`: a `List` of them, an `Array` of them of the width `width`, or themselves. `None`
+/// for a class that holds none, and for an `Array` of no known width.
+pub(crate) fn dtype_of_categories(
+    class: Representative,
+    categories: &Dtype,
+    width: Option<usize>,
+) -> Option<Dtype> {
+    let held = categories.clone();
+    class
+        .holds_categories()
+        .then(|| match class {
+            Representative::List(_) => Some(Dtype::List(Box::new(held))),
+            Representative::Array(_) => Some(Dtype::Array(Box::new(held), width?)),
+            _ => Some(held),
+        })
+        .flatten()
 }
 
 /// The field `name` of the values of the class `class`, which holds categories, of the categories
 /// the expression knows of the value it follows; of no dtype where it knows none, or where the
 /// class is an `Array` whose width it does not know.
 fn categorical_field(name: &str, class: Representative, chosen: &Chosen<'_>) -> Field {
-    let dtype = chosen.categories.and_then(|categories| {
-        let held = categories.clone();
-        Some(match class {
-            Representative::List(_) => Dtype::List(Box::new(held)),
-            Representative::Array(_) => Dtype::Array(Box::new(held), chosen.width?),
-            _ => held,
-        })
-    });
+    let dtype = chosen
+        .categories
+        .and_then(|categories| dtype_of_categories(class, categories, chosen.width));
     match dtype {
         Some(dtype) => Field::of_dtype(name, &dtype),
         None => Field::of_class(name, Some(class)),
@@ -753,20 +862,8 @@ pub(super) fn gives(
             );
             // The values keep what the receiver is: a dynamic literal, the fields of a
             // struct, with a dynamic literal in it, and the width of an `Array`.
-            let mut values = match receiver {
-                Some(class) if class.holds_categories() => categorical_field(name, class, chosen),
-                _ => Field::of_class(name, receiver),
-            };
+            let mut values = value_field(name, receiver, chosen);
             values.from_literal_without_dtype = chosen.follows_a_literal_without_dtype;
-            if receiver == Some(Representative::Struct)
-                && let Some(held) = chosen.fields
-            {
-                values.dtype = Some(held.dtype());
-                values.fields = Some(held.clone());
-            }
-            if let (Some(width), Some(Representative::Array(_))) = (chosen.width, receiver) {
-                values = values.at_width(width);
-            }
             let counts = Field::of_class(
                 counted,
                 Some(if word(chosen, "normalize") == Some("true") {
@@ -823,27 +920,23 @@ pub(super) fn gives(
 }
 
 /// The field `name` that holds the value a call follows, of the dtype it has where the walk knows
-/// it in full: a time unit and a time zone are known only where the expression says them, so a
-/// `Datetime`, a `Duration`, a `Decimal`, and a `List` or an `Array` of them, are of no dtype the
-/// walk claims where it does not.
+/// it in full: a time unit, a time zone, a precision and a width are known only where the
+/// expression follows them, so a `Datetime`, a `Duration`, a `Decimal`, a `List` or an `Array` of
+/// them, and an `Array` of no known width, are of their class and of no dtype where it does not.
 fn value_field(name: &str, receiver: Option<Representative>, chosen: &Chosen<'_>) -> Field {
+    // A `Struct` is written with the fields the expression carries, and categories as it knows
+    // them, which the code below does.
+    if let Some(class) = receiver
+        && class != Representative::Struct
+        && !class.holds_categories()
+        && let Some(dtype) = chosen.followed
+        && Representative::of(dtype) == receiver
+    {
+        return Field::of_dtype(name, dtype);
+    }
     let mut value = match receiver {
-        Some(Representative::Datetime) if chosen.unit.is_some() => Field::of_dtype(
-            name,
-            &Dtype::Datetime(chosen.unit.unwrap_or(TimeUnit::Microseconds), None),
-        ),
-        Some(Representative::DatetimeZoned) if chosen.unit.is_some() && chosen.zone.is_some() => {
-            Field::of_dtype(
-                name,
-                &Dtype::Datetime(
-                    chosen.unit.unwrap_or(TimeUnit::Microseconds),
-                    chosen.zone.map(str::to_owned),
-                ),
-            )
-        }
         Some(class) if class.holds_categories() => categorical_field(name, class, chosen),
-        Some(class) if class.holds_a_part_the_class_does_not_say() => Field::of_class(name, None),
-        other => Field::of_class(name, other),
+        other => Field::of_followed(name, other, chosen.width),
     };
     if receiver == Some(Representative::Struct) {
         // The fields of a struct are the expression's, and `None` where it lost them.
@@ -865,14 +958,11 @@ fn made_of(chosen: &Chosen<'_>) -> Result<Gives, Said> {
         .iter()
         .map(|input| {
             input.name.map(|name| {
-                // A value of no class is written with the dtype that the walk carries, as
-                // a stored field is.
+                // A value is written with the dtype that the walk follows of it, as a stored
+                // field is.
                 let mut field = match (input.class, input.dtype) {
-                    (None, Some(dtype)) => Field::of_dtype(name, dtype),
-                    (Some(class), Some(dtype)) if class.holds_categories() => {
-                        Field::of_dtype(name, dtype)
-                    }
-                    _ => Field::of_class(name, input.class),
+                    (_, Some(dtype)) => Field::of_dtype(name, dtype),
+                    (class, None) => Field::of_followed(name, class, input.width),
                 };
                 field.from_literal_without_dtype = input.literal_without_dtype;
                 if let (Some(width), Some(Representative::Array(_))) = (input.width, input.class) {
@@ -966,23 +1056,16 @@ pub(super) fn arithmetic_refused(
         .iter()
         .any(|(_, class)| *class == Representative::Struct);
     let symbol = match id {
-        "Expr.add" => "+",
-        "Expr.sub" => "-",
-        "Expr.mul" => "*",
-        "Expr.truediv" => "/",
-        "Expr.floordiv" => "//",
-        "Expr.truncdiv" => "trunc_div",
-        "Expr.mod" => "%",
         // The method and the dtype of the expression are the case, which the case line shows.
         "Expr.abs" | "Expr.neg" | "Expr.sign" | "Expr.clip" | "Expr.pow" if struct_receiver => {
             return Some(rule_refusal(rule));
         }
-        // The exponent is what was given, and it is the `Struct`.
-        "Expr.pow" if struct_argument => {
+        // The exponent or the bound is what was given, and it is the `Struct`.
+        "Expr.pow" | "Expr.clip" if struct_argument => {
             return argument_given(chosen, |class| class == Representative::Struct)
                 .map(|said| rule_refusal_because(rule, &said));
         }
-        _ => return None,
+        _ => operator_beside_a_null(id)?,
     };
     // A struct combined with a struct is done field by field, and a sum with a string is one Polars
     // does.
@@ -1030,14 +1113,24 @@ pub(super) fn arithmetic_refused(
         || (!struct_receiver
             && struct_argument
             && receiver.as_ref().is_some_and(is_numeric_or_boolean));
-    if !has_a_numeric_argument {
-        return None;
-    }
     let sides = chosen
         .fields
         .filter(|_| struct_receiver)
         .into_iter()
         .chain(chosen.argument_fields.iter().map(|(_, fields)| *fields));
+    if !has_a_numeric_argument {
+        let has_a_null_operand = chosen
+            .arguments
+            .iter()
+            .any(|(_, class)| *class == Representative::Null)
+            || (!struct_receiver && receiver == Some(Representative::Null));
+        return has_a_null_operand
+            .then(|| beside_a_null(id, sides))
+            .flatten()
+            .map(|field| {
+                rule_refusal_because(rule, &format!("`{symbol}` of a null and a struct{field}"))
+            });
+    }
     sides
         .flat_map(Fields::iter)
         .find(|field| {
@@ -1063,6 +1156,53 @@ pub(super) fn arithmetic_refused(
                 ),
             )
         })
+}
+
+/// The words of the field for which the operator `id` beside a null gives a value of another
+/// dtype than Polars plans, or panics, on a `Struct` of the fields of `sides`, if there is one:
+/// what follows "a struct" in the clause. The fields of a `Struct` inside a `Struct` count.
+fn beside_a_null<'a>(id: &str, sides: impl Iterator<Item = &'a Fields>) -> Option<String> {
+    for fields in sides {
+        // `/` gives `Float64` for a `Struct` of numeric fields on no rows.
+        if id == "Expr.truediv" {
+            let numeric = fields.iter().all(|field| {
+                field.dtype().map_or_else(
+                    || field.class() == Some(Representative::Decimal),
+                    is_a_number,
+                )
+            });
+            if numeric {
+                return Some(" of numeric fields".to_owned());
+            }
+            continue;
+        }
+        if let Some((path, dtype)) = mistyped_field(id, fields) {
+            return Some(format!(": (field: {path}, dtype: {dtype})"));
+        }
+    }
+    None
+}
+
+/// The first field of `fields`, or of a `Struct` inside them, whose dtype the operator `id`
+/// other than `/` does not keep beside a null, by its path and dtype.
+fn mistyped_field(id: &str, fields: &Fields) -> Option<(String, String)> {
+    fields.iter().find_map(|field| {
+        if let Some(inner) = field.fields() {
+            return mistyped_field(id, inner)
+                .map(|(path, dtype)| (format!("{}.{path}", field.name), dtype));
+        }
+        let mistyped = match field.dtype() {
+            Some(dtype) => gives_another_dtype_beside_a_null(id, dtype),
+            // Of a class alone, the class decides. The precision of a `Decimal` is not known, and
+            // is not refused.
+            None => match field.class()? {
+                Representative::Datetime | Representative::DatetimeZoned => id == "Expr.sub",
+                Representative::Array(inner) => matches!(inner, Inner::Boolean | Inner::Null),
+                _ => false,
+            },
+        };
+        mistyped.then(|| (field.name.clone(), field.shown()))
+    })
 }
 
 /// The refusal of a name that is no field of the struct: the name is what was given, and the fields
@@ -1131,6 +1271,7 @@ pub(super) fn kept(fields: Option<&Fields>) -> (ResultDtype, Option<Fields>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dageist_catalog::allowed::Inner;
     use dageist_engine_contract::Field as RuntimeField;
 
     #[test]
@@ -1166,6 +1307,64 @@ mod tests {
     }
 
     #[test]
+    fn a_field_of_a_class_that_stands_for_more_than_one_dtype_has_none() {
+        let of = |class, width| Field::of_followed("f", Some(class), width).dtype().cloned();
+
+        assert_eq!(of(Representative::Decimal, None), None);
+        assert_eq!(of(Representative::Datetime, None), None);
+        assert_eq!(of(Representative::Int64, None), Some(Dtype::Int64));
+        let integers = Representative::Array(Inner::Int64);
+        assert_eq!(of(integers, None), None);
+        assert_eq!(
+            of(integers, Some(3)),
+            Some(Dtype::Array(Box::new(Dtype::Int64), 3))
+        );
+    }
+
+    #[test]
+    fn a_field_of_a_class_alone_keeps_it_through_the_dtype_of_its_struct() {
+        let made = Fields::new(vec![
+            Field::of_followed("d", Some(Representative::Decimal), None),
+            Field::of_followed("t", Some(Representative::Datetime), None),
+        ])
+        .expect("two names");
+
+        let read = Fields::of_dtype(&made.dtype()).expect("a struct");
+
+        assert_eq!(made.written(), "Struct(d: ?, t: ?)");
+        for fields in [&made, &read] {
+            let decimal = fields.get("d").expect("a field");
+            assert_eq!(decimal.class(), Some(Representative::Decimal));
+            assert_eq!(decimal.dtype(), None);
+            assert_eq!(decimal.shown(), "Decimal");
+        }
+        let stored = read.get("t").map(|field| field.physical().shown());
+        assert_eq!(stored, Some("Int64".to_owned()));
+    }
+
+    /// An `Array` of no known width keeps its class, which says what it holds: an `Array` of
+    /// `Boolean` or `Null` gives another dtype beside a null, and one of `Binary` holds `Binary`,
+    /// whatever its width.
+    #[test]
+    fn a_field_of_an_array_of_no_known_width_is_judged_by_its_class() {
+        let made = |inner| {
+            let array = Field::of_followed("a", Some(Representative::Array(inner)), None);
+            assert_eq!(array.dtype(), None);
+            Fields::new(vec![array]).expect("one name")
+        };
+
+        for inner in [Inner::Boolean, Inner::Null] {
+            assert_eq!(
+                mistyped_field("Expr.add", &made(inner)).map(|(path, _)| path),
+                Some("a".to_owned())
+            );
+        }
+        assert_eq!(mistyped_field("Expr.add", &made(Inner::Int64)), None);
+        assert_eq!(made(Inner::Binary).holds_binary(), Some(true));
+        assert_eq!(made(Inner::Int64).holds_binary(), Some(false));
+    }
+
+    #[test]
     fn two_fields_of_one_name_are_refused_with_the_name() {
         let fields = vec![
             Field::of_class("x", None),
@@ -1180,5 +1379,54 @@ mod tests {
             error.to_string(),
             "two `Struct` fields would be named \"x\"; give each field its own name"
         );
+    }
+
+    #[test]
+    fn categories_are_held_as_the_class_holds_them() {
+        let categories = Dtype::Categorical(Categories::global());
+        let held = |class, width| dtype_of_categories(class, &categories, width);
+        assert_eq!(
+            held(Representative::Categorical, None),
+            Some(categories.clone())
+        );
+        assert_eq!(
+            held(Representative::List(Inner::Categorical), None),
+            Some(Dtype::List(Box::new(categories.clone())))
+        );
+        assert_eq!(
+            held(Representative::Array(Inner::Categorical), Some(2)),
+            Some(Dtype::Array(Box::new(categories.clone()), 2))
+        );
+        assert_eq!(held(Representative::Array(Inner::Categorical), None), None);
+        assert_eq!(held(Representative::String, None), None);
+    }
+
+    #[test]
+    fn fields_of_which_nothing_is_known_are_not_shown_to_be_the_same() {
+        let one = |field| Fields::new(vec![field]).expect("one name");
+        let nothing = one(Field::of_class("x", None));
+        let listed = one(Field::of_dtype(
+            "x",
+            &Dtype::List(Box::new(unknown_dtype())),
+        ));
+        let holds_nothing = one(Field::of_dtype("s", &nothing.dtype()));
+        for fields in [&nothing, &listed, &holds_nothing] {
+            assert_eq!(fields, &fields.clone());
+            assert!(!fields.are_shown_as(&fields.clone()), "{fields:?}");
+        }
+        let of_a_class = one(Field::of_followed(
+            "x",
+            Some(Representative::Datetime),
+            None,
+        ));
+        let in_full = one(Field::of_dtype("x", &Dtype::Int64));
+        for fields in [
+            &of_a_class,
+            &in_full,
+            &one(Field::of_dtype("s", &in_full.dtype())),
+        ] {
+            assert!(fields.are_shown_as(&fields.clone()), "{fields:?}");
+        }
+        assert!(!in_full.are_shown_as(&of_a_class));
     }
 }

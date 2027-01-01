@@ -15,6 +15,7 @@ use dageist_engine_contract::{Dtype, Rule};
 use super::categories::{categories_clash, clash_of};
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype, is_of_unknown_categories};
+use super::spelling::{class_of_unknown_dtype, with_class_examples};
 use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
 use crate::parsing::{
@@ -765,10 +766,20 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars refuses abs, neg, sign, clip and pow of a Struct whatever its fields, the
         // arithmetic operators of a Struct with a String, Date, Datetime or Time field beside a
         // numeric or Boolean operand, and every operator of a Struct and a List after it, whatever
-        // the fields and the values. It applies an operator field by field beside a Struct, and
-        // beside another operand irregularly, which the rule leaves to the tables.
+        // the fields and the values. A Struct given as a bound of clip, Polars refuses or panics
+        // on. It applies an operator field by field beside a Struct, and beside another operand
+        // irregularly, which the rule leaves to the tables.
+        //
+        // A null beside a Struct is cast to the Struct, and the operator is applied to each field
+        // beside a null of the field's dtype, at every depth of Structs (`coerced_binop_dtype`,
+        // `_struct_arithmetic`), where the schema says the dtypes of the Struct
+        // (`get_arithmetic_field`). So the rows hold a Duration for - of two Dates, Datetimes or
+        // Times, UInt32 for + of two Booleans and for arithmetic of Arrays or Lists of them, and a
+        // Decimal of precision 38 for one of a lower precision; Polars panics on Arrays of Null
+        // (#861). `/` gives Float64 for a Struct of numeric fields on a table with no rows, and
+        // refuses it on rows.
         Rule::StructArithmeticNeedsNumbers => {
-            "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`."
+            "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Beside a null, at any depth of `Struct`s, `-` takes no `Date`, `Datetime` or `Time` field and `+` no `Boolean` field; `+`, `-`, `*`, `//`, `%` and `truncdiv` take no `Decimal` field of a precision below 38, `List` of `Boolean` or `Array` of `Boolean` or `Null`; and `/` takes no `Struct` of numeric fields only. Apply the operation to a field with `struct.field`."
         }
         // Polars refuses min, max, mean, zero and one where the Struct holds a null, as the missing
         // cells of a pivot do, and leaves the Struct as it is where it holds no null.
@@ -1529,7 +1540,10 @@ pub fn holds_binary(dtype: &Dtype) -> Option<bool> {
             any_holds_binary(fields.iter().map(|field| holds_binary(field.dtype())))
         }
         Dtype::Binary => Some(true),
-        Dtype::Unclassified { .. } => None,
+        // A field of a class alone holds what its class does.
+        Dtype::Unclassified { .. } => {
+            class_of_unknown_dtype(dtype).and_then(|class| holds_binary(&class.example_dtype()))
+        }
         _ => Some(false),
     }
 }
@@ -1879,7 +1893,8 @@ pub fn forbids_matched_dtype(
     integer_upcast: bool,
     float_upcast: bool,
 ) -> Option<(Rule, String)> {
-    (!matches_by_cast(incoming, target, integer_upcast, float_upcast)).then(|| {
+    let read = with_class_examples(incoming);
+    (!matches_by_cast(&read, target, integer_upcast, float_upcast)).then(|| {
         let (column, given) = (dtype_name(incoming), dtype_name(target));
         // Two dtypes of categories are of one name, so their categories say what differs.
         let words = match clash_of(incoming, target) {
@@ -2394,6 +2409,8 @@ pub(super) fn string_supertype(
     // The supertype of a `String`-like dtype `own` and another dtype: `String` for a `Categorical`
     // and an `Enum`, `Binary` for a `Binary`.
     let with_other = |own: &Dtype, other: &Dtype| match other {
+        // A field of a class alone is of no dtype but one of its class, none of which is `own`'s.
+        Dtype::Unclassified { .. } if class_of_unknown_dtype(other).is_some() => Some(refused()),
         Dtype::Unclassified { .. } => None,
         Dtype::String => Some(Ok(if *own == Dtype::Binary {
             Dtype::Binary
@@ -3230,7 +3247,11 @@ fn holds_a_dtype_stored_as_another(dtype: &Dtype) -> bool {
             .any(|field| holds_a_dtype_stored_as_another(field.dtype())),
         // dageist has no variant of these: Polars' own name says which it is.
         Dtype::Unclassified { name, .. } => {
-            name == "Map" || name == "Extension" || is_of_unknown_categories(dtype)
+            name == "Map"
+                || name == "Extension"
+                || is_of_unknown_categories(dtype)
+                || class_of_unknown_dtype(dtype)
+                    .is_some_and(|class| holds_a_dtype_stored_as_another(&class.example_dtype()))
         }
         _ => false,
     }

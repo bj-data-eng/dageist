@@ -215,25 +215,34 @@ fn case(point: &Point) -> Result<Case, String> {
     )
 }
 
-/// The outcome of the cell of the case that `case` makes: where the walk does not refuse the step
-/// and the rows of Polars are not of the dtype that its schema says, the dtype differs.
+/// The outcome of the cell of the case that `case` makes. Rows of another dtype than Polars' schema
+/// says stand for a refusal of Polars: where the walk refuses the step both refuse it, and where it
+/// does not the dtype differs.
 fn judged(engine: Engine, case: impl Fn() -> Result<Case, String>) -> Judged<Outcome> {
     let question = Question::any_refusal()
         .at(Depth::Execution)
         .cannot_tell(|words| words.contains("not known"))
         .on(engine);
     let judged = question.judge(case());
-    if !matches!(
-        judged.outcome(),
-        Outcome::BothAllow
-            | Outcome::CannotTellPolarsAllows { .. }
-            | Outcome::CannotTellPolarsRefuses
-    ) {
+    let walk_refuses = matches!(judged.outcome(), Outcome::WalkRefusesOnly { .. });
+    if !walk_refuses
+        && !matches!(
+            judged.outcome(),
+            Outcome::BothAllow
+                | Outcome::CannotTellPolarsAllows { .. }
+                | Outcome::CannotTellPolarsRefuses
+        )
+    {
         return judged;
     }
     let Ok(case) = case() else { return judged };
     rows_dtype_difference(&case, engine).map_or(judged, |words| {
-        Judged::new(Outcome::DtypeDiffers(words)).decided_by("the dtypes")
+        let outcome = if walk_refuses {
+            Outcome::BothRefuse
+        } else {
+            Outcome::DtypeDiffers(words)
+        };
+        Judged::new(outcome).decided_by("the dtypes")
     })
 }
 
@@ -300,6 +309,16 @@ fn known() -> Vec<Known<Cell>> {
              limit the walk has by design",
         )
         .saying("arithmetic on a `Struct`"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .is("side", "the struct and a null literal")
+                .one_of("field", ["Array(Null, 2)", "Array(Array(Null, 2), 1)"]),
+            "Polars panics on an `Array` of `Null` beside a null column, and beside a null literal \
+             in the streaming engine on rows; it answers beside the literal in memory and on no \
+             rows, where the walk refuses all the same: stricter by design (#861)",
+        )
+        .saying("struct-arithmetic-needs-numbers"),
     ]
 }
 
@@ -535,7 +554,48 @@ fn known_made() -> Vec<Known<Cell>> {
              limit the walk has by design",
         )
         .saying("arithmetic on a `Struct`"),
+        Known::new(
+            Cell::DtypeDiffers,
+            Pattern::new()
+                .is("values", "Decimal(10, 2)")
+                .one_of(
+                    "made by",
+                    [
+                        "polars.struct of a sorted column",
+                        "list.to_struct of sorted lists",
+                    ],
+                )
+                .one_of("operator", ["add", "sub"]),
+            "the walk does not follow the precision of a `Decimal` after a sort, so the field has \
+             no dtype and the walk does not refuse it (#425). It cannot tell arithmetic on a \
+             `Struct`, and a run of the step refuses it by the dtype that Polars resolves, which \
+             `tests/document/lists.rs` holds",
+        )
+        .saying("where Polars plans"),
         no_cast_to_a_decimal(),
+        Known::new(
+            Cell::DtypeDiffers,
+            Pattern::new()
+                .is("made by", "rle")
+                .is("engine", "streaming")
+                .is("rows", "no rows"),
+            "on no rows the streaming engine gives the fields of `rle` in the other order than it \
+             plans (a Polars bug candidate, #292)",
+        )
+        .saying("where Polars plans"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "made by",
+                    ["polars.struct of a sorted column", "value_counts"],
+                )
+                .is("engine", "streaming")
+                .is("rows", "no rows"),
+            "on no rows the streaming engine computes nothing after a sort or a `value_counts` and \
+             gives the planned dtype, where the walk refuses all the same: stricter by design",
+        )
+        .saying("struct-arithmetic-needs-numbers"),
     ]
 }
 
@@ -624,5 +684,31 @@ fn no_cast_to_a_decimal() -> Known<Cell> {
 }
 
 fn known_read() -> Vec<Known<Cell>> {
-    vec![no_cast_to_a_decimal()]
+    // Each value and fill that have no supertype: a temporal value beside either fill, and a
+    // `Decimal` beside a `Boolean`.
+    let temporal = || Pattern::new().one_of("values", ["Datetime(ms)", "Duration(us)"]);
+    let decimal = || {
+        Pattern::new()
+            .one_of("values", ["Decimal(10, 2)", "Decimal(38, 2)"])
+            .is("fill", "Boolean")
+    };
+    let answered = |pattern: Pattern| {
+        Known::new(
+            Cell::WalkRefusesOnly,
+            pattern,
+            "the tables measure the streaming engine, which panics on the rows where a value and \
+             its fill have no supertype; the walk refuses it whatever the engine and the rows \
+             (#889)",
+        )
+        .saying("should not fail: SchemaMismatch")
+    };
+    let mut known = Vec::new();
+    for pair in [temporal, decimal] {
+        known.push(answered(pair().is("engine", "in memory")));
+        known.push(answered(
+            pair().is("engine", "streaming").is("rows", "no rows"),
+        ));
+    }
+    known.push(no_cast_to_a_decimal());
+    known
 }
