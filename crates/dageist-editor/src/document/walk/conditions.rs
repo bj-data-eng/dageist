@@ -40,6 +40,11 @@ pub(super) fn array_widths(values: &[Valued], widths: &[Option<usize>]) -> Strin
     }
 }
 
+/// Whether both are known and the walk shows them to be the same.
+pub(super) fn are_shown_as(first: &Option<Fields>, second: &Option<Fields>) -> bool {
+    matches!((first, second), (Some(first), Some(second)) if first.are_shown_as(second))
+}
+
 /// Whether the values of a condition that are structs are not all of one set of fields that is
 /// known.
 pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Fields>]) -> bool {
@@ -49,10 +54,7 @@ pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Field
         .filter(|((class, _), _)| *class == Some(Representative::Struct))
         .map(|(_, fields)| fields)
         .collect();
-    held.len() > 1
-        && !held
-            .iter()
-            .all(|fields| fields.is_some() && **fields == *held[0])
+    held.len() > 1 && !held.iter().all(|fields| are_shown_as(held[0], fields))
 }
 
 /// The class every value of a condition has, when they have the same one. A

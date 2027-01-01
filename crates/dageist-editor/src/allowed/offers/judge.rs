@@ -21,6 +21,14 @@ use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
+/// Whether the `Array` that the call of `id` gives of an `Array` is as wide as the one it follows,
+/// where the call sets no width of its own: a `reshape` makes the widths of its dimensions. The
+/// calls that set their own width, as `list.to_array`, a slice with `as_array` and the calls with a
+/// body do, are handled after this function.
+pub(crate) fn keeps_the_width(id: &str) -> bool {
+    id != "Expr.reshape"
+}
+
 /// The result that is a `Datetime` in the time unit `unit`, in the time zone `zone` or naive.
 pub(super) fn datetime(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
     ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
@@ -917,8 +925,10 @@ pub(super) fn judge(
     {
         ending = Ending::NotKnown(Unknown::SeveralColumnsOfAFieldRead);
     }
-    // An `Array` is written at the width it has, where the expression knows it.
+    // An `Array` is written at the width it has, where the expression knows it and the call keeps
+    // it.
     if let (Some(width), Some(found)) = (chosen.width, &result)
+        && keeps_the_width(id)
         && matches!(found.class(), Some(Representative::Array(_)))
     {
         result = Some(found.of_width(width));

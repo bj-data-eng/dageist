@@ -681,8 +681,8 @@ struct Builder<'a> {
     /// the dtypes are wanted.
     in_a_body_of_elements: bool,
     /// Where the innermost body around the expression being built is one over the fields of a
-    /// struct, the dtype of that struct, `None` where it is not known.
-    struct_body: Option<Option<DataType>>,
+    /// struct, the dtypes of the structs it follows, none where none is known.
+    struct_body: Option<Vec<DataType>>,
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, Dtype)>,
@@ -1227,10 +1227,13 @@ impl Builder<'_> {
                 let in_a_struct = self.struct_body.take();
                 if body == Body::StructFields {
                     // The scopes of elements around the body stay, and `field` reads the struct.
-                    self.struct_body = Some(match receivers {
-                        [dtype @ DataType::Struct(_)] => Some(dtype.clone()),
-                        _ => None,
-                    });
+                    let mut structs: Vec<DataType> = Vec::new();
+                    for dtype in receivers {
+                        if matches!(dtype, DataType::Struct(_)) && !structs.contains(dtype) {
+                            structs.push(dtype.clone());
+                        }
+                    }
+                    self.struct_body = Some(structs);
                     return (None, in_a_struct);
                 }
                 let scope = self.scope_of_a_body(body, entry, call, receivers);
@@ -1288,6 +1291,15 @@ impl Builder<'_> {
                                     call,
                                     Some(argument.parameter()),
                                     &allowed::dtype_a_cast_reads(dtype.clone(), null_literal),
+                                )
+                            })
+                            // The walk refuses a `Struct` bound of `clip` that it can tell. One
+                            // that it cannot, as arithmetic on a `Struct`, Polars panics on.
+                            .and_then(|()| {
+                                allowed::rule_forbids_a_struct_bound(
+                                    entry,
+                                    argument.parameter(),
+                                    dtype,
                                 )
                             });
                     if let Err(refusal) = judged {
@@ -1561,6 +1573,7 @@ impl Builder<'_> {
                     ) {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
+                    self.refuse_a_struct_beside_a_null(method_entry, receiver)?;
                 }
             }
             state = match (build, state) {
@@ -1606,6 +1619,29 @@ impl Builder<'_> {
             Built::Expr(expr) => Ok(expr),
             Built::Condition(condition) => self.built(condition.into_expr()),
         }
+    }
+
+    /// Refuses the operator of `entry` built last, in a step with a part that the walk did not
+    /// judge, where it puts a null beside a `Struct`, or the other way round, that holds a field
+    /// the clause of `struct-arithmetic-needs-numbers` refuses, by the dtypes Polars resolves. The
+    /// walk cannot tell arithmetic on a `Struct`, and it may not know the dtype of a field. Nothing
+    /// is asked where a dtype does not resolve here: of the value followed, or of the argument.
+    fn refuse_a_struct_beside_a_null(
+        &self,
+        entry: &'static Entry,
+        receiver: &Dtype,
+    ) -> Result<(), Stop> {
+        for (_, argument) in &self.given {
+            let held = match (receiver, argument) {
+                (Dtype::Struct(_), Dtype::Null) => receiver,
+                (Dtype::Null, Dtype::Struct(_)) => argument,
+                _ => continue,
+            };
+            if let Err(refusal) = allowed::rule_forbids_a_struct_beside_a_null(entry, held) {
+                return self.stop(RunCause::NotAllowed(refusal));
+            }
+        }
+        Ok(())
     }
 
     /// The dtypes of the value `state` is, which a call that follows it is given: the one dtype it
@@ -1779,11 +1815,27 @@ impl Builder<'_> {
         self.element.as_ref()?.resolved(&expr)
     }
 
-    /// The dtypes `part`, a part of a struct body, has, where the dtype of the struct is known
-    /// and Polars resolves it.
+    /// The dtypes `part`, a part of a struct body, has over each `Struct` that the body follows,
+    /// one of each column where the call follows several, where the dtype of one is known and
+    /// Polars resolves the part over every one. The dtypes over several columns are one set, so a
+    /// check can pair the dtype of one column with that of another, and refuse a form that no
+    /// column holds.
     fn in_a_struct_body(&self, part: &Expr) -> Option<Vec<DataType>> {
-        let fields = self.struct_body.as_ref()?.as_ref()?;
-        ElementScope::over_a_struct(self.element.as_ref(), self.probe.as_ref()?, fields, part)
+        let structs = self
+            .struct_body
+            .as_ref()
+            .filter(|structs| !structs.is_empty())?;
+        let mut dtypes: Vec<DataType> = Vec::new();
+        for fields in structs {
+            dtypes.extend(ElementScope::over_a_struct(
+                self.element.as_ref(),
+                self.probe.as_ref()?,
+                fields,
+                part,
+            )?);
+        }
+        dtypes.dedup();
+        Some(dtypes)
     }
 
     /// The dtype `state` has, when the dtypes are wanted.

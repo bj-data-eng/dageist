@@ -1371,6 +1371,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
         fields: None,
         string: None,
         carried: None,
+        exact: None,
         ..values
     }
 }

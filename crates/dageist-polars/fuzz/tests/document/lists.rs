@@ -98,6 +98,15 @@ const WIDE: &str = "arr_wide";
 /// The columns that are no class of the tables: lists of lists, of arrays and of structs.
 const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
 
+/// Two columns of one `Struct` dtype, and one of another.
+const FIRST: &str = "first_struct";
+const SECOND: &str = "second_struct";
+const OTHER: &str = "other_struct";
+
+/// The columns of `Decimal` values of a precision below 38 and of 38.
+const NARROW_DECIMAL: &str = "narrow_decimal";
+const WIDE_DECIMAL: &str = "wide_decimal";
+
 fn frame() -> DataFrame {
     let mut columns: Vec<Column> = Vec::new();
     for class in Representative::ALL
@@ -181,6 +190,23 @@ fn frame() -> DataFrame {
     columns.push(ints("k", [Some(1), Some(1), Some(1)]).into());
     columns.push(Series::new("g".into(), ["x", "y", "x"]).into());
     columns.push(Series::new("f".into(), [true, false, true]).into());
+    for (name, precision) in [(NARROW_DECIMAL, 10), (WIDE_DECIMAL, 38)] {
+        columns.push(
+            ints(name, [Some(1), Some(2), Some(3)])
+                .cast(&DataType::Decimal(precision, 2))
+                .expect("integers cast to decimals")
+                .into(),
+        );
+    }
+    for (name, field) in [(FIRST, "a"), (SECOND, "a"), (OTHER, "b")] {
+        let values = Series::new(field.into(), [1_i64, 2, 3]);
+        columns.push(
+            StructChunked::from_series(name.into(), 3, [values].iter())
+                .expect("a struct of one field")
+                .into_series()
+                .into(),
+        );
+    }
     DataFrame::new(3, columns).expect("columns of three rows")
 }
 
@@ -1745,6 +1771,7 @@ fn a_run_takes_a_body_that_reads_a_column_after_a_connected_list_value_in_a_grou
     }
 }
 
+/// The report of `steps` on the frame.
 fn ran(steps: Vec<Value>) -> Report {
     let read = Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document");
     read.run_on(
@@ -1780,6 +1807,204 @@ fn selected(expression: Value) -> Value {
         "LazyFrame.select",
         json!({ "exprs": many(vec![expression]) }),
     )
+}
+
+/// The walk cannot tell arithmetic on a `Struct`, and it may not know the dtype of a field of one:
+/// of a value of no class that it does not follow exactly, of a `Decimal` of unknown precision
+/// (#425) and of a `Struct` whose fields it does not know. Beside a null Polars panics on some of
+/// these and gives another dtype than it plans for others, so the run judges them by the dtypes
+/// that Polars resolves, as `struct-arithmetic-needs-numbers`, and runs the others.
+#[test]
+fn arithmetic_of_a_struct_of_unknown_dtypes_beside_a_null_is_judged_where_it_runs() {
+    let nothing = || {
+        expression_from(
+            call("polars.lit", json!({ "value": { "boolean": null } })),
+            Vec::new(),
+        )
+    };
+    let structs = |column: &str, methods: Vec<Value>| {
+        let mut calls = methods;
+        calls.push(call("Expr.alias", json!({ "name": { "string": "x" } })));
+        expression_from(
+            call(
+                "polars.struct",
+                json!({ "exprs": many(vec![expression_from(col_call(column), calls)]) }),
+            ),
+            Vec::new(),
+        )
+    };
+    // A struct of `a` with the field `x` of an array of arrays of `column`, which has no class.
+    let reshaped = |column: &str, entry: &str| {
+        let dimensions = many([-1, 1, 1].map(|size| json!({ "integer": size })).to_vec());
+        let item = col_then(
+            column,
+            vec![
+                call("Expr.reshape", json!({ "dimensions": dimensions })),
+                call("Expr.first", json!({})),
+                call("Expr.alias", json!({ "name": { "string": "x" } })),
+            ],
+        );
+        let mut held = structs("a", Vec::new());
+        held["expression"]["methods"] = json!([call(entry, json!({ "exprs": many(vec![item]) }))]);
+        held
+    };
+    let of_one_of_two = |first: &str, second: &str| {
+        expression_from(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![column_argument("f")]) }),
+            ),
+            vec![
+                call(
+                    "When.then",
+                    json!({ "statement": structs(first, Vec::new()) }),
+                ),
+                call(
+                    "Then.otherwise",
+                    json!({ "statement": structs(second, Vec::new()) }),
+                ),
+            ],
+        )
+    };
+    let beside_a_null = |mut held: Value, operator: &str| {
+        held["expression"]["methods"]
+            .as_array_mut()
+            .expect("the methods")
+            .push(call(operator, json!({ "other": nothing() })));
+        refused_where_they_run(vec![selected(held)])
+    };
+    let sorted = || vec![call("Expr.sort", json!({}))];
+    for (label, held, operator) in [
+        (
+            "a Boolean",
+            reshaped("f", "Expr.struct.with_fields"),
+            "Expr.add",
+        ),
+        (
+            "a Boolean of eval",
+            reshaped("f", "Expr.struct.eval"),
+            "Expr.add",
+        ),
+        (
+            "a Null",
+            reshaped("n", "Expr.struct.with_fields"),
+            "Expr.sub",
+        ),
+        (
+            "a narrow Decimal",
+            structs(NARROW_DECIMAL, sorted()),
+            "Expr.add",
+        ),
+        ("unknown fields", of_one_of_two("f", "n"), "Expr.add"),
+        (
+            "unknown fields of numbers",
+            of_one_of_two("a", NARROW_DECIMAL),
+            "Expr.truediv",
+        ),
+    ] {
+        assert_eq!(
+            beside_a_null(held, operator).as_deref(),
+            Some("struct-arithmetic-needs-numbers"),
+            "{label}"
+        );
+    }
+    // The null before the struct.
+    let mut after_a_null = nothing();
+    after_a_null["expression"]["methods"] = json!([call(
+        "Expr.add",
+        json!({ "other": reshaped("f", "Expr.struct.with_fields") })
+    )]);
+    assert_eq!(
+        refused_where_they_run(vec![selected(after_a_null)]).as_deref(),
+        Some("struct-arithmetic-needs-numbers")
+    );
+    for (label, held) in [
+        ("an Int64", reshaped("a", "Expr.struct.with_fields")),
+        ("a wide Decimal", structs(WIDE_DECIMAL, sorted())),
+    ] {
+        assert_eq!(beside_a_null(held, "Expr.add"), None, "{label}");
+    }
+}
+
+/// The items of `struct.with_fields` and of `struct.eval` that follow several `Struct` columns are
+/// judged over the `Struct` of each, of one dtype or of several, as after one.
+#[test]
+fn a_struct_body_after_several_columns_is_judged_where_it_runs() {
+    let nothing = || {
+        expression_from(
+            call("polars.lit", json!({ "value": { "boolean": null } })),
+            Vec::new(),
+        )
+    };
+    // `column` through `methods`, in a `Struct` of the field `x`, beside a null by `operator`.
+    let beside_a_null = |column: &str, methods: Vec<Value>, operator: &str| {
+        let mut calls = methods;
+        calls.push(call("Expr.alias", json!({ "name": { "string": "x" } })));
+        expression_from(
+            call(
+                "polars.struct",
+                json!({ "exprs": many(vec![expression_from(col_call(column), calls)]) }),
+            ),
+            vec![
+                call(operator, json!({ "other": nothing() })),
+                call("Expr.alias", json!({ "name": { "string": "z" } })),
+            ],
+        )
+    };
+    let dimensions = || many([-1, 1, 1].map(|size| json!({ "integer": size })).to_vec());
+    let reshaped = || {
+        vec![
+            call("Expr.reshape", json!({ "dimensions": dimensions() })),
+            call("Expr.first", json!({})),
+        ]
+    };
+    let sorted = || vec![call("Expr.sort", json!({}))];
+    let after = |columns: &[&str], entry: &str, item: Value| {
+        let more: Vec<Value> = columns[1..]
+            .iter()
+            .map(|name| json!({ "columns": [name] }))
+            .collect();
+        selected(expression_from(
+            call(
+                "polars.col",
+                json!({ "name": { "columns": [columns[0]] }, "more_names": many(more) }),
+            ),
+            vec![call(entry, json!({ "exprs": many(vec![item]) }))],
+        ))
+    };
+    for columns in [&[FIRST, SECOND][..], &[FIRST, OTHER][..]] {
+        for entry in ["Expr.struct.with_fields", "Expr.struct.eval"] {
+            for (label, item, rule) in [
+                (
+                    "a narrow Decimal",
+                    beside_a_null(NARROW_DECIMAL, sorted(), "Expr.add"),
+                    "struct-arithmetic-needs-numbers",
+                ),
+                (
+                    "a Boolean",
+                    beside_a_null("f", reshaped(), "Expr.add"),
+                    "struct-arithmetic-needs-numbers",
+                ),
+                (
+                    "a Null",
+                    beside_a_null("n", reshaped(), "Expr.sub"),
+                    "struct-arithmetic-needs-numbers",
+                ),
+            ] {
+                assert_eq!(
+                    refused_where_they_run(vec![after(columns, entry, item)]).as_deref(),
+                    Some(rule),
+                    "{label} in {entry} after {columns:?}"
+                );
+            }
+            let item = beside_a_null(WIDE_DECIMAL, sorted(), "Expr.add");
+            assert_eq!(
+                refused_where_they_run(vec![after(columns, entry, item)]),
+                None,
+                "a wide Decimal in {entry} after {columns:?}"
+            );
+        }
+    }
 }
 
 /// The walk does not say the dtype of a condition of a list of lists and a list of arrays, so the
@@ -2053,6 +2278,96 @@ fn polars_error_is_the_answer_of_a_step_that_it_refuses() {
     )];
     let said = refused_where_they_run(steps).expect("Polars refuses the step");
     assert!(said.contains("missing"), "{said}");
+}
+
+/// Polars panics on a `Struct` bound of `clip` where a row holds one. The walk does not say the
+/// dtype of arithmetic on a `Struct`, so the run refuses such a bound by the dtype that Polars
+/// resolves.
+#[test]
+fn a_struct_bound_that_the_walk_cannot_tell_is_refused_where_it_runs() {
+    let made = expression_from(
+        call(
+            "polars.struct",
+            json!({ "exprs": many(vec![column_argument("a")]) }),
+        ),
+        vec![
+            call("Expr.add", json!({ "other": integer_literal(1) })),
+            call("Expr.first", json!({})),
+        ],
+    );
+    for parameter in ["lower_bound", "upper_bound"] {
+        let mut bounds = json!({});
+        bounds[parameter] = made.clone();
+        for root in [
+            col_call("a"),
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+        ] {
+            let clipped = expression_from(root, vec![call("Expr.clip", bounds.clone())]);
+            let steps = vec![selected(clipped)];
+            assert_eq!(
+                ran(steps.clone())
+                    .steps()
+                    .last()
+                    .expect("a step")
+                    .walk()
+                    .refusal(),
+                None,
+                "the run refuses it, not the walk"
+            );
+            assert_eq!(
+                refused_where_they_run(steps).as_deref(),
+                Some("struct-arithmetic-needs-numbers")
+            );
+        }
+    }
+    // In the aggregate of a `pivot`, `struct` names its field as the values are named, which
+    // `field` reads.
+    let element = || expression_from(call("polars.element", json!({})), Vec::new());
+    let bound = expression_from(
+        call("polars.struct", json!({ "exprs": many(vec![element()]) })),
+        vec![
+            call("Expr.struct.field", json!({ "name": { "field": "s" } })),
+            call("Expr.add", json!({ "other": integer_literal(1) })),
+            call("Expr.first", json!({})),
+        ],
+    );
+    let clipped = expression_from(
+        call("polars.element", json!({})),
+        vec![
+            call("Expr.struct.field", json!({ "name": { "field": "a" } })),
+            call("Expr.clip", json!({ "lower_bound": bound })),
+            call("Expr.first", json!({})),
+        ],
+    );
+    let held = expression_from(
+        call(
+            "polars.struct",
+            json!({ "exprs": many(vec![column_argument("a")]) }),
+        ),
+        vec![call("Expr.alias", json!({ "name": { "string": "s" } }))],
+    );
+    let steps = vec![
+        step(
+            "t",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![column_argument("g"), column_argument("k"), held]) }),
+        ),
+        step(
+            "u",
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["g"] },
+                "on_columns": { "table": "on_g" },
+                "index": { "columns": ["k"] },
+                "values": { "columns": ["s"] },
+                "aggregate_function": clipped,
+            }),
+        ),
+    ];
+    assert_eq!(
+        refused_where_they_run(steps).as_deref(),
+        Some("struct-arithmetic-needs-numbers")
+    );
 }
 
 /// The run reads a null literal as the rule of a cast reads it in the walk: the rule leaves a cast
