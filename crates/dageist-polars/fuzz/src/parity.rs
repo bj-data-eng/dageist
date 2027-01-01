@@ -962,7 +962,7 @@ impl Worker {
         let local = EngineContext::new(fixture_engine(), &request);
         let remote = EngineContext::new(&self.client, &request);
         let (found, expected) = match depth {
-            Depth::SchemaResolution => {
+            Depth::SchemaResolution | Depth::SchemaAlone => {
                 let found =
                     case.document
                         .run_frame_until(&worker_inputs, worker_frame, &|| false, remote);

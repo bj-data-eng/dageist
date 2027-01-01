@@ -3264,15 +3264,6 @@ fn known_of_literal_receivers() -> Vec<Known<Kind>> {
         )
         .saying("once for each element"),
         Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .is("receiver", "a list literal cast and named")
-                .is("entry", "list.filter"),
-            "the walk loses the inner dtype of a cast list through the names after the cast, so it \
-             does not know what `list.filter` gives of it (#425)",
-        )
-        .saying("the dtype of the body of"),
-        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("receiver", "polars.sum_horizontal of a list literal"),
             "Polars refuses a `sum_horizontal` of one list that holds a null list, as the tables \
