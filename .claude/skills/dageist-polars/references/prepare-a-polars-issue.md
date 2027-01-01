@@ -22,6 +22,18 @@ The issue of each bug has a type that gives its state: `upstream-issue-draft`,
 `upstream-issue-filed` or `upstream-issue-closed`. Its field `Upstream Repo`
 names the project, `Polars`. The repository guide gives its labels.
 
+The priority label of a draft is an estimate of the label that Polars'
+maintainers would give. It helps to select the next bug to file:
+
+| Label | Label of Polars | Usual bugs |
+| --- | --- | --- |
+| `P0` | `P-critical` | A regression that gives wrong results or an error in common queries |
+| `P1` | `P-high` | A silent wrong result, lost data, a memory fault or a deadlock |
+| `P2` | `P-medium` | A panic, a wrong planned dtype, a refusal of a correct call, or a wrong result that needs unusual input |
+| `P3` | `P-low` | A fault that needs extreme or invalid input, or a missing check of an argument |
+
+After Polars labels a filed bug, its issue takes that level.
+
 GitHub allows 100 sub-issues for one issue. The sub-issues of #838 and #839 are
 in the order in which to file them.
 
@@ -88,11 +100,13 @@ GitHub.
    maintainer or a test of Polars shows as intended. For both, continue at
    step 11.
 6. Reduce the reproduction and write the case. Its number is the lowest number
-   of the scripts that it covers.
+   of the scripts that it covers. Write the priority and its reason to
+   `priority.txt`. To select the level, compare the bug with recent bugs that
+   Polars' maintainers labelled.
 7. Run `case.py run`, and compare the output of both builds with each statement
    of the text. Run `case.py render`.
 8. Get an independent review of the case. The reviewer also looks for overlap
-   and for earlier reports. Correct the case. Where the substance changed, get
+   and for earlier reports, and judges the priority. Correct the case. Where the substance changed, get
    a new review.
 9. Add the number to `tracker/order.py`, at its place in the filing order. If a
    finding changes the place of an existing case, move its number. `SILENT` is
@@ -173,8 +187,8 @@ After the user files it:
 
 1. Run `post.py filed <number> <Polars number>`.
 2. Run `upstream.py plan`.
-3. Run `upstream.py apply`. It copies the posted text, sets the type and writes
-   `Tracking`.
+3. Run `upstream.py apply`. It copies the posted text, sets the type, writes
+   `Tracking` and copies the priority that Polars gave.
 4. Add the Polars number to `tracking.md` of each case that names this issue
    under `Related`. Add it to `description.md` too, where that item says so. Run
    `post.py post` for each of these cases.
