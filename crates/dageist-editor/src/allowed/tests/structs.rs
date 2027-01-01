@@ -471,44 +471,43 @@ fn rle_gives_the_length_of_each_run_before_its_value_as_a_struct_of_the_count_th
 #[test]
 fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_expression_knows_it() {
     use dageist_engine_contract::TimeUnit;
-    // A `Datetime`'s time unit is told by the expression, or its dtype is not claimed, as the time
-    // unit may be any.
-    let datetime = after(Representative::Datetime);
-    assert_eq!(
-        rle_fields(&datetime, &Chosen::default()),
-        pairs(&[("len", "UInt32"), ("value", "?")])
-    );
-    assert_eq!(
-        rle_fields(
-            &datetime,
-            &Chosen::default().following(Some(TimeUnit::Nanoseconds))
+    // The value is written with the dtype in full that the expression follows of what the run is
+    // made of, and with its class alone where it follows none: a time unit, a time zone and a
+    // precision may be any.
+    for (class, dtype, written) in [
+        (
+            Representative::Datetime,
+            Dtype::Datetime(TimeUnit::Nanoseconds, None),
+            "Datetime(ns)",
         ),
-        pairs(&[("len", "UInt32"), ("value", "Datetime(ns)")])
-    );
-    // A time-zone-aware `Datetime` is told by its time unit and its time zone, and by neither
-    // alone.
-    let zoned = after(Representative::DatetimeZoned);
-    assert_eq!(
-        rle_fields(
-            &zoned,
-            &Chosen::default().following(Some(TimeUnit::Milliseconds))
+        (
+            Representative::DatetimeZoned,
+            Dtype::Datetime(TimeUnit::Milliseconds, Some("Asia/Tokyo".to_owned())),
+            "Datetime(ms, Asia/Tokyo)",
         ),
-        pairs(&[("len", "UInt32"), ("value", "?")])
-    );
-    assert_eq!(
-        rle_fields(
-            &zoned,
-            &Chosen::default()
-                .following(Some(TimeUnit::Milliseconds))
-                .in_zone(Some("Asia/Tokyo"))
+        (
+            Representative::Duration,
+            Dtype::Duration(TimeUnit::Milliseconds),
+            "Duration(ms)",
         ),
-        pairs(&[("len", "UInt32"), ("value", "Datetime(ms, Asia/Tokyo)")])
-    );
-    // A `Duration`, a `Decimal` and a list of them are never told in full.
-    for class in [Representative::Duration, Representative::Decimal] {
+        (
+            Representative::Decimal,
+            Dtype::Decimal(38, 3),
+            "Decimal(38, 3)",
+        ),
+    ] {
+        let insertion_point = after(class);
         assert_eq!(
-            rle_fields(&after(class), &Chosen::default()),
-            pairs(&[("len", "UInt32"), ("value", "?")]),
+            rle_fields(&insertion_point, &Chosen::default()),
+            pairs(&[("len", "UInt32"), ("value", &class.class_name())]),
+            "{class}"
+        );
+        assert_eq!(
+            rle_fields(
+                &insertion_point,
+                &Chosen::default().following_dtype(Some(&dtype))
+            ),
+            pairs(&[("len", "UInt32"), ("value", written)]),
             "{class}"
         );
     }

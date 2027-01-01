@@ -531,7 +531,10 @@ pub enum Rule {
     /// Arithmetic with a `Struct` needs numeric fields: Polars refuses `abs`, `neg`, `sign`, `clip`
     /// and `pow` of a `Struct` whatever its fields are, and the operators of one that has a
     /// `String`, `Binary`, `Date`,
-    /// `Datetime` or `Time` field.
+    /// `Datetime` or `Time` field. A `Struct` given as a bound of `clip` or as the exponent of
+    /// `pow` is refused too, on which Polars errs or panics. Beside a null, Polars applies an
+    /// operator to each field beside a null of its dtype, and gives a field of another dtype than
+    /// it plans, or panics, which is refused for the operators and fields on which it does.
     StructArithmeticNeedsNumbers,
     /// A time zone is one Polars accepts: a name of the time zone database, or a fixed offset, and
     /// not the selector `*` for the `Datetime` a `str` method parses, which Polars refuses at

@@ -15,6 +15,7 @@ mod packed;
 mod rules;
 mod several_tables;
 mod spelling;
+mod struct_nulls;
 pub mod table;
 #[cfg(test)]
 mod tests;
@@ -74,6 +75,11 @@ pub use rules::{
     rule_statement, unpivot_string_supertype, update_string_supertype, width_of_an_array_slice,
 };
 pub use several_tables::{ConcatRefusal, forbids_concat, supertype};
+pub use spelling::{class_of_unknown_dtype, unknown_dtype_of_class};
+pub use struct_nulls::{
+    gives_another_dtype_beside_a_null, is_a_number, operator_beside_a_null,
+    rule_forbids_a_struct_beside_a_null,
+};
 pub use table::{Outcome, Produces, Reason, ResultLength, dtype_name, unknown_dtype};
 
 #[cfg(test)]
