@@ -9,15 +9,17 @@ use super::chosen::Chosen;
 use super::insertion_point::{After, ConditionState, InsertionPoint};
 use super::outcome::{Allowance, Ending, Unknown};
 use dageist_catalog::allowed::table::{
-    Outcome, Produces, ResultLength, Tables, coerces, is_method, restored, stands_as, subject_of,
+    Outcome, Produces, ResultLength, Tables, coerces, is_method, is_read_apart_from_structs,
+    measured_classes, restored, stands_as, subject_of,
 };
 use dageist_catalog::allowed::{
     Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_casts,
-    check_options, count_refusal, default_word, forbids_end, measured_as_of, on_receiver, options,
-    recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_slice,
+    check_options, count_refusal, default_word, forbids_end, inner_struct, measured_as_of,
+    on_receiver, options, recorded_refusal, rule_refusal, rule_refusal_because,
+    width_of_an_array_slice,
 };
 use dageist_catalog::datetime::nanosecond_refusal;
-use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind};
+use dageist_catalog::{Applies, EXPR_ROLLING, Entry, Kind, Role};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
@@ -271,14 +273,49 @@ pub(super) fn judge(
                 .any(|(_, class)| *class == Representative::Struct));
     // A struct combined with a struct whose fields differ is cast field by field, and Polars
     // refuses or not by what the fields are, which the tables, measured on one struct, do not say.
+    // It does the same for the `Struct` that a `List` or an `Array` holds, and there the walk
+    // tells the two alike only where it knows the fields of both.
+    let follows_a_struct = receiver_class.is_some_and(Representative::holds_a_struct);
+    let of_a_list_of_structs = receiver_class.is_some_and(Representative::is_of_structs)
+        || chosen
+            .arguments
+            .iter()
+            .any(|(_, class)| class.is_of_structs());
+    let fields_of_argument = |name: &str| {
+        chosen
+            .argument_fields
+            .iter()
+            .find(|(held, _)| *held == name)
+            .map(|(_, fields)| *fields)
+    };
     let supertype_of_other_fields = is_method(entry)
-        && receiver_class == Some(Representative::Struct)
-        && chosen.fields.is_some_and(|receiver| {
+        && follows_a_struct
+        && (chosen.fields.is_some_and(|receiver| {
             chosen
                 .argument_fields
                 .iter()
                 .any(|(_, argument)| *argument != receiver)
-        });
+        }) || of_a_list_of_structs
+            && chosen.arguments.iter().any(|(name, class)| {
+                class.holds_a_struct()
+                    && (chosen.fields.is_none() || fields_of_argument(name).is_none())
+            }));
+    // The line of the class that stands for the receiver says nothing of two forms, which are not
+    // judged. A null given as a count or a share after a list or an array of structs: the tables
+    // measured a method that does not tell the inner dtypes apart on a list of numbers, with a
+    // number cast to the dtype of the argument. And a list or an array of structs beside a list
+    // of nulls or strings that the method is not measured on, on either side.
+    let sibling_says_nothing = receiver_class.is_some_and(|receiver| {
+        chosen.arguments.iter().any(|(name, argument)| {
+            (receiver.is_of_structs()
+                && !measured_classes(id).contains(&receiver)
+                && *argument == Representative::Null
+                && entry.parameter(name).is_some_and(|parameter| {
+                    matches!(parameter.role(), Role::Count | Role::Length | Role::Share)
+                }))
+                || is_read_apart_from_structs(id, receiver, *argument)
+        })
+    });
     // What Polars always refuses of it is refused, in its words.
     if struct_arithmetic
         && let Some(refusal) = fields::arithmetic_refused(entry, receiver_class, chosen)
@@ -293,7 +330,8 @@ pub(super) fn judge(
         return refuse(refusal);
     }
     // What the options set are refused for, on the dtype of the value the method follows.
-    if is_method(entry) && !struct_arithmetic && !supertype_of_other_fields {
+    if is_method(entry) && !struct_arithmetic && !supertype_of_other_fields && !sibling_says_nothing
+    {
         let receiver = match insertion_point.after {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
@@ -405,7 +443,10 @@ pub(super) fn judge(
         true,
     ) = (
         insertion_point.after,
-        is_method(entry) && !struct_arithmetic && !supertype_of_other_fields,
+        is_method(entry)
+            && !struct_arithmetic
+            && !supertype_of_other_fields
+            && !sibling_says_nothing,
     ) {
         let fit = on_receiver(
             entry,
@@ -441,13 +482,14 @@ pub(super) fn judge(
         {
             result_length = receiver_result_length;
         }
-        // The dtype that values are cast to is what the call gives.
+        // The dtype that values are cast to is what the call gives. The option table says what a
+        // cast gives, and holds no line of a `List` or an `Array` of `Struct`.
         for parameter in entry.parameters() {
-            if let Some((_, word)) = chosen
-                .options
-                .iter()
-                .find(|(name, _)| !parameter.casts().is_empty() && *name == parameter.name())
-            {
+            let casts_the_structs =
+                id == "Expr.cast" && dtype.is_of_structs() && parameter.kind() == Kind::Dtype;
+            if let Some((_, word)) = chosen.options.iter().find(|(name, _)| {
+                (!parameter.casts().is_empty() || casts_the_structs) && *name == parameter.name()
+            }) {
                 result = Representative::from_name(word).map(ResultDtype::of_class);
             }
         }
@@ -551,7 +593,7 @@ pub(super) fn judge(
         }
     }
     // What follows a struct by arithmetic keeps its result length and has no dtype the tables say.
-    if (struct_arithmetic || supertype_of_other_fields)
+    if (struct_arithmetic || supertype_of_other_fields || sibling_says_nothing)
         && let After::Value {
             result_length: kept,
             ..
@@ -855,14 +897,33 @@ pub(super) fn judge(
     let mut fields = None;
     match &struct_gives {
         Gives::FromTables => {
+            // The fields that the call gives, where it gives the `Struct` that it follows, or
+            // that the value it follows holds: `to_physical` gives each as it is stored.
+            let element = chosen
+                .fields
+                .filter(|_| follows_a_struct)
+                .and_then(|held| match id {
+                    "Expr.to_physical" => held.physical(),
+                    _ => Some(held.clone()),
+                });
             // What the walk says of the value of a body holds its fields.
-            if !chosen.value_of_a_body
-                && result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct)
-            {
-                let keeps = receiver_class == Some(Representative::Struct);
-                let (written, held) = fields::kept(chosen.fields.filter(|_| keeps));
+            if chosen.value_of_a_body {
+            } else if result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct) {
+                let (written, held) = fields::kept(element.as_ref());
                 result = Some(written);
                 fields = held;
+            } else if chosen.shaped.is_none() && chosen.bins.is_none() && chosen.rolled.is_none() {
+                // The tables give a `List` or an `Array` of the `Struct` that they measured, in
+                // whose place stand the fields of the value that the call follows, or none.
+                let dtype = element.as_ref().map(Fields::dtype);
+                result =
+                    result.map(|result| result.with_element_struct(dtype.as_ref(), chosen.width));
+                fields = element.filter(|_| {
+                    result
+                        .as_ref()
+                        .and_then(ResultDtype::dtype)
+                        .is_some_and(|dtype| inner_struct(dtype).is_some())
+                });
             }
         }
         decided => {
@@ -910,7 +971,10 @@ pub(super) fn judge(
             || (chosen
                 .fields
                 .is_some_and(Fields::has_a_literal_without_dtype_field)
-                && result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct))
+                && result
+                    .as_ref()
+                    .and_then(ResultDtype::class)
+                    .is_some_and(Representative::holds_a_struct))
             || struct_gives.reads_a_literal_without_dtype_field())
     {
         ending = Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey);
@@ -977,6 +1041,9 @@ pub(super) fn judge(
     } else if supertype_of_other_fields {
         result = None;
         ending = Ending::NotKnown(Unknown::SupertypeOfStructsWithOtherFields);
+    } else if sibling_says_nothing {
+        result = None;
+        ending = Ending::NotKnown(Unknown::TheResultsDtype);
     }
     Ok(Allowance {
         result,

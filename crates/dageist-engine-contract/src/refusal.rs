@@ -298,6 +298,25 @@ pub enum Rule {
     /// A method whose result depends on the inner dtype of a `List` or an `Array` is applied to
     /// one the tables are measured for: for another Polars is not asked, and may panic.
     ElementDtypeIsMeasured,
+    /// A value that is cast and holds a `List` or an `Array` of `Struct` is cast to a `List` or an
+    /// `Array` of `String` there: the value that `cast` follows, `new` and `default` of
+    /// `replace_strict` with a `return_dtype`, and `value` of `repeat` with a `dtype`. Polars
+    /// casts each field of the `Struct` in the place of the `Struct`, so it refuses the cast or
+    /// gives `Struct` values where it plans the dtype that the call names, in the in-memory and
+    /// the streaming engine. Where it streams and reads the planned dtype, it panics.
+    NestedStructCastsToStrings,
+    /// A `List` or an `Array` of `Struct` is combined with `Struct` values of the same fields.
+    /// The tables measured a `Struct` of one set of fields on both sides of a call, so a run of
+    /// a step with a part that the walk did not judge refuses, in any part of that step, a call of
+    /// a method that depends on the inner dtype, of a method of `list` or `arr`, of `is_in` or of
+    /// a function that puts its expressions in one dtype that puts such a value beside a `Struct`
+    /// of other fields, and a function of several expressions or `list.concat` that puts it beside
+    /// a value that holds no `Struct`, other than a null or, beside one value, a `String`. Polars
+    /// errs on some of what is refused, panics on some, as on a concat of a `List` of `Struct`, a
+    /// `String` and a `Binary`, gives another dtype than it plans for some, and computes some, as
+    /// a `coalesce` with a `List` of `String`. A `shift` with such a `fill_value` is not among
+    /// them (#889).
+    NestedStructsShareFields,
     /// `arctan2` is not given a `Struct`, as the `y` or as the `x`: Polars casts the `y` to a
     /// numeric dtype and overflows its stack where a row of a `Struct` holds a value, which ends
     /// the process in the in-memory and the streaming engine, and panics where it unwraps the cast
@@ -1308,7 +1327,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 207] = [
+    pub const ALL: [Self; 209] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1370,6 +1389,8 @@ impl Rule {
         Self::DurationIsValid,
         Self::ElementDtypeIsImplemented,
         Self::ElementDtypeIsMeasured,
+        Self::NestedStructCastsToStrings,
+        Self::NestedStructsShareFields,
         Self::ElementOnlyInABody,
         Self::EwmDecayIsValid,
         Self::ExcludeFollowsASelection,
@@ -1543,6 +1564,8 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::NestedStructCastsToStrings => "nested-struct-casts-to-strings",
+            Self::NestedStructsShareFields => "nested-structs-share-fields",
             Self::AggregatedBodyIsNoConstant => "aggregated-body-is-no-constant",
             Self::ListFilterPredicateIsBoolean => "list-filter-predicate-is-boolean",
             Self::AliasIsNoJoinKey => "alias-is-no-join-key",

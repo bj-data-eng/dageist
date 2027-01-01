@@ -9,4 +9,5 @@ List(Duration) | - | refused schema: expected boolean input for 'any_ignore_null
 List(Enum) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got enum)
 List(Int*) List(UInt*) List(Float*) List(Boolean) List(Null) List(Decimal) | - | allowed Boolean many
 List(String) | - | refused rows: casting from Utf8View to Boolean not supported
+List(Struct) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got struct[2])
 List(Time) | - | refused schema: expected boolean input for 'any_ignore_nulls()' (got time)

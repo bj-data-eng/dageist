@@ -108,9 +108,8 @@ fn the_unit_and_the_zone_of_an_element_do_not_make_another_class() {
 }
 
 #[test]
-fn a_list_or_an_array_of_a_nested_dtype_has_no_class() {
-    let struct_of = Dtype::Struct(vec![Field::new("x", Dtype::Int64)]);
-    for inner in [list(&Dtype::Int64), array(&Dtype::Int64, 2), struct_of] {
+fn a_list_or_an_array_of_a_list_or_an_array_has_no_class() {
+    for inner in [list(&Dtype::Int64), array(&Dtype::Int64, 2)] {
         for nested in [list(&inner), array(&inner, 2)] {
             assert_eq!(
                 Representative::of(&nested),
@@ -148,4 +147,48 @@ fn measured_refusal_restoration_preserves_both_catalogue_dtype_spellings() {
             reason(other),
         );
     }
+}
+
+#[test]
+fn a_list_or_an_array_of_a_struct_of_any_fields_is_of_one_class() {
+    let fields = [
+        vec![Field::new("x", Dtype::Int64)],
+        vec![
+            Field::new("key", Dtype::String),
+            Field::new("value", list(&Dtype::Date)),
+        ],
+        Vec::new(),
+    ];
+    for fields in fields {
+        let held = Dtype::Struct(fields);
+        for (nested, class) in [
+            (list(&held), Representative::List(Inner::Struct)),
+            (array(&held, 7), Representative::Array(Inner::Struct)),
+        ] {
+            assert_eq!(Representative::of(&nested), Some(class), "{nested}");
+            assert_eq!(ResultDtype::of_dtype(nested.clone()).class(), Some(class));
+        }
+    }
+}
+
+#[test]
+fn a_result_of_a_list_of_structs_gives_the_fields_it_is_given_and_none_otherwise() {
+    let measured = Representative::List(Inner::Struct);
+    let fields = Dtype::Struct(vec![Field::new("key", Dtype::Date)]);
+    let filled = ResultDtype::of_class(measured).with_element_struct(Some(&fields), None);
+    assert_eq!(filled.dtype(), Some(&list(&fields)));
+    let unknown = ResultDtype::of_class(measured).with_element_struct(None, None);
+    assert_eq!((unknown.dtype(), unknown.class()), (None, Some(measured)));
+    assert_eq!(unknown.to_string(), "List(Struct)");
+    assert_eq!(Representative::of_name("List(Struct)"), Some(measured));
+    // A list of lists of structs has no class, and holds `?` in the place of the `Struct`.
+    let nested = list(&list(&Representative::Struct.example_dtype()));
+    let unknown = ResultDtype::of_dtype(nested).with_element_struct(None, None);
+    assert_eq!(unknown.to_string(), "List(List(?))");
+    // A result that holds no inner `Struct` is as it is.
+    let scalar = ResultDtype::of_class(Representative::Int64);
+    assert_eq!(
+        scalar.clone().with_element_struct(Some(&fields), None),
+        scalar
+    );
 }

@@ -73,6 +73,8 @@
     "duration-is-valid",
     "element-dtype-is-implemented",
     "element-dtype-is-measured",
+    "nested-struct-casts-to-strings",
+    "nested-structs-share-fields",
     "element-only-in-a-body",
     "ewm-decay-is-valid",
     "exclude-follows-a-selection",

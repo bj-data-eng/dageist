@@ -3,11 +3,12 @@
 
 use dageist_engine_contract::{Categories, Dtype, EnumCategories, Field, TimeUnit};
 
-/// A scalar dtype that a list or an array holds: the inner dtype of a nested class.
+/// An inner dtype that a list or an array of a class holds: a scalar dtype or `Struct`.
 ///
-/// It is the class of a scalar dtype of the tables, so a nested class of one level is made of
-/// each of these, and no list, array or struct is held by another: a nested class holds a scalar
-/// inner dtype and no deeper nesting.
+/// It is the class of a scalar dtype of the tables or [`Representative::Struct`], so a nested
+/// class of one level is made of each of these, and no list or array is held by another: a nested
+/// class holds no deeper nesting of lists and arrays. The fields of a `Struct` are no part of the
+/// class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Inner {
     /// `Int8`.
@@ -60,11 +61,13 @@ pub enum Inner {
     Null,
     /// `Decimal`.
     Decimal,
+    /// `Struct`.
+    Struct,
 }
 
 impl Inner {
-    /// Every scalar dtype a list or an array holds, in the order the tables list them.
-    pub const ALL: [Self; 25] = [
+    /// Every inner dtype of a class, in the order the tables list them.
+    pub const ALL: [Self; 26] = [
         Self::Int8,
         Self::Int16,
         Self::Int32,
@@ -90,9 +93,10 @@ impl Inner {
         Self::Duration,
         Self::Null,
         Self::Decimal,
+        Self::Struct,
     ];
 
-    /// The class of the scalar dtype itself.
+    /// The class of the inner dtype itself.
     #[must_use]
     pub const fn class(self) -> Representative {
         match self {
@@ -121,16 +125,17 @@ impl Inner {
             Self::Duration => Representative::Duration,
             Self::Null => Representative::Null,
             Self::Decimal => Representative::Decimal,
+            Self::Struct => Representative::Struct,
         }
     }
 
-    /// The scalar dtype the class `dtype` is, if it is one a list or an array holds.
+    /// The inner dtype the class `class` is, if it is one a list or an array holds.
     #[must_use]
     pub fn of_class(class: Representative) -> Option<Self> {
         Self::ALL.into_iter().find(|inner| inner.class() == class)
     }
 
-    /// The scalar dtype of `dtype`, if it is one the tables cover.
+    /// The inner dtype that `dtype` is, if it is one the tables cover.
     #[must_use]
     pub fn of(dtype: &Dtype) -> Option<Self> {
         Self::of_class(Representative::of(dtype)?)
@@ -147,8 +152,7 @@ pub const MEASURED_CATEGORIES: [&str; 7] = ["1", "3", "1d", "2d", "a", "b", "c"]
 
 /// One of the representative dtypes the tables cover: every integer and float width, `String`,
 /// `Binary`, `Categorical`, `Enum`, `Boolean`, `Date`, `Time`, `Datetime` with and without a time
-/// zone, `Duration`, `Null`, `Decimal`, `Struct`, and a `List` and an `Array` of each of the scalar
-/// ones.
+/// zone, `Duration`, `Null`, `Decimal`, `Struct`, and a `List` and an `Array` of each of them.
 ///
 /// A dtype that has parameters stands for its whole class: a `Datetime` of any
 /// time unit and no zone is [`Representative::Datetime`], a `Decimal` of
@@ -156,7 +160,10 @@ pub const MEASURED_CATEGORIES: [&str; 7] = ["1", "3", "1d", "2d", "a", "b", "c"]
 /// are [`Representative::Categorical`] and [`Representative::Enum`], and an `Array` of any width
 /// is the array of its inner dtype. Polars treats the members of a class alike, and the tables were
 /// measured on one of them, [`Representative::example_dtype`], which they write as
-/// [`Representative::name`]. A list or an array of a list, an array or a struct has no class.
+/// [`Representative::name`]. A list or an array of a list or an array has no class. The class of a
+/// `Struct`, and of a `List` or an `Array` of `Struct`, says no field: the tables measured each on
+/// the fields of [`example_dtype`](Representative::example_dtype), which are the fields of no
+/// value of a caller ([`ResultDtype::with_element_struct`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Representative {
     /// `Int8`.
@@ -211,9 +218,9 @@ pub enum Representative {
     Struct,
     /// `Decimal`.
     Decimal,
-    /// A `List` of a scalar dtype.
+    /// A `List` of a scalar dtype or of `Struct`.
     List(Inner),
-    /// An `Array` of a scalar dtype, of any width.
+    /// An `Array` of a scalar dtype or of `Struct`, of any width.
     Array(Inner),
 }
 
@@ -255,9 +262,9 @@ impl Representative {
     ];
 
     /// Every class: those the tables hold lines for first, then the list and the array of each
-    /// other scalar dtype.
-    pub const ALL: [Self; 76] = {
-        let mut all = [Self::Int8; 76];
+    /// other inner dtype.
+    pub const ALL: [Self; 78] = {
+        let mut all = [Self::Int8; 78];
         let mut at = 0;
         while at < Self::MEASURED.len() {
             all[at] = Self::MEASURED[at];
@@ -333,8 +340,8 @@ impl Representative {
     }
 
     /// Whether a dtype of this class holds a time unit, a time zone, a precision or categories,
-    /// in itself or in its inner dtype, that the class does not say: the tables measured it on
-    /// one, and a column of the class may hold another.
+    /// in itself or in its inner dtype, or an inner `Struct` of fields, that the class does not
+    /// say: the tables measured it on one, and a column of the class may hold another.
     #[must_use]
     pub const fn holds_a_part_the_class_does_not_say(self) -> bool {
         match self {
@@ -348,6 +355,7 @@ impl Representative {
                     | Inner::Decimal
                     | Inner::Categorical
                     | Inner::Enum
+                    | Inner::Struct
             ),
             _ => false,
         }
@@ -395,7 +403,33 @@ impl Representative {
         }
     }
 
-    /// The scalar dtype a list or an array of this class holds, if it is one.
+    /// Whether this class is a `List` or an `Array` of `Struct`.
+    #[must_use]
+    pub const fn is_of_structs(self) -> bool {
+        matches!(self, Self::List(Inner::Struct) | Self::Array(Inner::Struct))
+    }
+
+    /// Whether this class is `Struct`, or a `List` or an `Array` of `Struct`: a value of it holds
+    /// fields, which the class does not say.
+    #[must_use]
+    pub const fn holds_a_struct(self) -> bool {
+        matches!(self, Self::Struct) || self.is_of_structs()
+    }
+
+    /// The dtype of a value of this class whose `Struct`, itself or its inner dtype, is `fields`.
+    /// `None` where the class holds no `Struct`, and for an `Array` whose width `width` does not
+    /// say.
+    #[must_use]
+    pub fn dtype_of_fields(self, fields: Dtype, width: Option<usize>) -> Option<Dtype> {
+        match self {
+            Self::Struct => Some(fields),
+            Self::List(Inner::Struct) => Some(Dtype::List(Box::new(fields))),
+            Self::Array(Inner::Struct) => Some(Dtype::Array(Box::new(fields), width?)),
+            _ => None,
+        }
+    }
+
+    /// The inner dtype that a list or an array of this class holds, if it is one.
     #[must_use]
     pub const fn element(self) -> Option<Inner> {
         match self {
@@ -426,10 +460,11 @@ impl Representative {
 }
 
 /// The lists and arrays of the core inner dtypes besides those the tables hold lines for: an
-/// integer, a float, `String`, `Binary`, `Categorical`, `Enum`, `Boolean`, `Date` and `Datetime`.
+/// integer, a float, `String`, `Binary`, `Categorical`, `Enum`, `Boolean`, `Date`, `Datetime` and
+/// `Struct`.
 /// A method that [depends on the inner dtype](super::table::SENSITIVE) is measured on them, and a
 /// call that follows another list or array is not judged.
-pub const CORE_NESTED: [Representative; 15] = [
+pub const CORE_NESTED: [Representative; 17] = [
     Representative::List(Inner::Float64),
     Representative::List(Inner::Binary),
     Representative::List(Inner::Categorical),
@@ -437,6 +472,7 @@ pub const CORE_NESTED: [Representative; 15] = [
     Representative::List(Inner::Boolean),
     Representative::List(Inner::Date),
     Representative::List(Inner::Datetime),
+    Representative::List(Inner::Struct),
     Representative::Array(Inner::Float64),
     Representative::Array(Inner::String),
     Representative::Array(Inner::Binary),
@@ -445,6 +481,7 @@ pub const CORE_NESTED: [Representative; 15] = [
     Representative::Array(Inner::Boolean),
     Representative::Array(Inner::Date),
     Representative::Array(Inner::Datetime),
+    Representative::Array(Inner::Struct),
 ];
 
 /// The dtype a result is, and its class if it has one.
@@ -508,6 +545,34 @@ pub fn holds_categories(dtype: &Dtype) -> bool {
         Dtype::List(inner) | Dtype::Array(inner, _) => holds_categories(inner),
         Dtype::Struct(fields) => fields.iter().any(|field| holds_categories(field.dtype())),
         _ => false,
+    }
+}
+
+/// The `Struct` that `dtype` holds inside a `List` or an `Array`, at any depth; `None` where it
+/// holds none there. A `Struct` that is `dtype` itself is none, and so is a field of a `Struct`.
+#[must_use]
+pub fn inner_struct(dtype: &Dtype) -> Option<&Dtype> {
+    let (Dtype::List(inner) | Dtype::Array(inner, _)) = dtype else {
+        return None;
+    };
+    match inner.as_ref() {
+        Dtype::Struct(_) => Some(inner),
+        other => inner_struct(other),
+    }
+}
+
+/// `dtype` with `fields` in the place of the `Struct` that it holds inside a `List` or an `Array`.
+fn with_inner_struct(dtype: &Dtype, fields: &Dtype) -> Dtype {
+    let within = |inner: &Dtype| {
+        Box::new(match inner {
+            Dtype::Struct(_) => fields.clone(),
+            other => with_inner_struct(other, fields),
+        })
+    };
+    match dtype {
+        Dtype::List(inner) => Dtype::List(within(inner)),
+        Dtype::Array(inner, width) => Dtype::Array(within(inner), *width),
+        other => other.clone(),
     }
 }
 
@@ -604,6 +669,35 @@ impl ResultDtype {
             },
             // No numeric literal is of categories.
             Form::OfClass(_) | Form::UnknownCategories { .. } => self,
+        }
+    }
+
+    /// The same result with `fields` in the place of the `Struct` that it holds inside a `List`
+    /// or an `Array`, which the tables give as the `Struct` that they measured. Where `fields` is
+    /// `None`, the fields are not known: a class alone says a `List` or an `Array` of `Struct`,
+    /// and a dtype of no class holds `?` in the place of the `Struct`. A class alone whose fields
+    /// are given is a `List` of them, and an `Array` of them where `width` says its width. A
+    /// result that holds no inner `Struct` is as it is.
+    #[must_use]
+    pub fn with_element_struct(self, fields: Option<&Dtype>, width: Option<usize>) -> Self {
+        let shape = match &self.form {
+            Form::OfClass(class) if class.is_of_structs() => {
+                return fields
+                    .and_then(|fields| class.dtype_of_fields(fields.clone(), width))
+                    .map_or(self, Self::of_dtype);
+            }
+            Form::OfClass(_) => return self,
+            Form::Dtype { dtype, .. } | Form::UnknownCategories { shape: dtype, .. } => dtype,
+        };
+        if inner_struct(shape).is_none() {
+            return self;
+        }
+        match (fields, self.class()) {
+            (Some(fields), _) => Self::of_dtype(with_inner_struct(shape, fields)),
+            (None, Some(class)) => Self::of_class_alone(class),
+            (None, None) => {
+                Self::of_dtype(with_inner_struct(shape, &super::spelling::unknown_dtype()))
+            }
         }
     }
 
@@ -734,6 +828,9 @@ impl ResultDtype {
                     shape: Dtype::Array(inner.clone(), width),
                 },
             }),
+            Form::OfClass(Representative::List(Inner::Struct)) => {
+                Some(Self::of_class_alone(Representative::Array(Inner::Struct)))
+            }
             _ => None,
         }
     }

@@ -27,7 +27,10 @@ fn the_walk_names_the_classes_of_the_columns_by_the_tables() {
     let beyond = [
         ("deep_list", Dtype::List(Box::new(list))),
         ("deep_array", Dtype::List(Box::new(array))),
-        ("deep_struct", Dtype::List(Box::new(record))),
+        (
+            "deep_struct",
+            Dtype::List(Box::new(Dtype::List(Box::new(record)))),
+        ),
     ];
     // The schema has a column of every measured list or array class and three deeper columns.
     let schema = Schema::try_from_columns(

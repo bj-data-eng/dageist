@@ -1,9 +1,10 @@
 # Lists, Arrays And Structs
 
-A `List` and an `Array` are classes of their own for each scalar inner dtype. A step follows a
-`List(Date)` column as it follows a `Date` column. Each call carries the inner dtype through, so
-`first` of a list of `Date` gives a `Date`. A `Struct` is one class for the tables, and the walk
-carries its fields beside the class. This reference maps each fact to its owner.
+A `List` and an `Array` are classes of their own for each scalar inner dtype and for `Struct`. A
+step follows a `List(Date)` column as it follows a `Date` column. Each call carries the inner dtype
+through, so `first` of a list of `Date` gives a `Date`. A `Struct` is one class for the tables, and
+so are a `List` and an `Array` of `Struct`. The walk carries the fields beside the class. This
+reference maps each fact to its owner.
 
 ## How The Tables Read A List Or An Array
 
@@ -36,6 +37,35 @@ methods the tables judge such a call by no class. Four items decide this.
 
 [add-entries.md](add-entries.md) tells what a new method needs to be measured on these classes.
 
+## Lists And Arrays Of Structs
+
+`List(Struct)` and `Array(Struct)` are measured on the elements `Struct(x: Int64, y: String)`. The
+walk carries the fields of the inner `Struct` as it carries those of a `Struct`, and puts them in
+what the tables give
+([`with_element_struct`](../../../../crates/dageist-catalog/src/allowed/dtype.rs)). Where it does
+not know them, it tells `List(Struct)` or `Array(Struct)`, and never the measured fields.
+
+| What the walk meets | What it does |
+| --- | --- |
+| A call that takes an element or gathers the values of one set of fields | Gives a `Struct`, or a `List` or an `Array` of it, of those fields. `to_physical` gives each field as it is stored |
+| A call that puts them beside `Struct` values of other or unknown fields | Cannot tell. A run of a step with a part that the walk did not judge refuses it, in any part of that step, with `nested-structs-share-fields` for the calls that `refuse_struct_values_not_measured` in [eligibility.rs](../../../../crates/dageist-catalog/src/allowed/eligibility.rs) names: those of the sensitive methods, of `list` and `arr`, of `is_in` and of the functions that put their expressions in one dtype. A `shift` with a `fill_value` of other fields is none of them ([#889](https://github.com/bj-data-eng/dageist/issues/889)) |
+| `cast`, and `new`, `default` or the `value` that `replace_strict` or `repeat` casts | The rule `nested-struct-casts-to-strings` takes a `List` or an `Array` of `String` only |
+| A set method of `list` beside an `Array` of `Struct` of any fields | The rule `element-dtype-is-implemented` refuses it |
+| `shift` with a fill of the same dtype and fields, or a null | The tables measure the shift on these classes, with the first value of a column as the fill |
+| A null given as a count, a length or a share of a method that does not tell the inner dtypes apart | Cannot tell, for the line of the class that stands for these says nothing of a null |
+| A shift of a list or an array of structs beside a list or an array of `Null` or `String` that the tables do not measure, on either side | Cannot tell, for the line of the class that stands for these is that of a list of numbers |
+| A field that a call makes of a value | Is written with the dtype that the walk follows. Where it does not follow it and the class stands for more than one dtype, the field keeps the class and has no dtype: what the class decides is judged, and a message names the class |
+| Arithmetic of a `Struct` with a null, or a `Struct` as a bound of `clip` | The rule `struct-arithmetic-needs-numbers` refuses the forms that panic or give another dtype. The walk cannot tell arithmetic on a `Struct`, and may not know the dtype of a field, so a run of such a step judges an operator beside a null again by the dtypes that Polars resolves, where they resolve |
+| `struct.json_encode`, and a slice with `as_array` or a linear `interpolate` of an `Array`, of unknown fields | Cannot tell, for the rule of the call reads the fields |
+
+The tables measure no option of `cast` after these classes
+([`option_receivers`](../../../../crates/dageist-catalog/src/allowed/table.rs)). The grids are
+[struct_lists.rs](../../../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs). The
+walk does not judge the fields of two values: their arithmetic and comparisons are
+[#893](https://github.com/bj-data-eng/dageist/issues/893), and their supertype is
+[#894](https://github.com/bj-data-eng/dageist/issues/894). A connected list gives no fields
+([#682](https://github.com/bj-data-eng/dageist/issues/682)).
+
 ## Categorical And Enum
 
 `Categorical` and `Enum` are classes, scalar and as the inner dtype of a `List` or an `Array`. The
@@ -67,7 +97,7 @@ keeps the dtype of the column, and the categories with it. The walk knows no fie
 | `cast`, `str.json_decode`, `replace_strict` with a `return_dtype` | Those of the dtype given |
 | `replace_strict` without a `return_dtype` | Those of `new` and `default` |
 | `struct.field`, `struct.__getitem__`, `struct.unnest` | Those of the field |
-| `implode` of a `Struct` that holds categories | The list holds the fields of the `Struct`, with their categories. A list of any other `Struct` is told with the fields that the tables measured (#425) |
+| `implode` of a `Struct` | The list holds the fields of the `Struct`, with their categories |
 | `fill_null`, `fill_nan`, `shift`, `append`, `list.concat` | Those of the value the method follows, and of the value given where that holds none, as a `Null` column does |
 | `coalesce`, `concat_list`, `concat_arr`, `list`, `max_horizontal`, `min_horizontal`, `repeat` without a `dtype`, a condition | Those of the values |
 | Each other method that gives a `Categorical` or an `Enum` | Those of the value it follows |
@@ -180,7 +210,8 @@ each panic that a rule names, in a process of its own.
 ## Structs
 
 The tables measure `Struct` on a struct of two fields, `Struct(x: Int64, y: String)`, and judge
-every ordinary method by that one class. The walk carries what depends on the fields. The module
+every ordinary method by that one class. The same holds for the inner `Struct` of a `List` and an
+`Array`. The walk carries what depends on the fields. The module
 documentation of [fields.rs](../../../../crates/dageist-editor/src/allowed/fields.rs) tells how.
 The function `gives` in that file tells what each call gives of a struct.
 [structs.rs](../../../../crates/dageist-editor/src/document/walk/structs.rs) carries the fields

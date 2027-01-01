@@ -740,6 +740,8 @@ export const RULE_NAMES = [
   'duration-is-valid',
   'element-dtype-is-implemented',
   'element-dtype-is-measured',
+  'nested-struct-casts-to-strings',
+  'nested-structs-share-fields',
   'element-only-in-a-body',
   'aggregated-body-is-no-constant',
   'list-filter-predicate-is-boolean',

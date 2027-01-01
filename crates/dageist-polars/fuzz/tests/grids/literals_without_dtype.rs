@@ -806,9 +806,12 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("keeps a dynamic dtype"),
         refused_for_the_number(
             Pattern::new()
-                .starts(
+                .contains_one_of(
                     "expression",
-                    "a condition with both values structs of the literal",
+                    [
+                        "a condition with both values structs of the literal",
+                        "a condition with both values the counts of the literal",
+                    ],
                 )
                 .contains_one_of("expression", [", field literal"]),
             "the walk does not carry the fields of a condition whose values are structs, so it \

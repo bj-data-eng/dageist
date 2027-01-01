@@ -49,6 +49,7 @@ List(Binary) Array(Binary) | List(Enum) Array(Enum) | refused schema: cannot cas
 List(Binary) Array(Binary) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to binary
 List(Binary) Array(Binary) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to binary
 List(Binary) Array(Binary) | List(String) Array(String) | refused schema: cannot cast losslessly from str to binary
+List(Binary) Array(Binary) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to binary
 List(Binary) Array(Binary) | Null List(Binary) Array(Binary) | allowed UInt32 one
 List(Boolean) Array(Boolean) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to bool
 List(Boolean) Array(Boolean) | List(Categorical) Array(Categorical) | refused schema: cannot cast losslessly from cat to bool
@@ -58,6 +59,7 @@ List(Boolean) Array(Boolean) | List(Enum) Array(Enum) | refused schema: cannot c
 List(Boolean) Array(Boolean) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to bool
 List(Boolean) Array(Boolean) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to bool
 List(Boolean) Array(Boolean) | List(String) Array(String) | refused schema: cannot cast losslessly from str to bool
+List(Boolean) Array(Boolean) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to bool
 List(Boolean) Array(Boolean) | Null List(Boolean) Array(Boolean) | allowed UInt32 one
 List(Categorical) Array(Categorical) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to cat
 List(Categorical) Array(Categorical) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to cat
@@ -66,6 +68,7 @@ List(Categorical) Array(Categorical) | List(Datetime) Array(Datetime) | refused 
 List(Categorical) Array(Categorical) | List(Enum) Array(Enum) | refused schema: cannot cast losslessly from enum to cat
 List(Categorical) Array(Categorical) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to cat
 List(Categorical) Array(Categorical) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to cat
+List(Categorical) Array(Categorical) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to cat
 List(Categorical) Array(Categorical) | Null List(String) List(Categorical) Array(String) Array(Categorical) | allowed UInt32 one
 List(Date) Array(Date) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to date
 List(Date) Array(Date) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to date
@@ -75,6 +78,7 @@ List(Date) Array(Date) | List(Enum) Array(Enum) | refused schema: cannot cast lo
 List(Date) Array(Date) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to date
 List(Date) Array(Date) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to date
 List(Date) Array(Date) | List(String) Array(String) | refused schema: cannot cast losslessly from str to date
+List(Date) Array(Date) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to date
 List(Date) Array(Date) | Null List(Date) Array(Date) | allowed UInt32 one
 List(Datetime) Array(Datetime) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to datetime[μs]
 List(Datetime) Array(Datetime) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to datetime[μs]
@@ -84,6 +88,7 @@ List(Datetime) Array(Datetime) | List(Enum) Array(Enum) | refused schema: cannot
 List(Datetime) Array(Datetime) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to datetime[μs]
 List(Datetime) Array(Datetime) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to datetime[μs]
 List(Datetime) Array(Datetime) | List(String) Array(String) | refused schema: cannot cast losslessly from str to datetime[μs]
+List(Datetime) Array(Datetime) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to datetime[μs]
 List(Datetime) Array(Datetime) | Null List(Datetime) Array(Datetime) | allowed UInt32 one
 List(Enum) Array(Enum) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to enum
 List(Enum) Array(Enum) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to enum
@@ -92,6 +97,7 @@ List(Enum) Array(Enum) | List(Date) Array(Date) | refused schema: cannot cast lo
 List(Enum) Array(Enum) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to enum
 List(Enum) Array(Enum) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to enum
 List(Enum) Array(Enum) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to enum
+List(Enum) Array(Enum) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to enum
 List(Enum) Array(Enum) | Null List(String) List(Enum) Array(String) Array(Enum) | allowed UInt32 one
 List(Float64) Array(Float64) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to f64
 List(Float64) Array(Float64) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to f64
@@ -101,6 +107,7 @@ List(Float64) Array(Float64) | List(Datetime) Array(Datetime) | refused schema: 
 List(Float64) Array(Float64) | List(Enum) Array(Enum) | refused schema: cannot cast losslessly from enum to f64
 List(Float64) Array(Float64) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to f64
 List(Float64) Array(Float64) | List(String) Array(String) | refused schema: cannot cast losslessly from str to f64
+List(Float64) Array(Float64) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to f64
 List(Float64) Array(Float64) | Null List(Float64) Array(Float64) | allowed UInt32 one
 List(Int64) Array(Int64) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to i64
 List(Int64) Array(Int64) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to i64
@@ -110,6 +117,7 @@ List(Int64) Array(Int64) | List(Datetime) Array(Datetime) | refused schema: cann
 List(Int64) Array(Int64) | List(Enum) Array(Enum) | refused schema: cannot cast losslessly from enum to i64
 List(Int64) Array(Int64) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to i64
 List(Int64) Array(Int64) | List(String) Array(String) | refused schema: cannot cast losslessly from str to i64
+List(Int64) Array(Int64) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to i64
 List(Int64) Array(Int64) | Null List(Int64) Array(Int64) | allowed UInt32 one
 List(String) Array(String) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to str
 List(String) Array(String) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to str
@@ -119,7 +127,18 @@ List(String) Array(String) | List(Datetime) Array(Datetime) | refused schema: ca
 List(String) Array(String) | List(Enum) Array(Enum) | refused schema: cannot cast losslessly from enum to str
 List(String) Array(String) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to str
 List(String) Array(String) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to str
+List(String) Array(String) | List(Struct) Array(Struct) | refused schema: cannot cast losslessly from struct[2] to str
 List(String) Array(String) | Null List(String) Array(String) | allowed UInt32 one
+List(Struct) Array(Struct) | List(Binary) Array(Binary) | refused schema: cannot cast losslessly from binary to struct[2]
+List(Struct) Array(Struct) | List(Boolean) Array(Boolean) | refused schema: cannot cast losslessly from bool to struct[2]
+List(Struct) Array(Struct) | List(Categorical) Array(Categorical) | refused schema: cannot cast losslessly from cat to struct[2]
+List(Struct) Array(Struct) | List(Date) Array(Date) | refused schema: cannot cast losslessly from date to struct[2]
+List(Struct) Array(Struct) | List(Datetime) Array(Datetime) | refused schema: cannot cast losslessly from datetime[μs] to struct[2]
+List(Struct) Array(Struct) | List(Enum) Array(Enum) | refused schema: cannot cast losslessly from enum to struct[2]
+List(Struct) Array(Struct) | List(Float64) Array(Float64) | refused schema: cannot cast losslessly from f64 to struct[2]
+List(Struct) Array(Struct) | List(Int64) Array(Int64) | refused schema: cannot cast losslessly from i64 to struct[2]
+List(Struct) Array(Struct) | List(String) Array(String) | refused schema: cannot cast losslessly from str to struct[2]
+List(Struct) Array(Struct) | Null List(Struct) Array(Struct) | allowed UInt32 one
 Null | Null | allowed UInt32 one
 String | String Null | allowed UInt32 one
 Struct | Null Struct | allowed UInt32 one
