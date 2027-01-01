@@ -37,11 +37,8 @@
 //! - the `set_*` methods beside structs: the lists of a struct the world holds and the lists built
 //!   of them, beside a receiver of every class and as the receiver, which are the pairs whose
 //!   elements Polars makes a struct, and which it panics on only where it makes them one of a
-//!   field. The tables have no class for a list of structs, so the walk cannot tell what the call
-//!   gives of one and a refusal of Polars stands as a panic does: the grid cannot tell the one from
-//!   the other there, and the evidence of the rule `element-dtype-is-implemented` for these pairs
-//!   is the test of `tables/panics.rs`, which runs each pair in a process of its own, in each
-//!   engine;
+//!   field. The evidence of the rule `element-dtype-is-implemented` for these pairs is the test of
+//!   `tables/panics.rs`, which runs each pair in a process of its own, in each engine;
 //! - the `set_*` methods given a null as the other list, a null literal given each dtype word or
 //!   none and a null with the explicit dtype of each class, beside a receiver of every class, in
 //!   every context, a group and a window and the order of a window among them (the grid
@@ -1014,21 +1011,17 @@ const SETS: [&str; 4] = [
     "Expr.list.set_union",
 ];
 
-/// A built or stored list or array of what the tables have no class for: a list of arrays, of lists
-/// or of structs.
-const NO_CLASS_ELEMENTS: [&str; 12] = [
+/// A built or stored list or array of what the tables have no class for: a list of arrays or of
+/// lists.
+const NO_CLASS_ELEMENTS: [&str; 8] = [
     "a list of Array(",
     "a list of List(",
-    "a list of Struct(",
     "an array of one Array(",
     "an array of two Array(",
     "an array of three Array(",
     "an array of one List(",
     "an array of two List(",
     "an array of three List(",
-    "an array of one Struct(",
-    "an array of two Struct(",
-    "an array of three Struct(",
 ];
 
 /// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
@@ -1094,24 +1087,6 @@ fn known_set_methods() -> Vec<Known<Kind>> {
         )
         .saying("the schema says"),
         Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .one_of("method", SETS)
-                .contains_one_of("other", ["struct of "]),
-            "the tables have no class for a list of structs, so the walk cannot tell what a set \
-             gives of a list beside one, and does not offer it (#237)",
-        )
-        .saying("the dtype of an argument of"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .one_of("method", SETS)
-                .contains_one_of("receiver", ["a list of struct of "]),
-            "the tables have no class for a list of structs, so the walk cannot tell what a set \
-             gives of one beside another list, and does not offer it (#237)",
-        )
-        .saying("the dtype of the expression before"),
-        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", SETS)
@@ -1176,7 +1151,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.list.concat")
                 .contains_one_of("other", NO_CLASS_ELEMENTS),
-            "the tables have no class for a list of arrays, of lists or of structs, so the walk \
+            "the tables have no class for a list of arrays or of lists, so the walk \
              cannot tell what a call gives of one beside another expression or whether it takes \
              it, and does not offer it (#237)",
         )
@@ -1195,15 +1170,8 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("method", [SETS[0], SETS[1], SETS[2], SETS[3]])
-                .contains_one_of(
-                    "other",
-                    [
-                        "null as List(List(",
-                        "null as List(Array(",
-                        "null as List(Struct(",
-                    ],
-                ),
-            "the tables have no class for a list of lists, of arrays or of structs, so the walk \
+                .contains_one_of("other", ["null as List(List(", "null as List(Array("]),
+            "the tables have no class for a list of lists or of arrays, so the walk \
              cannot tell what a set gives of a null of that dtype beside a list, and does not \
              offer it (#237)",
         )
@@ -1259,13 +1227,34 @@ fn known_set_methods() -> Vec<Known<Kind>> {
         )
         .saying("Polars panicked"),
         Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new().one_of("method", SETS),
-            "the walk cannot tell what a set gives of a list of structs, and Polars' kernel of the \
-             sets takes no struct and panics. The same cell gives the panic in one run and an \
-             error of Polars in another (#826)",
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("method", SETS)
+                .is("receiver", "List(String)"),
+            "Polars casts a `Struct` of the other list to a `String` by its values, and refuses a \
+             struct of null fields, which the data decide",
         )
-        .saying("not implemented for dtype Struct"),
+        .saying("to `str` failed"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("second", ["Struct("])
+                .contains_one_of("third", ["Binary"]),
+            "Polars panics where it joins a `List` of `Struct`, a `String` and a `Binary`, which \
+             the walk cannot tell and a run refuses (#891)",
+        )
+        .saying("assertion `left == right` failed"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("receiver", ["Struct("])
+                .contains_one_of("third", ["Binary"]),
+            "Polars panics where it joins a `List` of `Struct`, a `String` and a `Binary`, which \
+             the walk cannot tell and a run refuses (#891)",
+        )
+        .saying("assertion `left == right` failed"),
     ]
     .map(Known::shared)
     .into();

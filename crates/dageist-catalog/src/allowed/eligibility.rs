@@ -10,7 +10,7 @@ use crate::{self as catalog, DefaultValue, Entry, Kind};
 
 use super::context::Context;
 use super::count::Count;
-use super::dtype::{Representative, ResultDtype};
+use super::dtype::{Representative, ResultDtype, inner_struct};
 use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
 use super::table::{
@@ -379,6 +379,75 @@ pub fn rule_forbids_a_cast(
     }
 }
 
+/// The refusal of a call that puts a `List` or an `Array` of `Struct` beside values that the
+/// tables did not measure it beside, as [`Rule::NestedStructsShareFields`] says. A run asks it of
+/// each call of a step with a part that the walk did not judge, of the calls that the walk judged
+/// in that step too. It refuses a call of the [sensitive](SENSITIVE)
+/// methods, of the methods of `list` and `arr`, of `is_in` and of the functions that
+/// [coerce](coerces) their expressions, and no other call, such as `shift` (#889). `values` are
+/// the dtypes of the value that the call follows, where it follows one, and of the expressions
+/// that it is given, each by the name of its parameter.
+///
+/// # Errors
+/// The rule `nested-structs-share-fields`.
+pub fn refuse_struct_values_not_measured(
+    entry: &'static Entry,
+    receiver: Option<&Dtype>,
+    arguments: &[(&str, &Dtype)],
+) -> Result<(), Refusal> {
+    let id = entry.id().as_str();
+    if !(SENSITIVE.contains(&id) || is_of_nested_dtypes(id) || id == "Expr.is_in" || coerces(id)) {
+        return Ok(());
+    }
+    let is_a_count = |name: &str| {
+        entry.parameter(name).is_some_and(|parameter| {
+            matches!(
+                parameter.role(),
+                catalog::Role::Count | catalog::Role::Length | catalog::Role::Share
+            )
+        })
+    };
+    let values: Vec<&Dtype> = receiver
+        .into_iter()
+        .chain(
+            arguments
+                .iter()
+                .filter(|(name, _)| !is_a_count(name))
+                .map(|(_, dtype)| *dtype),
+        )
+        .collect();
+    if values.iter().all(|value| inner_struct(value).is_none()) {
+        return Ok(());
+    }
+    let mut structs = values.iter().filter_map(|value| match value {
+        Dtype::Struct(_) => Some(*value),
+        value => inner_struct(value),
+    });
+    let Some(first) = structs.next() else {
+        return Ok(());
+    };
+    let of_other_fields = structs.any(|other| other != first);
+    let beside_others = (coerces(id) || id == "Expr.list.concat")
+        && values.iter().any(|value| {
+            let held = matches!(value, Dtype::Struct(_)) || inner_struct(value).is_some();
+            let joined = *value == &Dtype::Null || values.len() <= 2 && *value == &Dtype::String;
+            !held && !joined
+        });
+    if of_other_fields {
+        return Err(rule_refusal_because(
+            Rule::NestedStructsShareFields,
+            &"`Struct` values of other fields",
+        ));
+    }
+    if beside_others {
+        return Err(rule_refusal_because(
+            Rule::NestedStructsShareFields,
+            &"a value that holds no `Struct`",
+        ));
+    }
+    Ok(())
+}
+
 /// The refusal of a call that follows a value of the dtype `receiver`, where the tables are not
 /// asked of the call another way: the dtype of the value was not known before Polars built it, as
 /// where it follows a value of lists of lists, and the call is one that Polars panics on or that
@@ -403,7 +472,7 @@ pub fn refuse_a_receiver_not_judged(
     // The method and the receiver's dtype are the case, so the rule is raised alone.
     let not_measured = || rule_refusal(Rule::ElementDtypeIsMeasured);
     let Some(class) = Representative::of(receiver) else {
-        // A list or an array of what has no class: of lists, of arrays, of structs.
+        // A list or an array of what has no class: of lists or of arrays.
         return if depends_on_the_element && matches!(receiver, Dtype::List(_) | Dtype::Array(..)) {
             Err(not_measured())
         } else {
@@ -418,8 +487,8 @@ pub fn refuse_a_receiver_not_judged(
 
 /// The refusal of a method that depends on the inner dtype of a list or an array, given an
 /// expression of the dtype `argument` for `parameter` that the tables do not judge: a list or an
-/// array of a list, an array or a struct has no class, and a class the method is not measured on is
-/// not judged. Polars panics on some of what it is given, as it does of a receiver of such a dtype.
+/// array of a list or an array has no class, and a class the method is not measured on is not
+/// judged. Polars panics on some of what it is given, as it does of a receiver of such a dtype.
 /// It does not matter whether the tables could follow the expression before the call: they say
 /// nothing of an argument of no class either way.
 ///
@@ -1777,18 +1846,16 @@ mod tests {
 
     #[test]
     fn an_argument_the_tables_do_not_judge_is_refused_with_the_parameter_and_the_dtype_given() {
-        let struct_in_a_list = Dtype::List(Box::new(Dtype::Struct(vec![
-            dageist_engine_contract::Field::new("a", Dtype::Int64),
-        ])));
-        let refusal = refuse_an_argument_not_judged(entry("Expr.add"), "other", &struct_in_a_list)
-            .expect_err("a list of structs is not judged");
+        let list_of_lists = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Int64))));
+        let refusal = refuse_an_argument_not_judged(entry("Expr.add"), "other", &list_of_lists)
+            .expect_err("a list of lists is not judged");
         assert_eq!(
             refusal.source(),
             RefusalSource::Rule(Rule::ElementDtypeIsMeasured)
         );
         assert_eq!(
             reason_parts(&refusal).detail(),
-            Some("`other` `List(Struct(a: Int64))`")
+            Some("`other` `List(List(Int64))`")
         );
         // A list of a dtype the method is not measured on is named as it is given.
         let durations = Dtype::Array(
@@ -1806,9 +1873,7 @@ mod tests {
         // A dtype the method is measured on is not refused, nor is any dtype of a method that does
         // not depend on the inner dtype.
         assert!(refuse_an_argument_not_judged(entry("Expr.add"), "other", &Dtype::Int64).is_ok());
-        assert!(
-            refuse_an_argument_not_judged(entry("Expr.abs"), "other", &struct_in_a_list).is_ok()
-        );
+        assert!(refuse_an_argument_not_judged(entry("Expr.abs"), "other", &list_of_lists).is_ok());
     }
 
     #[test]

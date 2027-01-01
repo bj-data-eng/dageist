@@ -1388,9 +1388,9 @@ fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_t
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();
     // Nine positions of a step, each alone and with each of four positions inside an expression;
-    // no value yet, seventy-six classes of dtypes in three result lengths, and four condition
+    // no value yet, seventy-eight classes of dtypes in three result lengths, and four condition
     // states.
-    assert_eq!((contexts, afters), (45, 233));
+    assert_eq!((contexts, afters), (45, 239));
     let rows = grid["allowed"].as_array().expect("rows");
     assert_eq!(rows.len(), contexts);
     assert!(

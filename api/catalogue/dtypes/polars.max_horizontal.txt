@@ -22,9 +22,11 @@ Array(Float64) | String | refused rows: cannot cast Array type (inner: 'Float64'
 Array(Int64) | List(Boolean) List(Date) List(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[i64] and series 'b' of dtype: list[i64]
 Array(Int64) | Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
 Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
-Array(String) | List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[str] and series 'b' of dtype: list[str]
-Array(String) | Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+Array(String) | List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[str] and series 'b' of dtype: list[str]
+Array(String) | Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
 Array(String) | String | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(Struct) | Null Array(Struct) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+Array(Struct) | String | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Binary | * - String Binary Null | refused schema: failed to determine supertype of {r} and {a}
 Binary | Binary | allowed {A} many
 Binary | String Null | allowed {R} many
@@ -103,15 +105,20 @@ List(Enum) | Null List(Enum) Array(Enum) | refused rows: cannot perform '>' comp
 List(Enum) | String | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'String')
 List(Float64) | Null List(Int64) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
 List(Float64) | String | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
-List(Int64) Array(Int64) List(Float64) Array(Float64) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused schema: failed to determine supertype of {r} and {a}
+List(Int64) Array(Int64) List(Float64) Array(Float64) | Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused schema: failed to determine supertype of {r} and {a}
+List(Int64) Array(Int64) List(Float64) Array(Float64) | List(Struct) Array(Struct) | refused rows: must specify one field in the struct
 List(Int64) List(Boolean) List(Date) List(Datetime) | Array(Float64) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[f64] and series 'b' of dtype: list[f64]
-List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | Array(String) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[str] and series 'b' of dtype: list[str]
+List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | Array(String) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[str] and series 'b' of dtype: list[str]
 List(Int64) | Null List(Int64) Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
 List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 List(String) Array(String) | * - List(*) Array(*) String Null | refused schema: failed to determine supertype of {r} and {a}
 List(String) | * - Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) Array(Binary) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
 List(String) | Array(Binary) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[binary] and series 'b' of dtype: list[binary]
 List(String) | String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(Struct) Array(Struct) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused schema: failed to determine supertype of {r} and {a}
+List(Struct) Array(Struct) | List(Int64) Array(Int64) List(Float64) Array(Float64) | refused rows: must specify one field in the struct
+List(Struct) | Null List(Struct) Array(Struct) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {r} and series 'b' of dtype: {r}
+List(Struct) | String | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Null Array(Boolean) Array(Date) Array(Datetime) | Array(Int64) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null Array(Boolean) | List(Boolean) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null Array(Categorical) | List(Categorical) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[u32] and series 'b' of dtype: list[u32]
@@ -120,16 +127,17 @@ Null Array(Date) | List(Date) | refused rows: cannot perform '>' comparison betw
 Null Array(Date) | List(Datetime) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[i64] and series 'b' of dtype: list[i64]
 Null Array(Enum) | List(Enum) | refused rows: cannot perform '>' comparison between series 'a' of dtype: list[u8] and series 'b' of dtype: list[u8]
 Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | Array(Float64) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
-Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | Array(String) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
+Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | Array(String) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Boolean) Array(Date) Array(Datetime) | List(Int64) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null Array(String) | Array(Binary) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
+Null Array(Struct) | List(Struct) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null List(Int64) Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | List(Float64) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null List(String) Array(String) Array(Binary) | List(Binary) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 Null | * - List(*) Array(*) Struct | allowed {A} many
 Null | Array(Categorical) | refused rows: cannot perform '>' comparison between series 'a' of dtype: array[u32, 2] and series 'b' of dtype: array[u32, 2]
 Null | Array(Date) | refused rows: cannot perform '>' comparison between series 'a' of dtype: array[i32, 2] and series 'b' of dtype: array[i32, 2]
 Null | Array(Enum) | refused rows: cannot perform '>' comparison between series 'a' of dtype: array[u8, 2] and series 'b' of dtype: array[u8, 2]
-Null | Struct Array(Boolean) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
+Null | Struct Array(Boolean) Array(Struct) | refused rows: cannot perform '>' comparison between series 'a' of dtype: {a} and series 'b' of dtype: {a}
 String Categorical Enum Boolean Date Time Duration | Null | allowed {R} many
 String | * - List(*) Array(*) String Binary Null Struct | refused schema: got invalid or ambiguous dtypes: '[{r}, {a}]' in expression 'max_horizontal'
 String | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
@@ -141,6 +149,7 @@ String | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])
 String | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
 String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 String | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+String | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
 String | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
 String | List(Categorical) | refused rows: cannot cast List type (inner: 'Categorical', to: 'String')
@@ -150,6 +159,7 @@ String | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])',
 String | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
 String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+String | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | String Binary | allowed {A} many
 String | Struct | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 1 out of 3 values: [{null,null}]
 Struct | * - Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of {r} and {a}

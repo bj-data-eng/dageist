@@ -9,6 +9,7 @@ Array(Enum) | String | refused rows: cannot cast Array type (inner: 'Enum([...])
 Array(Float64) | String | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
 Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 Array(String) | String | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(Struct) | String | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Binary | * - String Binary Null | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
 Boolean | * - Int* UInt* Float* String Boolean Null | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
 Boolean | Int* UInt* Float* Boolean Null | allowed UInt32 many
@@ -53,12 +54,17 @@ List(Enum) Array(Enum) | * - String Null List(String) List(Enum) Array(String) A
 List(Enum) Array(Enum) | Null List(String) List(Enum) Array(String) Array(Enum) | allowed UInt32 many
 List(Enum) | String | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'String')
 List(Float64) | String | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
-List(Int64) Array(Int64) List(Float64) Array(Float64) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
+List(Int64) Array(Int64) List(Float64) Array(Float64) | Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
+List(Int64) Array(Int64) List(Float64) Array(Float64) | List(Struct) Array(Struct) | refused rows: must specify one field in the struct
 List(Int64) Array(Int64) List(Float64) Array(Float64) | Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | allowed UInt32 many
 List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 List(String) Array(String) | * - List(*) Array(*) String Null | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
 List(String) Array(String) | List(*) Array(*) Null | allowed UInt32 many
 List(String) | String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(Struct) Array(Struct) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
+List(Struct) Array(Struct) | List(Int64) Array(Int64) List(Float64) Array(Float64) | refused rows: must specify one field in the struct
+List(Struct) Array(Struct) | Null List(String) List(Struct) Array(String) Array(Struct) | allowed UInt32 many
+List(Struct) | String | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Null | * - Null | allowed UInt32 many
 Null | Null | refused rows: `search_sorted` operation not supported for dtype `{r}`
 String Binary | String Binary Null | allowed UInt32 many
@@ -72,6 +78,7 @@ String | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])
 String | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
 String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 String | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+String | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
 String | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
 String | List(Categorical) | refused rows: cannot cast List type (inner: 'Categorical', to: 'String')
@@ -81,6 +88,7 @@ String | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])',
 String | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
 String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+String | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | Struct | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 1 out of 3 values: [{null,null}]
 Struct | * - Int* UInt* Float* String Null Struct | refused schema: could not determine supertype of: [{r}, {a}] in expression 'search_sorted'
 Struct | Int* UInt* Float* | refused rows: must specify one field in the struct
