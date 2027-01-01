@@ -1467,6 +1467,27 @@ fn known_counts() -> Vec<Known<Kind>> {
 fn known_unknown_dtypes() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("scenario", [OF_ANOTHER_DTYPE[0], OF_ANOTHER_DTYPE[1]])
+                .is("form", "a scalar")
+                .is("then", "an aggregate"),
+            "the walk cannot tell what a strict replacement by a column of another dtype gives of \
+             a scalar, and on a table with no row Polars panics where the greatest value of it is \
+             taken, whose dtype is not that of the plan (a Polars bug candidate, #292)",
+        )
+        .saying("values.dtype() == &self.in_dtype"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("receiver", "Struct(x: Int64, y: String)")
+                .is("scenario", OF_ANOTHER_DTYPE[2]),
+            "the walk cannot tell what a strict replacement of a `Struct` by columns, cast to a \
+             numeric dtype, gives. Polars gives a `Struct` of that dtype where its plan says the \
+             dtype, and panics where it puts the two together (#890)",
+        )
+        .saying("is incompatible with expected type"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("new", "a null without an explicit dtype"),
             "a null literal without an explicit dtype takes that of the other operand, which the \
