@@ -22,8 +22,23 @@ The issue of each bug has a type that gives its state: `upstream-issue-draft`,
 `upstream-issue-filed` or `upstream-issue-closed`. Its field `Upstream Repo`
 names the project, `Polars`. The repository guide gives its labels.
 
+The priority label of a draft is an estimate of the label that Polars'
+maintainers would give:
+
+| Label | Label of Polars | Usual bugs |
+| --- | --- | --- |
+| `P0` | `P-critical` | Rare: most often a regression that breaks a common query. A less severe regression is `P1` or `P2` |
+| `P1` | `P-high` | A silent wrong result or lost data from common input, and a panic, a memory fault or a deadlock that common input reaches |
+| `P2` | `P-medium` | A panic, a wrong planned dtype or a refused correct call in a usual call. A panic or a missing error after a likely mistake in an argument. A wrong result from unusual input |
+| `P3` | `P-low` | A fault that only a contrived call, an extreme value or a meaningless argument reaches, and a minor fault in a message, a type hint, a display or performance |
+
+A filed bug keeps the label of its draft until Polars labels it. Then
+`upstream.py` gives its issue the level of Polars. A bug that was filed without
+a draft has no estimate.
+
 GitHub allows 100 sub-issues for one issue. The sub-issues of #838 and #839 are
-in the order in which to file them.
+in the order in which to file them, the highest priority first. Within one
+priority, file those of #838 before those of #839.
 
 ## The Working Folder
 
@@ -39,8 +54,9 @@ tracker.
 - `cases-filed/`: the cases of the bugs that the user filed;
 - `cases-dropped/`: the cases that got no issue, or whose issue is closed;
 - `comments/`: drafts of comments for Polars' tracker, which the user posts;
-- `tracker/`: the order of the issues, the briefs for the agents, and
-  `known-lines.json`, which gives the issue or the row for each line of code
+- `tracker/`: the order of the issues, the briefs for the agents,
+  `priority-examples.md`, which lists bugs that Polars' maintainers labelled,
+  and `known-lines.json`, which gives the issue or the row for each line of code
   that cites #292.
 
 | Tool | Work |
@@ -74,7 +90,7 @@ GitHub.
    Compare it with the rows of `tracker/index292.py` too.
    - If the finding belongs to a bug that is not filed, change that case. Add
      the number of the script to `drafts.txt`, and the grid file to
-     `tracking.md`. Continue at step 7.
+     `tracking.md`. Judge its priority again. Continue at step 7.
    - If the bug is filed, continue with [the steps for a filed
      bug](#add-a-finding-to-a-filed-bug), also where main has fixed it.
    - If the finding belongs to a row, add the grid file to that row. Continue at
@@ -88,15 +104,17 @@ GitHub.
    maintainer or a test of Polars shows as intended. For both, continue at
    step 11.
 6. Reduce the reproduction and write the case. Its number is the lowest number
-   of the scripts that it covers.
+   of the scripts that it covers. Write the priority and its reason to
+   `priority.txt`. To select the level, compare the bug with those in
+   `tracker/priority-examples.md`.
 7. Run `case.py run`, and compare the output of both builds with each statement
    of the text. Run `case.py render`.
 8. Get an independent review of the case. The reviewer also looks for overlap
-   and for earlier reports. Correct the case. Where the substance changed, get
-   a new review.
-9. Add the number to `tracker/order.py`, at its place in the filing order. If a
-   finding changes the place of an existing case, move its number. `SILENT` is
-   the list of #838, and `OTHER` that of #839.
+   and for earlier reports, and judges the priority. Correct the case. Where the
+   substance changed, get a new review.
+9. Add the number to `tracker/order.py`, at its place among the bugs of its
+   priority. If a finding changes the place of an existing case, move its
+   number. `SILENT` is the list of #838, and `OTHER` that of #839.
 10. Run `post.py post`, then `tracker/arrange.py`. Continue at step 12.
 11. Add the finding to the list of `tracker/index292.py` that gives its reason:
     `FIXED` on main, reported by `OTHERS`, `INTENDED`, or seen in a `DEBUG`
@@ -173,8 +191,8 @@ After the user files it:
 
 1. Run `post.py filed <number> <Polars number>`.
 2. Run `upstream.py plan`.
-3. Run `upstream.py apply`. It copies the posted text, sets the type and writes
-   `Tracking`.
+3. Run `upstream.py apply`. It copies the posted text, sets the type, writes
+   `Tracking` and copies the priority of Polars, if it gave one.
 4. Add the Polars number to `tracking.md` of each case that names this issue
    under `Related`. Add it to `description.md` too, where that item says so. Run
    `post.py post` for each of these cases.
@@ -182,8 +200,9 @@ After the user files it:
 
 ## Follow A Bug
 
-- Run `upstream.py plan` and `upstream.py apply` to bring the state of the filed
-  bugs up to date. Count a bug as fixed when the fix is on Polars' main.
+- Run `upstream.py plan` and `upstream.py apply` to bring the state and the
+  priority of the filed bugs up to date. Count a bug as fixed when the fix is on
+  Polars' main.
 - If Polars fixes or refuses a bug before the user files it, or another person
   reports it, run `post.py close`. Give the version, the statement or the report
   as the reason. Add the bug to the lists of `tracker/index292.py`. Run that

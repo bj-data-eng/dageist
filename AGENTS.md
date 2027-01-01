@@ -232,11 +232,15 @@ or the accepted crate scope, use red `#b60205`, and give it a concise one-line
 description of its responsibility. This authorizes the label, not implementation
 of the crate or creation of unrelated label categories.
 
-An issue that holds a bug of Polars takes one label, `bug`, because the fault
-belongs to Polars. Its type and its field `Upstream Repo` give the state
-and the project, as [the reference of the `dageist-polars`
-skill](.agents/skills/dageist-polars/references/prepare-a-polars-issue.md) says.
-If it is closed as not planned, it also takes `not-planned`.
+An issue that holds a bug of Polars takes the label `bug`. It takes no crate,
+ownership or review label, because the fault belongs to Polars. Before the bug
+is filed, the issue also takes one priority label, which estimates the level
+that Polars' maintainers would give. After they give a level, the issue takes
+that one. Its type and its field `Upstream Repo` give the state and the project.
+[The reference of the `dageist-polars`
+skill](.agents/skills/dageist-polars/references/prepare-a-polars-issue.md) gives
+the procedure. If the issue is closed as not planned, it also takes
+`not-planned`.
 
 Close explicitly excluded work as **not planned** and apply `not-planned`. The
 Architecture Coordinator thread is the current contact for architecture
