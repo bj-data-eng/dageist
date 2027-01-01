@@ -42,6 +42,7 @@ impl Walker<'_> {
             categories: receiver_categories,
             string: receiver_string,
             carried,
+            exact,
             width,
             alone,
             followed_by_an_aggregation,
@@ -102,10 +103,14 @@ impl Walker<'_> {
         }
         // A cast, followed or given to a call that casts what it is given, gives rows of another
         // dtype than it names for some dtypes of the values.
-        let followed = value_of_a_cast(receiver_class, carried)
+        let followed = value_of_a_cast(receiver_class, carried.or(exact))
             .map(|dtype| (None, dtype_a_cast_reads(dtype, follows_a_null_literal)));
         let given = arguments.iter().filter_map(|(name, operand)| {
-            let full = operand.full.or(operand.carried).map(|at| &self.fulls[at.0]);
+            let full = operand
+                .full
+                .or(operand.carried)
+                .or(operand.exact)
+                .map(|at| &self.fulls[at.0]);
             let null_literal = matches!(
                 method.argument(name),
                 Some(Value::Expression(given))

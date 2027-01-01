@@ -73,6 +73,10 @@ const RULES: &[(&str, &[u8])] = &[
         "allowed/several_tables.rs",
         include_bytes!("allowed/several_tables.rs"),
     ),
+    (
+        "allowed/struct_nulls.rs",
+        include_bytes!("allowed/struct_nulls.rs"),
+    ),
 ];
 
 /// The measured tables: the digest of the path and the text of each of their files, which the
