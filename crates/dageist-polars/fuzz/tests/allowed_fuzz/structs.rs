@@ -46,7 +46,9 @@ impl FieldDtype {
 
     fn from_json(value: &serde_json::Value, depth: usize) -> Result<Self, String> {
         match value {
+            // A struct is a struct of fields of its own, and a list holds no struct here.
             serde_json::Value::String(text) => match Representative::from_name(text) {
+                Some(class) if class.holds_a_struct() => None,
                 Some(Representative::List(inner)) => Some(Self::List(inner)),
                 Some(class) => Inner::of_class(class).map(Self::Scalar),
                 None => None,

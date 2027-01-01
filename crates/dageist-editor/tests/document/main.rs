@@ -29,6 +29,7 @@ mod lengths;
 mod list_bodies;
 mod list_literal;
 mod list_pairs;
+mod list_structs;
 mod lists;
 mod literal_pairs;
 mod made_fields;

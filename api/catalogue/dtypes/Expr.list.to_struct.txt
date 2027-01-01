@@ -19,6 +19,7 @@ List(Int64) | - | allowed Struct(a: Int64, b: Int64) many
 List(Int8) | - | allowed Struct(a: Int8, b: Int8) many
 List(Null) | - | allowed Struct(a: Null, b: Null) many
 List(String) | - | allowed Struct(a: String, b: String) many
+List(Struct) | - | allowed Struct(a: Struct(x: Int64, y: String), b: Struct(x: Int64, y: String)) many
 List(Time) | - | allowed Struct(a: Time, b: Time) many
 List(UInt128) | - | allowed Struct(a: UInt128, b: UInt128) many
 List(UInt16) | - | allowed Struct(a: UInt16, b: UInt16) many

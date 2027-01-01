@@ -924,8 +924,8 @@ fn known_of_dtypes() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("receiver", "Expr.implode"),
-            "a `List` of a `List`, an `Array` or a `Struct` has no class that the walk reads, so \
-             it does not tell the dtype of what follows it",
+            "a `List` of a `List` or of an `Array` has no class, so the walk does not tell the dtype \
+             of what follows it",
         )
         .saying("the dtype of the expression before `Expr.rolling` is not known"),
         Known::new(

@@ -1,6 +1,6 @@
 = all
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
 * - List(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) | ignore_nulls=false | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `b`
 * - List(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) | ignore_nulls=true | refused rows: invalid series dtype: expected `String`, got `{r}` for series with name `b`
 Array(String) | ignore_nulls=false | allowed String many
@@ -21,5 +21,7 @@ List(Duration) | ignore_nulls=false | refused schema: expected Array datatype fo
 List(Duration) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 List(Enum) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

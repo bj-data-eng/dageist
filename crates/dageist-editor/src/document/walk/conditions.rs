@@ -40,13 +40,13 @@ pub(super) fn array_widths(values: &[Valued], widths: &[Option<usize>]) -> Strin
     }
 }
 
-/// Whether the values of a condition that are structs are not all of one set of fields that is
-/// known.
+/// Whether the values of a condition that are structs, or lists or arrays of structs, are not all
+/// of one set of fields that is known.
 pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Fields>]) -> bool {
     let held: Vec<&Option<Fields>> = values
         .iter()
         .zip(structs)
-        .filter(|((class, _), _)| *class == Some(Representative::Struct))
+        .filter(|((class, _), _)| class.is_some_and(Representative::holds_a_struct))
         .map(|(_, fields)| fields)
         .collect();
     held.len() > 1

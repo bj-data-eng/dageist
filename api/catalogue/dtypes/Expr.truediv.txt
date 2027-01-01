@@ -10,20 +10,24 @@ Array(Binary) | Array(Datetime) | refused rows: cannot div non-numeric inner dty
 Array(Binary) | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: binary, right: enum)
 Array(Binary) | Array(Float64) | refused rows: cannot div non-numeric inner dtypes: (left: binary, right: f64)
 Array(Binary) | Array(Int64) | refused rows: cannot div non-numeric inner dtypes: (left: binary, right: i64)
+Array(Binary) | Array(Struct) | refused rows: cannot div non-numeric inner dtypes: (left: binary, right: struct[2])
 Array(Binary) | Binary | refused rows: cannot div non-numeric inner dtypes: (left: {a}, right: {a})
 Array(Binary) | Int* UInt* Float* Categorical Enum Boolean Null Struct Decimal | refused rows: cannot div non-numeric inner dtypes: (left: binary, right: {a})
 Array(Binary) | List(Boolean) | refused rows: failed to determine supertype of binary and bool
 Array(Binary) | List(Categorical) | refused rows: failed to determine supertype of binary and cat
 Array(Binary) | List(Enum) | refused rows: failed to determine supertype of binary and enum
+Array(Binary) | List(Struct) | refused rows: failed to determine supertype of binary and struct[2]
 Array(Boolean) | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: bool, right: binary)
 Array(Boolean) | Array(Categorical) | refused rows: cannot div non-numeric inner dtypes: (left: bool, right: cat)
 Array(Boolean) | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: bool, right: enum)
+Array(Boolean) | Array(Struct) | refused rows: cannot div non-numeric inner dtypes: (left: bool, right: struct[2])
 Array(Boolean) | Binary Categorical Enum Struct Decimal | refused rows: cannot div non-numeric inner dtypes: (left: bool, right: {a})
 Array(Boolean) | Float16 Float32 | allowed Array({A}, 2) many
 Array(Boolean) | Int* UInt* Float64 Boolean Array(Int64) Array(Float64) Array(Boolean) | allowed Array(Float64, 2) many
 Array(Boolean) | List(Binary) | refused rows: failed to determine supertype of bool and binary
 Array(Boolean) | List(Categorical) | refused rows: failed to determine supertype of bool and cat
 Array(Boolean) | List(Enum) | refused rows: failed to determine supertype of bool and enum
+Array(Boolean) | List(Struct) | refused rows: failed to determine supertype of bool and struct[2]
 Array(Boolean) | Null | refused rows: the schema says Array(Boolean, 2) and the rows give Array(Float64, 2)
 Array(Categorical) | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: binary)
 Array(Categorical) | Array(Boolean) | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: bool)
@@ -33,23 +37,27 @@ Array(Categorical) | Array(Datetime) | refused rows: cannot div non-numeric inne
 Array(Categorical) | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: enum)
 Array(Categorical) | Array(Float64) | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: f64)
 Array(Categorical) | Array(Int64) | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: i64)
+Array(Categorical) | Array(Struct) | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: struct[2])
 Array(Categorical) | Categorical | refused rows: cannot div non-numeric inner dtypes: (left: {a}, right: {a})
 Array(Categorical) | Int* UInt* Float* Binary Enum Boolean Null Struct Decimal | refused rows: cannot div non-numeric inner dtypes: (left: cat, right: {a})
 Array(Categorical) | List(Binary) | refused rows: failed to determine supertype of cat and binary
 Array(Categorical) | List(Boolean) | refused rows: failed to determine supertype of cat and bool
 Array(Categorical) | List(Enum) | refused rows: failed to determine supertype of cat and enum
+Array(Categorical) | List(Struct) | refused rows: failed to determine supertype of cat and struct[2]
 Array(Date) | List(Binary) | refused rows: failed to determine supertype of date and binary
 Array(Date) | List(Boolean) | refused schema: division of bool with date is not allowed
 Array(Date) | List(Categorical) | refused rows: failed to determine supertype of date and cat
 Array(Date) | List(Enum) | refused rows: failed to determine supertype of date and enum
 Array(Date) | List(Float64) | refused schema: division of f64 with date is not allowed
 Array(Date) | List(Int64) | refused schema: division of i64 with date is not allowed
+Array(Date) | List(Struct) | refused rows: failed to determine supertype of date and struct[2]
 Array(Datetime) | List(Binary) | refused rows: failed to determine supertype of datetime[μs] and binary
 Array(Datetime) | List(Boolean) | refused schema: division of bool with datetime[μs] is not allowed
 Array(Datetime) | List(Categorical) | refused rows: failed to determine supertype of datetime[μs] and cat
 Array(Datetime) | List(Enum) | refused rows: failed to determine supertype of datetime[μs] and enum
 Array(Datetime) | List(Float64) | refused schema: division of f64 with datetime[μs] is not allowed
 Array(Datetime) | List(Int64) | refused schema: division of i64 with datetime[μs] is not allowed
+Array(Datetime) | List(Struct) | refused rows: failed to determine supertype of datetime[μs] and struct[2]
 Array(Enum) | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: binary)
 Array(Enum) | Array(Boolean) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: bool)
 Array(Enum) | Array(Categorical) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: cat)
@@ -58,11 +66,13 @@ Array(Enum) | Array(Datetime) | refused rows: cannot div non-numeric inner dtype
 Array(Enum) | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: enum)
 Array(Enum) | Array(Float64) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: f64)
 Array(Enum) | Array(Int64) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: i64)
+Array(Enum) | Array(Struct) | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: struct[2])
 Array(Enum) | Enum | refused rows: cannot div non-numeric inner dtypes: (left: {a}, right: {a})
 Array(Enum) | Int* UInt* Float* Binary Categorical Boolean Null Struct Decimal | refused rows: cannot div non-numeric inner dtypes: (left: enum, right: {a})
 Array(Enum) | List(Binary) | refused rows: failed to determine supertype of enum and binary
 Array(Enum) | List(Boolean) | refused rows: failed to determine supertype of enum and bool
 Array(Enum) | List(Categorical) | refused rows: failed to determine supertype of enum and cat
+Array(Enum) | List(Struct) | refused rows: failed to determine supertype of enum and struct[2]
 Array(Float64) | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: f64, right: binary)
 Array(Float64) | Array(Categorical) | refused rows: cannot div non-numeric inner dtypes: (left: f64, right: cat)
 Array(Float64) | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: f64, right: enum)
@@ -79,14 +89,27 @@ Array(Int64) | Binary Categorical Enum Decimal | refused rows: cannot div non-nu
 Array(Int64) | List(Binary) | refused rows: failed to determine supertype of i64 and binary
 Array(Int64) | List(Categorical) | refused rows: failed to determine supertype of i64 and cat
 Array(Int64) | List(Enum) | refused rows: failed to determine supertype of i64 and enum
+Array(Struct) | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: binary)
+Array(Struct) | Array(Boolean) | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: bool)
+Array(Struct) | Array(Categorical) | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: cat)
+Array(Struct) | Array(Date) | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: date)
+Array(Struct) | Array(Datetime) | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: datetime[μs])
+Array(Struct) | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: enum)
+Array(Struct) | Binary Categorical Enum Boolean Null Decimal | refused rows: cannot div non-numeric inner dtypes: (left: struct[2], right: {a})
+Array(Struct) | List(Binary) | refused rows: failed to determine supertype of struct[2] and binary
+Array(Struct) | List(Boolean) | refused rows: failed to determine supertype of struct[2] and bool
+Array(Struct) | List(Categorical) | refused rows: failed to determine supertype of struct[2] and cat
+Array(Struct) | List(Enum) | refused rows: failed to determine supertype of struct[2] and enum
 Binary Array(Binary) | List(Binary) | refused rows: div operation not supported for dtypes: {r} != {a}
 Binary Array(Binary) | List(Float64) | refused rows: failed to determine supertype of binary and f64
 Binary Array(Binary) | List(Int64) | refused rows: failed to determine supertype of binary and i64
+Binary Categorical Enum Boolean Decimal | List(Struct) | refused rows: failed to determine supertype of {r} and struct[2]
+Binary Categorical Enum Boolean Null Decimal | Array(Struct) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: struct[2])
 Binary Categorical Enum Decimal | Array(Float64) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: f64)
 Binary Categorical Enum Decimal | Array(Int64) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: i64)
 Binary Categorical Enum Struct Decimal | Array(Boolean) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: bool)
 Binary Categorical Enum Struct Decimal | List(Boolean) | refused rows: failed to determine supertype of {r} and bool
-Binary Categorical Enum Struct List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | Date Time Datetime DatetimeZoned Duration | refused rows: div operation not supported for dtypes `{r}` and `{a}`
+Binary Categorical Enum Struct List(Binary) List(Categorical) List(Enum) List(Struct) Array(Binary) Array(Categorical) Array(Enum) Array(Struct) | Date Time Datetime DatetimeZoned Duration | refused rows: div operation not supported for dtypes `{r}` and `{a}`
 Binary | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: {r})
 Binary | Int* UInt* Float* Binary Categorical Enum Boolean Null Struct Decimal | refused rows: casting from BinaryView to Float64 not supported
 Boolean | Int* UInt* Float64 Boolean Decimal | allowed Float64 many
@@ -99,7 +122,7 @@ Categorical Enum | Int* UInt* Float* Binary Categorical Enum Boolean Null Struct
 Categorical | Array(Categorical) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: {r})
 Date List(Date) Array(Date) | * - List(*) Array(*) String Date | refused schema: division of 'Date' datatype is not allowed
 Date Null List(Date) Array(Date) | Date | refused schema: division of 'Date' datatype is not allowed
-Date Time Datetime DatetimeZoned Duration | List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: div operation not supported for dtypes `{r}` and `{a}`
+Date Time Datetime DatetimeZoned Duration | List(Binary) List(Categorical) List(Enum) List(Struct) Array(Binary) Array(Categorical) Array(Enum) Array(Struct) | refused rows: div operation not supported for dtypes `{r}` and `{a}`
 Date Time Datetime DatetimeZoned Duration | List(Boolean) Array(Boolean) | refused schema: division of bool with {r} is not allowed
 Date Time Datetime DatetimeZoned Duration | List(Float64) Array(Float64) | refused schema: division of f64 with {r} is not allowed
 Date Time Datetime DatetimeZoned Duration | List(Int64) Array(Int64) | refused schema: division of i64 with {r} is not allowed
@@ -134,13 +157,13 @@ Int* UInt* Binary Enum Boolean Struct | List(Categorical) | refused rows: failed
 Int* UInt* Boolean Null Struct | Binary | refused rows: casting from BinaryView to Float64 not supported
 Int* UInt* Boolean Null Struct | Categorical Enum | refused rows: cannot cast categorical types to Float64
 Int* UInt* Categorical Enum Boolean Struct | List(Binary) | refused rows: failed to determine supertype of {r} and binary
+Int* UInt* Float* Array(Int64) Array(Float64) | Struct List(Struct) Array(Struct) | refused schema: cannot / a struct with non-numeric field: (field: y, dtype: str)
 Int* UInt* Float* Binary Categorical Boolean Null Struct Decimal | Array(Enum) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: enum)
 Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Date) Array(Date) | Array(Date) | refused schema: division of 'Date' datatype is not allowed
 Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Datetime) Array(Datetime) | Array(Datetime) | refused schema: division of 'Datetime' datatype is not allowed
 Int* UInt* Float* Binary Enum Boolean Null Struct Decimal | Array(Categorical) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: cat)
 Int* UInt* Float* Boolean Decimal | Date Time Datetime DatetimeZoned Duration | refused schema: division of {r} with {a} is not allowed
 Int* UInt* Float* Categorical Enum Boolean Null Struct Decimal | Array(Binary) | refused rows: cannot div non-numeric inner dtypes: (left: {r}, right: binary)
-Int* UInt* Float* List(Int64) Array(Int64) List(Float64) Array(Float64) | Struct | refused schema: cannot / a struct with non-numeric field: (field: y, dtype: str)
 Int* UInt* Float64 Boolean | Array(Int64) Array(Float64) Array(Boolean) | allowed Array(Float64, 2) many
 Int* UInt* Float64 Boolean | List(Int64) List(Float64) List(Boolean) | allowed List(Float64) many
 Int* UInt* Null | Decimal | allowed Decimal(38, 2) many
@@ -149,7 +172,7 @@ Int16 UInt16 | Float16 | allowed Float32 many
 Int32 Int64 Int128 UInt32 UInt64 UInt128 | Int* UInt* Float* Boolean Null | allowed Float64 many
 Int8 Int16 UInt8 UInt16 Null | Int* UInt* Float64 Boolean Null | allowed Float64 many
 Int8 UInt8 Boolean Null | Float16 Float32 | allowed {A} many
-List(Binary) List(Categorical) List(Enum) | Null | refused rows: cannot div columns: dtype was not list on all nesting levels: (left: {r}, right: {a})
+List(Binary) List(Categorical) List(Enum) List(Struct) | Null | refused rows: cannot div columns: dtype was not list on all nesting levels: (left: {r}, right: {a})
 List(Binary) | Array(Boolean) | refused rows: failed to determine supertype of binary and bool
 List(Binary) | Array(Categorical) | refused rows: failed to determine supertype of binary and cat
 List(Binary) | Array(Date) | refused rows: failed to determine supertype of binary and date
@@ -157,10 +180,11 @@ List(Binary) | Array(Datetime) | refused rows: failed to determine supertype of 
 List(Binary) | Array(Enum) | refused rows: failed to determine supertype of binary and enum
 List(Binary) | Array(Float64) | refused rows: failed to determine supertype of binary and f64
 List(Binary) | Array(Int64) | refused rows: failed to determine supertype of binary and i64
+List(Binary) | Array(Struct) | refused rows: failed to determine supertype of binary and struct[2]
 List(Binary) | Binary Array(Binary) | refused rows: div operation not supported for dtypes: {r} != {a}
 List(Binary) | Int* UInt* Float* Categorical Enum Boolean Struct Decimal | refused rows: failed to determine supertype of binary and {a}
 List(Binary) | List(Binary) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Binary) | List(Int64) List(String) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Binary) | List(Int64) List(String) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Boolean) Array(Boolean) | Array(Date) | refused schema: division of bool with date is not allowed
 List(Boolean) Array(Boolean) | Array(Datetime) | refused schema: division of bool with datetime[μs] is not allowed
 List(Boolean) Array(Boolean) | Date Time Datetime DatetimeZoned Duration | refused schema: division of bool with {a} is not allowed
@@ -168,6 +192,7 @@ List(Boolean) | Array(Binary) | refused rows: failed to determine supertype of b
 List(Boolean) | Array(Categorical) | refused rows: failed to determine supertype of bool and cat
 List(Boolean) | Array(Enum) | refused rows: failed to determine supertype of bool and enum
 List(Boolean) | Array(Int64) Array(Float64) Array(Boolean) | refused rows: div operation not supported for dtypes: {r} != {a}
+List(Boolean) | Array(Struct) | refused rows: failed to determine supertype of bool and struct[2]
 List(Boolean) | Binary Categorical Enum Struct Decimal | refused rows: failed to determine supertype of bool and {a}
 List(Boolean) | Float16 Float32 | allowed List({A}) many
 List(Boolean) | Int* UInt* Float64 Boolean List(Int64) List(Float64) List(Boolean) | allowed List(Float64) many
@@ -179,16 +204,17 @@ List(Categorical) | Array(Datetime) | refused rows: failed to determine supertyp
 List(Categorical) | Array(Enum) | refused rows: failed to determine supertype of cat and enum
 List(Categorical) | Array(Float64) | refused rows: failed to determine supertype of cat and f64
 List(Categorical) | Array(Int64) | refused rows: failed to determine supertype of cat and i64
+List(Categorical) | Array(Struct) | refused rows: failed to determine supertype of cat and struct[2]
 List(Categorical) | Categorical Array(Categorical) | refused rows: div operation not supported for dtypes: {r} != {a}
 List(Categorical) | Int* UInt* Float* Binary Enum Boolean Struct Decimal | refused rows: failed to determine supertype of cat and {a}
 List(Categorical) | List(Categorical) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Categorical) | List(Int64) List(String) List(Float64) List(Binary) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
-List(Date) Array(Date) | Array(Int64) Array(Float64) Array(Binary) Array(Categorical) Array(Enum) Array(Boolean) Array(Datetime) | refused schema: division of 'Date' datatype is not allowed
+List(Categorical) | List(Int64) List(String) List(Float64) List(Binary) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Date) Array(Date) | Array(Int64) Array(Float64) Array(Binary) Array(Categorical) Array(Enum) Array(Boolean) Array(Datetime) Array(Struct) | refused schema: division of 'Date' datatype is not allowed
 List(Date) | List(Date) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Date) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
-List(Datetime) Array(Datetime) | Array(Int64) Array(Float64) Array(Binary) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) | refused schema: division of 'Datetime' datatype is not allowed
+List(Date) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Datetime) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Datetime) Array(Datetime) | Array(Int64) Array(Float64) Array(Binary) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Struct) | refused schema: division of 'Datetime' datatype is not allowed
 List(Datetime) | List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Datetime) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Datetime) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Enum) | Array(Binary) | refused rows: failed to determine supertype of enum and binary
 List(Enum) | Array(Boolean) | refused rows: failed to determine supertype of enum and bool
 List(Enum) | Array(Categorical) | refused rows: failed to determine supertype of enum and cat
@@ -196,10 +222,11 @@ List(Enum) | Array(Date) | refused rows: failed to determine supertype of enum a
 List(Enum) | Array(Datetime) | refused rows: failed to determine supertype of enum and datetime[μs]
 List(Enum) | Array(Float64) | refused rows: failed to determine supertype of enum and f64
 List(Enum) | Array(Int64) | refused rows: failed to determine supertype of enum and i64
+List(Enum) | Array(Struct) | refused rows: failed to determine supertype of enum and struct[2]
 List(Enum) | Enum Array(Enum) | refused rows: div operation not supported for dtypes: {r} != {a}
 List(Enum) | Int* UInt* Float* Binary Categorical Boolean Struct Decimal | refused rows: failed to determine supertype of enum and {a}
 List(Enum) | List(Enum) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Enum) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Boolean) List(Date) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Enum) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Float64) Array(Float64) | Array(Date) | refused schema: division of f64 with date is not allowed
 List(Float64) Array(Float64) | Array(Datetime) | refused schema: division of f64 with datetime[μs] is not allowed
 List(Float64) Array(Float64) | Date Time Datetime DatetimeZoned Duration | refused schema: division of f64 with {a} is not allowed
@@ -210,24 +237,37 @@ List(Float64) | Binary Categorical Enum | refused rows: failed to determine supe
 List(Int64) Array(Int64) | Array(Date) | refused schema: division of i64 with date is not allowed
 List(Int64) Array(Int64) | Array(Datetime) | refused schema: division of i64 with datetime[μs] is not allowed
 List(Int64) Array(Int64) | Date Time Datetime DatetimeZoned Duration | refused schema: division of i64 with {a} is not allowed
-List(Int64) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | String Array(String) | refused schema: division with 'String' datatypes is not allowed
-List(Int64) List(Float64) List(Boolean) | List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Int64) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | String Array(String) | refused schema: division with 'String' datatypes is not allowed
+List(Int64) List(Float64) List(Boolean) | List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Int64) List(Float64) | Array(Int64) Decimal Array(Float64) Array(Boolean) | refused rows: div operation not supported for dtypes: {r} != {a}
 List(Int64) List(Float64) | Int* UInt* Float* Boolean Null List(Int64) List(Float64) List(Boolean) | allowed List(Float64) many
+List(Int64) List(Float64) | Struct Array(Struct) | refused schema: cannot / a struct with non-numeric field: (field: y, dtype: str)
 List(Int64) | Binary Array(Binary) | refused rows: failed to determine supertype of i64 and binary
 List(Int64) | Categorical Array(Categorical) | refused rows: failed to determine supertype of i64 and cat
 List(Int64) | Enum Array(Enum) | refused rows: failed to determine supertype of i64 and enum
 List(String) | * - List(*) | refused schema: division with 'String' datatypes is not allowed
-List(String) | List(Int64) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(String) | List(Int64) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(String) | List(String) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
-Null Struct | Struct | refused schema: cannot div two structs with non-numeric fields: (left: str, right: str)
+List(Struct) | Array(Binary) | refused rows: failed to determine supertype of struct[2] and binary
+List(Struct) | Array(Boolean) | refused rows: failed to determine supertype of struct[2] and bool
+List(Struct) | Array(Categorical) | refused rows: failed to determine supertype of struct[2] and cat
+List(Struct) | Array(Date) | refused rows: failed to determine supertype of struct[2] and date
+List(Struct) | Array(Datetime) | refused rows: failed to determine supertype of struct[2] and datetime[μs]
+List(Struct) | Array(Enum) | refused rows: failed to determine supertype of struct[2] and enum
+List(Struct) | Binary Categorical Enum Boolean Decimal | refused rows: failed to determine supertype of struct[2] and {a}
+List(Struct) | Int* UInt* Float* Array(Int64) Array(Float64) | refused schema: cannot / a struct with non-numeric field: (field: y, dtype: str)
+List(Struct) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Struct) | List(Struct) | refused schema: cannot div two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Struct) | Struct Array(Struct) | refused schema: cannot div two structs with non-numeric fields: (left: str, right: str)
 Null | Array(Boolean) | refused rows: the schema says Array(Boolean, 2) and the rows give Array(Float64, 2)
 Null | Duration | refused rows: div operation not supported for dtypes `{r}` and `{a}`
-Null | List(Binary) List(Categorical) List(Enum) | refused rows: cannot div columns: dtype was not list on all nesting levels: (left: {r}, right: {a})
+Null | List(Binary) List(Categorical) List(Enum) List(Struct) | refused rows: cannot div columns: dtype was not list on all nesting levels: (left: {r}, right: {a})
 Null | List(Boolean) | refused rows: the schema says List(Boolean) and the rows give List(Float64)
+Null | Struct | refused schema: cannot div two structs with non-numeric fields: (left: str, right: str)
 Null | Time | refused schema: division of 'Time' datatype is not allowed
 String Array(String) | * | refused schema: division with 'String' datatypes is not allowed
+Struct Array(Struct) | Int* UInt* Float* List(Int64) Array(Int64) List(Float64) Array(Float64) | refused schema: cannot / a struct with non-numeric field: (field: y, dtype: str)
+Struct Array(Struct) | Struct List(Struct) Array(Struct) | refused schema: cannot div two structs with non-numeric fields: (left: str, right: str)
 Struct | Boolean Decimal | refused rows: must specify one field in the struct
-Struct | Int* UInt* Float* List(Int64) Array(Int64) List(Float64) Array(Float64) | refused schema: cannot / a struct with non-numeric field: (field: y, dtype: str)
 Struct | Null | refused rows: cannot div two structs with non-numeric fields: (left: str, right: str)
 Time | * - List(*) Array(*) String | refused schema: division of '{R}' datatype is not allowed

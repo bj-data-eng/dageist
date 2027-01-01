@@ -75,9 +75,8 @@
 //!   Boolean parameter set by the grid of the explodes beside, which no other grid does,
 //!   `bottom_k_by` stands with `top_k_by`, `dt.offset_by` reads no sorted flag of its `by`,
 //!   `LazyFrame.group_by` is a step of a table and `polars.arg_sort_by` follows no expression;
-//! - a column of no class (a list or an array of lists, arrays or structs) is a receiver of the
-//!   grid of the receivers, where the tables have no class for it and the walk says it cannot tell
-//!   (#237).
+//! - a column of no class (a list or an array of lists or of arrays) is a receiver of the grid of
+//!   the receivers, where the tables have no class for it and the walk says it cannot tell (#237).
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};

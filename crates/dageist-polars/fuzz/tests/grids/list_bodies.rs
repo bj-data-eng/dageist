@@ -21,7 +21,7 @@
 //!   a list made of other columns, a condition and a connected list, and receivers of several
 //!   parts: conditions, chains of conditions and functions of two expressions given literals,
 //!   columns, aggregated columns and counted parts; and, in a grid of its own, an `Array` of
-//!   structs that a `reshape` of a struct column makes, of no class;
+//!   structs that a `reshape` of a struct column makes;
 //! - before the body after a connected list or a column: calls that keep and change the dtype,
 //!   casts of the list and functions of a cast column;
 //! - the body: each way to write the element, literals, `len()`, aggregations, columns of the table
@@ -2672,10 +2672,10 @@ fn known_cannot_tell() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("receiver", ["the first", "a window"])
-                .one_of("inner dtype", NESTED_INNERS),
-            "a list of lists and a list of structs have no class, and the walk judges no call \
-             of the tables that follows one, such as `first` and `over`, so it does not know \
-             what the call before the body gives (#237)",
+                .is("inner dtype", "List(Int64)"),
+            "a list of lists has no class, and the walk judges no call of the tables that \
+             follows one, such as `first` and `over`, so it does not know what the call before \
+             the body gives (#237)",
         )
         .saying("the dtype of the expression before"),
         Known::new(
@@ -2818,27 +2818,6 @@ fn known_of_functions() -> Vec<Known<Kind>> {
         .saying("the dtype of an argument of"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            body_of(&["polars.struct"]),
-            "the walk knows no name of the element, so it knows no field name of a struct made \
-             of it, and so not the dtype in full of the list of structs that `list.eval` gives \
-             (#425)",
-        )
-        .saying("the dtype of the body of"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            body_of(&[
-                "polars.coalesce",
-                "polars.max_horizontal",
-                "polars.min_horizontal",
-                "polars.sum_horizontal",
-            ])
-            .is("inner dtype", "Struct(x: Int64, y: String)"),
-            "the walk follows no fields of the struct that these give, as outside a body, so it \
-             does not know the dtype in full of the list of structs that `list.eval` gives (#425)",
-        )
-        .saying("the dtype of the body of"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
             body_of(&["polars.cum_sum_horizontal"])
                 .one_of("inner dtype", ["Float64", "Int64", "String"]),
             "the walk does not know the dtype of the field of the struct that \
@@ -2974,21 +2953,6 @@ fn known_of_methods_not_told() -> Vec<Known<Kind>> {
             "after a call of the tables the walk gives the dtype of the class measured, and not \
              the unit, the zone or the precision, so it does not know the dtype in full of the \
              list that `list.eval` gives (#425)",
-        )
-        .saying("the dtype of the body of"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            of(&["Expr.str.extract_groups"]),
-            "the walk follows no fields of the struct that `str.extract_groups` gives, so it does \
-             not know the dtype in full of the list of structs that `list.eval` gives (#425)",
-        )
-        .saying("the dtype of the body of"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            of(&["Expr.struct.eval"]).is("inner dtype", "Struct(x: Int64, y: String)"),
-            "the walk tells no dtype of a numeric literal without an explicit dtype that is the \
-             item of a struct body, so it does not know the dtype in full of what `list.eval` or \
-             `list.agg` gives (#459)",
         )
         .saying("the dtype of the body of"),
     ]
@@ -3533,7 +3497,8 @@ fn known_of_connected() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("inner dtype", NESTED_INNERS),
-            "the walk reads no connected list of lists or of structs, which have no class (#237)",
+            "the walk reads no connected list of lists, which has no class, and no fields of a \
+             connected list of structs (#237, #682)",
         )
         .saying("the dtype of the connected input"),
         Known::new(
@@ -3567,9 +3532,9 @@ fn known_of_connected() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("from", "a column")
-                .one_of("inner dtype", NESTED_INNERS),
-            "a list of lists and a list of structs have no class, and the walk judges no call of \
-             the tables that follows one (#237)",
+                .is("inner dtype", "List(Int64)"),
+            "a list of lists has no class, and the walk judges no call of the tables that \
+             follows one (#237)",
         )
         .saying("the dtype of the expression before"),
         Known::new(
@@ -3662,6 +3627,15 @@ fn known_of_connected() -> Vec<Known<Kind>> {
              those that the tables measured are not: decided by the data",
         )
         .saying("conversion from `str`"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("calls", "a cast to strings")
+                .is("inner dtype", "Struct(x: Int64, y: String)"),
+            "Polars casts a `Struct` to a `String` by its values, and refuses a struct of null \
+             fields, which the data decide",
+        )
+        .saying("to `str` failed"),
     ]
 }
 
@@ -3885,8 +3859,7 @@ fn known_of_bodies() -> Vec<Known<Kind>> {
                 .is("body", "the element where it is not null")
                 .is("lists", "empty sub-lists")
                 .one_of("entry", ["list.filter", "list.filter of the body itself"]),
-            "the walk has no class of a list of structs (#237), so it does not refuse the call, \
-             and Polars panics as it filters sub-lists that hold no `Struct` of a column of \
+            "no rule refuses the call, and Polars panics as it filters sub-lists that hold no `Struct` of a column of \
              several chunks (a Polars bug candidate, #292)",
         )
         .saying("expected arrays of the same length"),

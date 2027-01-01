@@ -2187,7 +2187,6 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             .shared()
     };
     let nested = || Pattern::new().contains_one_of("dtypes", ["Array(", "List("]);
-    let no_class = || Pattern::new().contains_one_of("dtypes", ["List(Struct"]);
     vec![
         of(
             Kind::WalkRefusesOnly,
@@ -2257,20 +2256,12 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
              Polars (#607)",
         ),
         of(
-            Kind::CannotTellPolarsAllows,
-            no_class(),
-            &["the dtype of the expression before"],
-            "the walk has no class of the dtype of the column of the first table, a list of \
-             structs, and cannot tell what follows it, as in a `filter`; Polars takes the \
-             comparison (#237)",
-        ),
-        of(
-            Kind::CannotTellPolarsAllows,
-            no_class(),
-            &["the dtype of an argument of"],
-            "the walk has no class of the dtype of the column of the second table, a list of \
-             structs, and cannot tell what it is compared with, as in a `filter`; Polars takes \
-             the comparison (#237)",
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("dtypes", ["List(Struct", "Array(Struct"]),
+            &["must specify one field in the struct"],
+            "the tables measured a number beside a `Struct` of two fields, which Polars refuses as \
+             it casts the number; it casts a number to a `Struct` of one field, and casts no value \
+             of a table of no rows or of nulls alone (#895)",
         ),
         of(
             Kind::CannotTellPolarsAllows,

@@ -1,8 +1,8 @@
 = all
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | descending=false, nulls_last=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | descending=false, nulls_last=true | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | descending=true, nulls_last=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | descending=true, nulls_last=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | descending=false, nulls_last=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | descending=false, nulls_last=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | descending=true, nulls_last=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | descending=true, nulls_last=true | refused schema: expected Array datatype for array operation, got: {R}
 Array(*) | descending=false, nulls_last=false | allowed {R} many
 Array(*) | descending=false, nulls_last=true | allowed {R} many
 Array(*) | descending=true, nulls_last=false | allowed {R} many
@@ -39,6 +39,10 @@ List(Enum) | descending=false, nulls_last=false | refused schema: expected Array
 List(Enum) | descending=false, nulls_last=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 List(Enum) | descending=true, nulls_last=false | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 List(Enum) | descending=true, nulls_last=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | descending=false, nulls_last=false | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | descending=false, nulls_last=true | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | descending=true, nulls_last=false | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | descending=true, nulls_last=true | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | descending=false, nulls_last=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | descending=false, nulls_last=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | descending=true, nulls_last=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

@@ -6,7 +6,7 @@ List(Categorical) | - | refused rows: `subtract` operation not supported for dty
 List(Date) List(Datetime) List(DatetimeZoned) | - | allowed List(Duration(us)) many
 List(Enum) | - | refused rows: `subtract` operation not supported for dtype `enum`
 List(Int*) List(Float*) List(UInt128) List(Duration) List(Null) List(Decimal) | - | allowed {R} many
-List(String) | - | refused rows: sub operation not supported for dtypes `str` and `str`
+List(String) List(Struct) | - | refused rows: sub operation not supported for dtypes `str` and `str`
 List(Time) | - | allowed List(Duration(ns)) many
 List(UInt16) | - | allowed List(Int32) many
 List(UInt32) List(UInt64) | - | allowed List(Int64) many

@@ -14,7 +14,7 @@ use crate::allowed::rules::{
 use crate::allowed::table::dtype_name;
 use crate::allowed::table::{
     self, ContextLine, CountLine, DtypeLine, ExpressionEnd, OptionLine, Outcome, PACKED,
-    ResultLength, Tables, measured_classes,
+    ResultLength, Tables, measured_classes, option_receivers,
 };
 use crate::allowed::text_form::{self, Table};
 use crate::{self as catalog, Applies, Kind, ParameterDefault};
@@ -479,14 +479,13 @@ fn the_option_table_covers_each_option_of_one_and_each_pair_of_values_of_more_on
                 sets
             }
         };
-        // A method is measured on each dtype, and so is a function on the dtype of its subject; a
-        // step on none.
-        let receivers =
-            if entry.applies() == Applies::Expression || entry.applies() == Applies::Function {
-                measured_classes(entry.id().as_str()).len()
-            } else {
-                1
-            };
+        // A method is measured on each dtype that its options are measured after, a function on
+        // each dtype of its subject, and a step on none.
+        let receivers = match entry.applies() {
+            Applies::Expression => option_receivers(entry.id().as_str()).len(),
+            Applies::Function => measured_classes(entry.id().as_str()).len(),
+            _ => 1,
+        };
         expected += sets * receivers;
     }
     assert_eq!(Tables::committed().options.len(), expected);
@@ -953,7 +952,9 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::DecimalScaleIsInRange => Some(Rule::DurationIsValid),
         Rule::DurationIsValid => Some(Rule::ElementDtypeIsImplemented),
         Rule::ElementDtypeIsImplemented => Some(Rule::ElementDtypeIsMeasured),
-        Rule::ElementDtypeIsMeasured => Some(Rule::ElementOnlyInABody),
+        Rule::ElementDtypeIsMeasured => Some(Rule::NestedStructCastsToStrings),
+        Rule::NestedStructCastsToStrings => Some(Rule::NestedStructsShareFields),
+        Rule::NestedStructsShareFields => Some(Rule::ElementOnlyInABody),
         Rule::ElementOnlyInABody => Some(Rule::EwmDecayIsValid),
         Rule::EwmDecayIsValid => Some(Rule::ExcludeFollowsASelection),
         Rule::ExcludeFollowsASelection => Some(Rule::ExplodeTakesAColumn),

@@ -18,12 +18,14 @@
 - Null Array(Enum) | List(Enum) | refused rows: fill null strategy not yet supported for dtype: list[u8]
 - Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | Array(Int64) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | Array(Float64) | refused rows: fill null strategy not yet supported for dtype: {a}
-- Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | Array(String) | refused rows: fill null strategy not yet supported for dtype: {a}
+- Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | Array(String) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null Array(String) Array(Binary) | Array(Binary) | refused rows: fill null strategy not yet supported for dtype: {a}
+- Null Array(Struct) | Array(Struct) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null List(Boolean) Array(Boolean) | List(Boolean) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null List(Int64) Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Boolean) Array(Date) Array(Datetime) | List(Int64) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null List(Int64) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | List(Float64) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null List(String) List(Binary) Array(String) Array(Binary) | List(Binary) | refused rows: fill null strategy not yet supported for dtype: {a}
+- Null List(Struct) Array(Struct) | List(Struct) | refused rows: fill null strategy not yet supported for dtype: {a}
 - Null | Array(Categorical) | refused rows: fill null strategy not yet supported for dtype: array[u32, 2]
 - Null | Array(Date) | refused rows: fill null strategy not yet supported for dtype: array[i32, 2]
 - Null | Array(Enum) | refused rows: fill null strategy not yet supported for dtype: array[u8, 2]
@@ -53,9 +55,10 @@ Array(Float64) | String | refused rows: cannot cast Array type (inner: 'Float64'
 Array(Int64) | List(Boolean) List(Date) List(Datetime) | refused rows: fill null strategy not yet supported for dtype: list[i64]
 Array(Int64) | Null Array(Boolean) Array(Date) Array(Datetime) | refused rows: fill null strategy not yet supported for dtype: {r}
 Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
-Array(String) | List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused rows: fill null strategy not yet supported for dtype: list[str]
-Array(String) | Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | refused rows: fill null strategy not yet supported for dtype: {r}
+Array(String) | List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused rows: fill null strategy not yet supported for dtype: list[str]
+Array(String) | Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | refused rows: fill null strategy not yet supported for dtype: {r}
 Array(String) | String | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(Struct) | String | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Binary | * - String Binary Null | refused schema: failed to determine supertype of {r} and {a}
 Binary | String Null | allowed {R} many
 Boolean | * - Int* UInt* Float* String Boolean Null | refused schema: failed to determine supertype of {r} and {a}
@@ -121,15 +124,20 @@ List(Enum) | Null List(Enum) Array(Enum) | refused rows: fill null strategy not 
 List(Enum) | String | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'String')
 List(Float64) | Null List(Int64) Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: fill null strategy not yet supported for dtype: {r}
 List(Float64) | String | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
-List(Int64) Array(Int64) List(Float64) Array(Float64) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused schema: failed to determine supertype of {r} and {a}
+List(Int64) Array(Int64) List(Float64) Array(Float64) | Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused schema: failed to determine supertype of {r} and {a}
+List(Int64) Array(Int64) List(Float64) Array(Float64) | List(Struct) Array(Struct) | refused rows: must specify one field in the struct
 List(Int64) List(Boolean) List(Date) List(Datetime) | Array(Float64) | refused rows: fill null strategy not yet supported for dtype: list[f64]
-List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | Array(String) | refused rows: fill null strategy not yet supported for dtype: list[str]
+List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | Array(String) | refused rows: fill null strategy not yet supported for dtype: list[str]
 List(Int64) | Null Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Boolean) Array(Date) Array(Datetime) | refused rows: fill null strategy not yet supported for dtype: {r}
 List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 List(String) Array(String) | * - List(*) Array(*) String Null | refused schema: failed to determine supertype of {r} and {a}
 List(String) | * - Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration List(String) Struct Decimal List(Binary) Array(Binary) | refused rows: fill null strategy not yet supported for dtype: {r}
 List(String) | Array(Binary) | refused rows: fill null strategy not yet supported for dtype: list[binary]
 List(String) | String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(Struct) Array(Struct) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused schema: failed to determine supertype of {r} and {a}
+List(Struct) Array(Struct) | List(Int64) Array(Int64) List(Float64) Array(Float64) | refused rows: must specify one field in the struct
+List(Struct) | Null Array(Struct) | refused rows: fill null strategy not yet supported for dtype: {r}
+List(Struct) | String | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Null | Date Time Datetime DatetimeZoned | refused rows: add operation not supported for dtypes `{a}` and `{a}`
 Null | Struct | refused rows: fill null strategy not yet supported for dtype: {a}
 String Date | Duration | refused rows: casting from Duration('μs') to {R} not supported
@@ -143,6 +151,7 @@ String | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])
 String | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
 String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 String | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+String | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
 String | List(Boolean) | refused rows: cannot cast List type (inner: 'Boolean', to: 'String')
 String | List(Categorical) | refused rows: cannot cast List type (inner: 'Categorical', to: 'String')
@@ -152,8 +161,9 @@ String | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])',
 String | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
 String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+String | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | Struct | refused rows: conversion from `{a}` to `{r}` failed in column 'b' for 1 out of 3 values: [{null,null}]
-Struct Array(Boolean) | Null | refused rows: fill null strategy not yet supported for dtype: {r}
+Struct Array(Boolean) Array(Struct) | Null | refused rows: fill null strategy not yet supported for dtype: {r}
 Struct | * - Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of {r} and {a}
 Struct | Int* UInt* Float* | refused rows: must specify one field in the struct
 Struct | String | refused rows: conversion from `{r}` to `{a}` failed in column 'a' for 1 out of 3 values: [{null,null}]

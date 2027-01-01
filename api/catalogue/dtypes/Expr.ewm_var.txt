@@ -8,6 +8,7 @@ Array(Enum) | - | refused rows: cannot cast Array type (inner: 'Enum([...])', to
 Array(Float64) | - | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
 Array(Int64) | - | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Array(String) | - | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(Struct) | - | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 Binary | - | refused rows: casting from BinaryView to Float64 not supported
 Categorical Enum | - | refused rows: cannot cast categorical types to Float64
 Duration | - | refused schema: operation `ewm_var` is not supported for `{r}`
@@ -22,5 +23,6 @@ List(Enum) | - | refused rows: cannot cast List type (inner: 'Enum([...])', to: 
 List(Float64) | - | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
 List(Int64) | - | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 List(String) | - | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(Struct) | - | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 String Date Time Datetime DatetimeZoned Null | - | refused rows: the schema says {R} and the rows give Float64
 Struct | - | refused schema: `ewm` operation not supported for dtype `{r}`

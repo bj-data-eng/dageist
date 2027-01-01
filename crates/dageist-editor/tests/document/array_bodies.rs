@@ -5,10 +5,10 @@
 //! The table holds `a` (`Int64`), `k` (`Int64`), `v` (an `Array` of `Int64` of width 3), `vv`
 //! (an `Array` of width 2 of arrays of `Int64` of width 3), `bb` (an `Array` of width 3 of arrays
 //! of `Binary` of width 2), `al` (an `Array` of width 2 of lists of `Int64`), `ll` (a `List` of
-//! lists of `Int64`), `ls` (a `List` of structs) and `st` (a struct). The walk gives `al`, `ll`
-//! and `ls` no class, and none to a list or an array of structs that a call makes of `st`. Every
-//! expected value is worked out by hand from what Python Polars 2.2.0 does with such a table and
-//! from the rules of the catalogue, not read from a run.
+//! lists of `Int64`), `ls` (a `List` of structs) and `st` (a struct). The walk gives `al` and `ll`
+//! no class, and `ls` that of a `List` of `Struct`. Every expected value is worked out by hand from
+//! what Python Polars 2.2.0 does with such a table and from the rules of the catalogue, not read
+//! from a run.
 
 use crate::support::{
     FixtureEngine, RequestContext, call, col_call, column_argument, document, expression_from,
@@ -426,10 +426,6 @@ fn a_method_of_the_other_namespace_after_a_value_of_no_class_is_not_told() {
         ("ll", agg(element())),
         ("ll", listed(counted())),
         ("ll", agg(counted())),
-        ("ls", evaluated(element())),
-        ("ls", evaluated(shorter())),
-        ("ls", listed(element())),
-        ("ls", agg(element())),
         ("al", of_a_list("Expr.list.eval", "expr", element())),
         ("al", of_a_list("Expr.list.agg", "expr", element())),
         ("al", of_a_list("Expr.list.filter", "predicate", present())),
@@ -459,28 +455,32 @@ fn a_method_of_the_other_namespace_after_a_value_of_no_class_is_not_told() {
 
 #[test]
 fn a_method_of_the_other_namespace_after_a_value_that_a_call_makes_is_not_told() {
-    // The walk carries these dtypes as the call gives them, and not as the column has them.
+    // `repeat_by` of a `List` gives a list of lists, which has no class, and the walk carries the
+    // dtype as the call gives it, and not as the column has it.
     let repeated = || call("Expr.repeat_by", json!({ "by": integer(2) }));
-    let reshaped = || {
-        let list = json!([{ "integer": -1 }, { "integer": 2 }]);
-        call("Expr.reshape", json!({ "dimensions": { "list": list } }))
-    };
     let shorter = || elements(vec![head(1)]);
     let column = || body(col_call("a"), Vec::new());
-    let walk = selected(on("st", vec![repeated(), evaluated(shorter())]));
+    let walk = selected(on("ls", vec![repeated(), evaluated(shorter())]));
     assert!(says_nothing_of_the_last_call(&walk));
     // A body that reads a column, after one value of each group.
-    let cases = [
-        (repeated(), evaluated(column())),
-        (repeated(), listed(column())),
-        (repeated(), agg(column())),
-        (reshaped(), of_a_list("Expr.list.eval", "expr", column())),
-        (reshaped(), of_a_list("Expr.list.agg", "expr", column())),
-    ];
-    for (made, method) in cases {
-        let item = on("st", vec![made.clone(), bare("Expr.first"), method.clone()]);
+    for method in [evaluated(column()), listed(column()), agg(column())] {
+        let item = on("ls", vec![repeated(), bare("Expr.first"), method.clone()]);
         let walk = aggregated(item);
-        assert!(says_nothing_of_the_last_call(&walk), "{made}: {method}");
+        assert!(says_nothing_of_the_last_call(&walk), "{method}");
+    }
+}
+
+#[test]
+fn an_array_method_after_a_list_of_structs_is_refused_in_polars_words() {
+    // A `List` of `Struct` has a class, so the tables judge the call as they do after another
+    // list.
+    let element = || elements(Vec::new());
+    for method in [evaluated(element()), listed(element()), agg(element())] {
+        let walk = selected(on("ls", vec![method.clone()]));
+        assert!(
+            matches!(refused_by(&walk), Some(RefusalSource::Polars(_))),
+            "{method}"
+        );
     }
 }
 

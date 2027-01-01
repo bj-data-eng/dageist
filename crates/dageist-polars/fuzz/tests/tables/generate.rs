@@ -15,7 +15,7 @@ use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     ContextLine, CountLine, DtypeKey, DtypeLine, ExpressionEnd, OptionLine, OptionValue, Outcome,
     Produces, Reason, ResultLength, TABLE_NAME_BEFORE_CLAUSE, coerces, later_expressions_of,
-    measured_classes, option_classes, subject_of,
+    measured_classes, option_classes, option_receivers, subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
@@ -192,6 +192,35 @@ pub(super) const SCALAR_ONLY: [(&str, &str); 42] = [
     ("Expr.str.replace_many", "patterns"),
     ("Expr.str.replace_many", "replace_with"),
 ];
+
+/// Whether the scalar `parameter` of `id`, of the dtype `dtype` after `receiver`, is measured as
+/// the first value of a column of its dtype, not as a number cast to it.
+///
+/// No number casts to a `Struct`, or to a `List` or an `Array` of one, and Polars casts none to a
+/// null. So the element that is counted in a list or an array of structs, and the fill of a shift
+/// of one or by one, is a value of a column, as a literal that stands for a scalar says nothing of
+/// the call. After a list or an array of structs that the method is measured on, a null scalar is
+/// one of a column of nulls too. A list or an array that the method is not measured on is read by
+/// the class that stands for it, and its null is the number's, as that class's is.
+pub(super) fn takes_a_value_of_the_column(
+    id: &str,
+    parameter: &str,
+    receiver: Representative,
+    dtype: Representative,
+) -> bool {
+    match id {
+        "Expr.list.count_matches" | "Expr.arr.count_matches" => receiver.is_of_structs(),
+        "Expr.shift" if parameter == "fill_value" => {
+            receiver.is_of_structs() || dtype.is_of_structs()
+        }
+        _ => {
+            receiver.is_of_structs()
+                && dtype == Representative::Null
+                && SCALAR_ONLY.contains(&(id, parameter))
+                && measured_classes(id).contains(&receiver)
+        }
+    }
+}
 
 /// The components of a date that the functions which make one take, whose calendar has no month and
 /// no day of 0, which a Boolean column holds as false.
@@ -929,7 +958,16 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             argument,
         );
         if let (Some(parameter), Some(dtype)) = (job.parameter, job.argument) {
-            let value = argument_expression(job.entry.id().as_str(), parameter, dtype, LEFT)?;
+            let id = job.entry.id().as_str();
+            let value = if takes_a_value_of_the_column(id, parameter, receiver, dtype) {
+                method(
+                    super::build::entry("Expr.first"),
+                    column(LEFT.argument),
+                    Vec::new(),
+                )?
+            } else {
+                argument_expression(id, parameter, dtype, LEFT)?
+            };
             given.push((parameter, argument_for(job.entry, parameter, value)));
         }
         let call = if let (true, Some(_)) = (coerces(job.entry.id().as_str()), job.receiver) {
@@ -2717,9 +2755,9 @@ fn option_lines(index: &DtypeIndex) -> Vec<OptionLine> {
         // expressions is measured on each dtype of its subject, as a count since the Unix epoch is
         // taken as a date for days and refused for a date in seconds.
         let candidates: Vec<Option<Candidate>> = if entry.applies() == Applies::Expression {
-            measured_classes(entry.id().as_str())
-                .iter()
-                .map(|receiver| Some(option_candidate(entry, *receiver, index)))
+            option_receivers(entry.id().as_str())
+                .into_iter()
+                .map(|receiver| Some(option_candidate(entry, receiver, index)))
                 .collect()
         } else if entry.applies() == Applies::Function {
             measured_classes(entry.id().as_str())
