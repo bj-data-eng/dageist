@@ -581,7 +581,7 @@ fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
 }
 
 /// The statement of `struct-arithmetic-needs-numbers`, as `rules.rs` says it.
-const STRUCT_ARITHMETIC: &str = "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.";
+const STRUCT_ARITHMETIC: &str = "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Binary`, `Date`, `Datetime` or `Time` field. Beside a null, at any depth of `Struct`s, `-` takes no `Date`, `Datetime` or `Time` field and `+` no `Boolean` field; `+`, `-`, `*`, `//`, `%` and `truncdiv` take no `Decimal` field of a precision below 38, `List` of `Boolean` or `Array` of `Boolean` or `Null`; and `/` takes no `Struct` of numeric fields only. Apply the operation to a field with `struct.field`.";
 
 /// The statement of `field-names-fit-the-struct`.
 const FIELD_NAMES: &str = "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct`, the items of `struct.eval` and `struct.with_fields` included, must have distinct names. Give one distinct name per field.";

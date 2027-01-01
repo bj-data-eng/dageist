@@ -4,6 +4,7 @@
 pub(super) mod chosen;
 pub(super) mod insertion_point;
 mod judge;
+pub(crate) use judge::keeps_the_width;
 pub(super) mod literals_without_dtype;
 pub(super) mod outcome;
 
