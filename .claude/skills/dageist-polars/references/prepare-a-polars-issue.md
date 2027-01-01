@@ -27,10 +27,10 @@ maintainers would give:
 
 | Label | Label of Polars | Usual bugs |
 | --- | --- | --- |
-| `P0` | `P-critical` | Rare: a regression that breaks a common query. Most other regressions and wrong results are `P1` |
+| `P0` | `P-critical` | Rare: most often a regression that breaks a common query. A less severe regression is `P1` or `P2` |
 | `P1` | `P-high` | A silent wrong result or lost data from common input, and a panic, a memory fault or a deadlock that common input reaches |
-| `P2` | `P-medium` | A panic, a wrong planned dtype, a refusal of a correct call or a missing error in a usual call, and a wrong result that needs unusual input |
-| `P3` | `P-low` | A fault of a contrived call or of extreme or invalid input, and a minor fault in a message, a type hint, a display or performance |
+| `P2` | `P-medium` | A panic, a wrong planned dtype or a refused correct call in a usual call. A panic or a missing error after a likely mistake in an argument. A wrong result from unusual input |
+| `P3` | `P-low` | A fault that only a contrived call, an extreme value or a meaningless argument reaches, and a minor fault in a message, a type hint, a display or performance |
 
 A filed bug keeps the label of its draft until Polars labels it. Then
 `upstream.py` gives its issue the level of Polars. A bug that was filed without
@@ -54,8 +54,9 @@ tracker.
 - `cases-filed/`: the cases of the bugs that the user filed;
 - `cases-dropped/`: the cases that got no issue, or whose issue is closed;
 - `comments/`: drafts of comments for Polars' tracker, which the user posts;
-- `tracker/`: the order of the issues, the briefs for the agents, and
-  `known-lines.json`, which gives the issue or the row for each line of code
+- `tracker/`: the order of the issues, the briefs for the agents,
+  `priority-examples.md`, which lists bugs that Polars' maintainers labelled,
+  and `known-lines.json`, which gives the issue or the row for each line of code
   that cites #292.
 
 | Tool | Work |
@@ -104,8 +105,8 @@ GitHub.
    step 11.
 6. Reduce the reproduction and write the case. Its number is the lowest number
    of the scripts that it covers. Write the priority and its reason to
-   `priority.txt`. To select the level, compare the bug with recent bugs that
-   Polars' maintainers labelled.
+   `priority.txt`. To select the level, compare the bug with those in
+   `tracker/priority-examples.md`.
 7. Run `case.py run`, and compare the output of both builds with each statement
    of the text. Run `case.py render`.
 8. Get an independent review of the case. The reviewer also looks for overlap
