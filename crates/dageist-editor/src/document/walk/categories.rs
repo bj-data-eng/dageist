@@ -486,29 +486,6 @@ impl Walker<'_> {
         fold_categories(&branches, has_otherwise)
     }
 
-    /// Says the list `implode` gives of a `Struct` that holds categories, whose fields are those
-    /// that `fields` or `carried` say: the tables give a list of the `Struct` they measured.
-    pub(super) fn told_imploded_struct(
-        &self,
-        method: &Call,
-        walked_call: &mut WalkedCall,
-        fields: Option<FieldsAt>,
-        carried: Option<&Dtype>,
-    ) {
-        if method.entry_id() != "Expr.implode" {
-            return;
-        }
-        let held = self
-            .held_categories(None, fields, carried)
-            .filter(|dtype| matches!(dtype, Dtype::Struct(_)));
-        if let Some(held) = held
-            && let Some(Verdict::Allowed(allowance)) = walked_call.verdict.as_mut()
-        {
-            let result = ResultDtype::of_dtype(Dtype::List(Box::new(held)));
-            *allowance = allowance.clone().with_result_dtype(result);
-        }
-    }
-
     /// Says the categories `categories` of what a call gives in its result, where the walk tells
     /// one.
     pub(super) fn told_categories(

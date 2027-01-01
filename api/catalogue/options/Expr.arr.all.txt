@@ -1,6 +1,6 @@
 = all
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: {R}
 Array(Binary) | ignore_nulls=false | refused rows: casting from BinaryView to Boolean not supported
 Array(Binary) | ignore_nulls=true | refused rows: casting from BinaryView to Boolean not supported
 Array(Categorical) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got cat)
@@ -19,6 +19,8 @@ Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Null) Array(Decimal)
 Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Null) Array(Decimal) | ignore_nulls=true | allowed Boolean many
 Array(String) | ignore_nulls=false | refused rows: casting from Utf8View to Boolean not supported
 Array(String) | ignore_nulls=true | refused rows: casting from Utf8View to Boolean not supported
+Array(Struct) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got struct[2])
+Array(Struct) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got struct[2])
 Array(Time) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got time)
 Array(Time) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got time)
 Datetime | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: Datetime('μs')
@@ -37,5 +39,7 @@ List(Duration) | ignore_nulls=false | refused schema: expected Array datatype fo
 List(Duration) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
 List(Enum) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
+List(Struct) | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | ignore_nulls=false | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 Struct | ignore_nulls=true | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

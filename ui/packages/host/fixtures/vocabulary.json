@@ -75,6 +75,7 @@
     "element-dtype-is-measured",
     "cast-gives-the-named-dtype",
     "dtype-of-each-value-is-read",
+    "nested-structs-share-fields",
     "element-only-in-a-body",
     "ewm-decay-is-valid",
     "exclude-follows-a-selection",

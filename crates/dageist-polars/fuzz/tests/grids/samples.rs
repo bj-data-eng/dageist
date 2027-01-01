@@ -1215,6 +1215,25 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
         )
         .saying("cannot cast List inner type: 'UInt32' to Categorical"),
     );
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("method", SAMPLE)
+                .contains_one_of(
+                    "receiver",
+                    [
+                        "List(Struct(x: Int64, y: String))",
+                        "Array(Struct(x: Int64, y: String), 2)",
+                    ],
+                )
+                .contains_one_of("given", ["n=null", "fraction=null"]),
+            "a null given as a count or a share after a list or an array of structs: the tables \
+             measured the method on a list of numbers, with a number cast to `Null`, so the walk \
+             does not judge it (#228)",
+        )
+        .saying("the dtype the arguments decide"),
+    );
     known
 }
 

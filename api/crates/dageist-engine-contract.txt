@@ -1533,6 +1533,7 @@ pub dageist_engine_contract::Rule::MomentsShareAZone
 pub dageist_engine_contract::Rule::NameKeepNeedsAColumn
 pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
+pub dageist_engine_contract::Rule::NestedStructsShareFields
 pub dageist_engine_contract::Rule::NewColumnsAreNamedOnce
 pub dageist_engine_contract::Rule::NewColumnsBesideSchemaNeedAHeader
 pub dageist_engine_contract::Rule::NullValueNeedsNoQuotes
@@ -1617,7 +1618,7 @@ pub dageist_engine_contract::Rule::WindowKeyGivesEachRowAValue
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 209]
+pub const dageist_engine_contract::Rule::ALL: [Self; 210]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

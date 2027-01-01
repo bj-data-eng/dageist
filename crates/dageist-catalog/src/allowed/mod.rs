@@ -34,22 +34,24 @@ pub use categories::{
 pub use columns::describe_columns;
 pub use context::{Context, ContextPosition, Nested, Outer};
 pub use count::Count;
-pub use dtype::{Inner, Representative, ResultDtype, categorical_of, holds_categories};
+pub use dtype::{
+    Inner, Representative, ResultDtype, categorical_of, holds_categories, inner_struct,
+};
 pub use eligibility::{
     ReasonParts, ReceiverFit, argument_dtypes, check_casts, check_options, count_refusal,
     default_word, dtype_a_cast_reads, holds_a_null_literal, is_about_counts, measured_as_of,
     on_receiver, options, reason_parts, recorded_refusal, refusal_of_a_connected_list,
     refuse_a_call_the_tables_refuse_after_lists, refuse_a_count_that_may_not_end,
-    refuse_a_receiver_not_judged, refuse_an_argument_not_judged, rule_forbids, rule_forbids_a_cast,
-    rule_forbids_a_column_index_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
-    rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
-    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_grouped_name_given_twice,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_literal_beside_values_in_a_group,
-    rule_forbids_a_name_kept_of_no_column, rule_forbids_a_name_written_twice,
-    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
-    rule_forbids_a_receiver, rule_forbids_a_receiver_as_called,
-    rule_forbids_a_repeated_pair_of_key_names, rule_forbids_an_item_of_another_count, rule_refusal,
-    rule_refusal_because,
+    refuse_a_receiver_not_judged, refuse_an_argument_not_judged, refuse_struct_values_not_measured,
+    rule_forbids, rule_forbids_a_cast, rule_forbids_a_column_index_the_table_lacks,
+    rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
+    rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
+    rule_forbids_a_grouped_name_given_twice, rule_forbids_a_key_known_not_elementwise,
+    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_kept_of_no_column,
+    rule_forbids_a_name_written_twice, rule_forbids_a_parameter_given_more_than_one_value,
+    rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_receiver,
+    rule_forbids_a_receiver_as_called, rule_forbids_a_repeated_pair_of_key_names,
+    rule_forbids_an_item_of_another_count, rule_refusal, rule_refusal_because,
 };
 pub use list_literal::{ListElement, list_literal_dtype};
 pub use measuring_frame::without_the_measuring_frame;

@@ -118,6 +118,7 @@ const NOTHING_LONGER: [(&str, &[&str]); 6] = [
     (
         "keeps some of what it is given",
         &[
+            "Expr.approx_quantile",
             "Expr.arg_true",
             "Expr.arg_unique",
             "Expr.arr.get",

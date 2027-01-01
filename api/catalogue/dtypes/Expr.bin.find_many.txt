@@ -8,6 +8,7 @@
 * - List(Enum) | List(Enum) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
 * - List(Float64) | List(Float64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
 * - List(Int64) | List(Int64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
+* - List(Struct) | List(Struct) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{a}`
 * | * - List(*) | refused schema: `bin.find_many` with a flat {a} datatype is invalid. Use `implode` to wrap the value into a list.
 Binary | List(String) List(Binary) | allowed List(UInt32) many
 List(Binary) | List(Binary) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
@@ -19,3 +20,4 @@ List(Enum) | List(Enum) | refused schema: bin.find_many operation not supported 
 List(Float64) | List(Float64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
 List(Int64) | List(Int64) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
 List(String) | List(String) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`
+List(Struct) | List(Struct) | refused schema: bin.find_many operation not supported for dtypes `{r}` and `{r}`

@@ -9,6 +9,7 @@
 - | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
 - | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 - | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+- | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 - | Binary | refused rows: casting from BinaryView to Float64 not supported
 - | Categorical Enum | refused rows: cannot cast categorical types to Float64
 - | Float16 Float32 | allowed {A} many
@@ -21,6 +22,7 @@
 - | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
 - | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 - | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+- | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 - | Struct | refused rows: cannot unpack series, data types don't match
 = b | measured+core | measured+core
 Array(Binary) | String Null List(String) List(Binary) Array(String) Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
@@ -29,9 +31,10 @@ Array(Categorical) | String Null List(String) List(Categorical) Array(String) Ar
 Array(Date) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Date) Array(Datetime) | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
 Array(Datetime) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Date) Array(Datetime) | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
 Array(Enum) | String Null List(String) List(Enum) Array(String) Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'Float64')
-Array(Float64) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
-Array(Int64) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Array(Float64) | * - Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Array(Int64) | * - Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Array(String) | List(*) Array(*) String Null | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(Struct) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 Binary | * - String Binary Null | refused schema: failed to determine supertype of {r} and {a}
 Binary | String Binary Null | refused rows: casting from BinaryView to Float64 not supported
 Boolean | * - Int* UInt* Float* String Boolean Null | refused schema: failed to determine supertype of {r} and {a}
@@ -73,11 +76,13 @@ List(Date) | String Null List(Int64) List(String) Array(Int64) List(Float64) Lis
 List(Datetime) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Date) Array(Datetime) | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
 List(Enum) Array(Enum) | * - String Null List(String) List(Enum) Array(String) Array(Enum) | refused schema: failed to determine supertype of {r} and {a}
 List(Enum) | String Null List(String) List(Enum) Array(String) Array(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'Float64')
-List(Float64) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
-List(Int64) Array(Int64) List(Float64) Array(Float64) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused schema: failed to determine supertype of {r} and {a}
-List(Int64) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+List(Float64) | * - Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+List(Int64) Array(Int64) List(Float64) Array(Float64) | Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused schema: failed to determine supertype of {r} and {a}
+List(Int64) | * - Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 List(String) Array(String) | * - List(*) Array(*) String Null | refused schema: failed to determine supertype of {r} and {a}
 List(String) | List(*) Array(*) String Null | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(Struct) Array(Struct) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused schema: failed to determine supertype of {r} and {a}
+List(Struct) | String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 Null | * - List(*) Array(*) Float16 Float32 Binary Categorical Enum Struct | allowed Float64 many
 String Null | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Float64')
 String Null | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
@@ -88,6 +93,7 @@ String Null | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([
 String Null | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
 String Null | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 String Null | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+String Null | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 String Null | Binary | refused rows: casting from BinaryView to Float64 not supported
 String Null | Categorical Enum | refused rows: cannot cast categorical types to Float64
 String Null | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'Float64')
@@ -99,6 +105,7 @@ String Null | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([..
 String Null | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
 String Null | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
 String Null | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+String Null | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 Struct | * - Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of {r} and {a}
 Struct | Int* UInt* Float* String Null Struct | refused rows: cannot unpack series, data types don't match
 Time | * - Float* Int32 Int64 String Time Null | refused schema: failed to determine supertype of {r} and {a}

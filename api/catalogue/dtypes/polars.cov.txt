@@ -18,13 +18,16 @@ Array(Enum) | Null Array(Enum) | refused rows: `cov` operation not supported for
 Array(Enum) | String List(String) List(Enum) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
 Array(Float64) | List(Int64) List(Boolean) List(Date) List(Datetime) | refused rows: `cov` operation not supported for dtype `list[f64]`
 Array(Float64) | Null Array(Int64) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
-Array(Float64) | String List(String) List(Float64) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(Float64) | String List(String) List(Float64) List(Struct) Array(String) Array(Struct) | refused rows: `cov` operation not supported for dtype `{a}`
 Array(Int64) | List(Boolean) List(Date) List(Datetime) | refused rows: `cov` operation not supported for dtype `list[i64]`
 Array(Int64) | Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
-Array(Int64) | String List(Int64) List(String) List(Float64) Array(Float64) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
-Array(String) | List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused rows: `cov` operation not supported for dtype `list[str]`
-Array(String) | Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Int64) | String List(Int64) List(String) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(String) | List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused rows: `cov` operation not supported for dtype `list[str]`
+Array(String) | Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | refused rows: `cov` operation not supported for dtype `{r}`
 Array(String) | String List(String) List(Binary) Array(Binary) | refused rows: `cov` operation not supported for dtype `{a}`
+Array(Struct) | List(Int64) List(Float64) | refused rows: `cov` operation not supported for dtype `list[struct[2]]`
+Array(Struct) | Null Array(Int64) Array(Float64) Array(Struct) | refused rows: `cov` operation not supported for dtype `{r}`
+Array(Struct) | String List(String) List(Struct) Array(String) | refused rows: `cov` operation not supported for dtype `{a}`
 Binary | * - String Binary Null | refused schema: failed to determine supertype of {r} and {a}
 Binary | String Binary Null | refused rows: `cov` operation not supported for dtype `{r}`
 Boolean Null | Int* UInt* Float64 | allowed Float64 one
@@ -73,6 +76,7 @@ List(Boolean) List(Date) List(Datetime) | Array(Int64) | refused rows: `cov` ope
 List(Boolean) List(Datetime) | String List(Int64) List(String) List(Float64) | refused rows: `cov` operation not supported for dtype `{a}`
 List(Boolean) | Null List(Boolean) Array(Boolean) | refused rows: `cov` operation not supported for dtype `{r}`
 List(Categorical) Array(Categorical) | * - String Null List(String) List(Categorical) Array(String) Array(Categorical) | refused schema: failed to determine supertype of {r} and {a}
+List(Categorical) List(Enum) List(Struct) | String List(String) | refused rows: `cov` operation not supported for dtype `{a}`
 List(Categorical) | Null List(Categorical) Array(Categorical) | refused rows: `cov` operation not supported for dtype `{r}`
 List(Date) List(Datetime) Array(Date) Array(Datetime) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Date) List(Datetime) Array(Float64) Array(String) Array(Date) Array(Datetime) | refused schema: failed to determine supertype of {r} and {a}
 List(Date) | Array(Datetime) | refused rows: `cov` operation not supported for dtype `list[datetime[μs]]`
@@ -81,17 +85,20 @@ List(Date) | String List(Int64) List(String) List(Float64) List(Datetime) | refu
 List(Datetime) | Null List(Date) List(Datetime) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
 List(Enum) Array(Enum) | * - String Null List(String) List(Enum) Array(String) Array(Enum) | refused schema: failed to determine supertype of {r} and {a}
 List(Enum) | Null List(Enum) Array(Enum) | refused rows: `cov` operation not supported for dtype `{r}`
-List(Float64) List(Categorical) List(Enum) | String List(String) | refused rows: `cov` operation not supported for dtype `{a}`
 List(Float64) | Null List(Int64) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
-List(Int64) Array(Int64) List(Float64) Array(Float64) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused schema: failed to determine supertype of {r} and {a}
+List(Float64) | String List(String) List(Struct) | refused rows: `cov` operation not supported for dtype `{a}`
+List(Int64) Array(Int64) List(Float64) Array(Float64) | Int* UInt* Float* Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused schema: failed to determine supertype of {r} and {a}
 List(Int64) List(Boolean) List(Date) List(Datetime) | Array(Float64) | refused rows: `cov` operation not supported for dtype `list[f64]`
-List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | Array(String) | refused rows: `cov` operation not supported for dtype `list[str]`
+List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | Array(String) | refused rows: `cov` operation not supported for dtype `list[str]`
+List(Int64) List(Float64) | Array(Struct) | refused rows: `cov` operation not supported for dtype `list[struct[2]]`
 List(Int64) | Null List(Int64) Array(Int64) List(Boolean) List(Date) List(Datetime) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `cov` operation not supported for dtype `{r}`
-List(Int64) | String List(String) List(Float64) | refused rows: `cov` operation not supported for dtype `{a}`
+List(Int64) | String List(String) List(Float64) List(Struct) | refused rows: `cov` operation not supported for dtype `{a}`
 List(String) Array(Binary) | String List(Binary) | refused rows: `cov` operation not supported for dtype `{a}`
 List(String) Array(String) | * - List(*) Array(*) String Null | refused schema: failed to determine supertype of {r} and {a}
 List(String) | * - Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) Array(Binary) | refused rows: `cov` operation not supported for dtype `{r}`
 List(String) | Array(Binary) | refused rows: `cov` operation not supported for dtype `list[binary]`
+List(Struct) Array(Struct) | * - String Null List(Int64) List(String) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused schema: failed to determine supertype of {r} and {a}
+List(Struct) | Null List(Int64) Array(Int64) List(Float64) List(Struct) Array(Float64) Array(Struct) | refused rows: `cov` operation not supported for dtype `{r}`
 Null | * - Int* UInt* Float* Null | refused rows: `cov` operation not supported for dtype `{a}`
 Null | Null | refused rows: `cov` operation not supported for dtype `{r}`
 String | * - Binary | refused rows: `cov` operation not supported for dtype `{r}`

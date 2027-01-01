@@ -66,9 +66,9 @@
 //!   in every other context, among them the key of the frame's `sort` step, the key of
 //!   `bottom_k_by` takes the parameters of `top_k_by` and stands for it, and `arg_sort_by` follows
 //!   no expression;
-//! - a column of no class (a list or an array of lists, arrays or structs) is a receiver of the
-//!   grids that cross every column, where the tables have no class for it and the walk says it
-//!   cannot tell (#237);
+//! - a column of no class (a list or an array of lists or of arrays) is a receiver of the grids
+//!   that cross every column, where the tables have no class for it and the walk says it cannot
+//!   tell (#237);
 //! - the lists, arrays and tables the receivers do not hold, which `receivers` names.
 
 use dageist_catalog::Entry;
@@ -263,9 +263,9 @@ fn world_rows(label: &str) -> Series {
         .clone()
 }
 
-/// Lists and arrays that hold a list, an array or a struct in each row: one inner list, array or
-/// struct, a null and another. The walk has no class for them (#237), so every cell that crosses
-/// one is a cell it cannot tell.
+/// Lists and arrays that hold a list or an array in each row: one inner list or array, a null and
+/// another. The walk has no class for them (#237), so every cell that crosses one is a cell it
+/// cannot tell. A list of structs of one field stands beside them, which has a class.
 fn deep_receivers() -> Vec<Receiver> {
     let mut receivers = Vec::new();
     for element in NESTED_ELEMENTS {
@@ -382,7 +382,7 @@ fn receivers() -> Choices<Receiver> {
     }
     axis.leave_out(
         "a list or an array nested a level deeper of any other element, or nested two levels deeper",
-        "the walk has no class for what holds a list, an array or a struct (#237), so every cell \
+        "the walk has no class for what holds a list or an array (#237), so every cell \
          that crosses one is one it cannot tell, whatever the element; the five elements cross \
          each path of the kernel that gives the elements, an integer, a string, a date, a null and \
          a datetime with a time unit and a time zone",
@@ -1689,17 +1689,6 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             "column in min_by expression has incorrect length",
             "column in max_by expression has incorrect length",
         ]),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .one_of("method", COLUMN_EXPLODES)
-                .starts("receiver", "Struct(")
-                .is("call after", "Expr.implode"),
-            "`implode` gathers the structs a column that is no list gives into a list of structs, \
-             a dtype the tables have no class for, so the walk cannot tell what a context that \
-             reads it takes (#237)",
-        )
-        .saying("is not known"),
     ]
     .map(Known::shared)
     .into()

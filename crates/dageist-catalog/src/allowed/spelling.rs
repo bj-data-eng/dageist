@@ -240,6 +240,7 @@ impl Inner {
             Self::Duration => "List(Duration(us))",
             Self::Null => "List(Null)",
             Self::Decimal => "List(Decimal(10, 2))",
+            Self::Struct => "List(Struct(x: Int64, y: String))",
         }
     }
 
@@ -271,6 +272,7 @@ impl Inner {
             Self::Duration => "Array(Duration(us), 2)",
             Self::Null => "Array(Null, 2)",
             Self::Decimal => "Array(Decimal(10, 2), 2)",
+            Self::Struct => "Array(Struct(x: Int64, y: String), 2)",
         }
     }
 }
@@ -325,8 +327,11 @@ impl Representative {
     /// a list or an array of it.
     #[must_use]
     pub fn of_name(name: &str) -> Option<Self> {
-        if name == STRUCT_OF_UNKNOWN_FIELDS {
-            return Some(Self::Struct);
+        match name {
+            STRUCT_OF_UNKNOWN_FIELDS => return Some(Self::Struct),
+            LIST_OF_STRUCTS_OF_UNKNOWN_FIELDS => return Some(Self::List(Inner::Struct)),
+            ARRAY_OF_STRUCTS_OF_UNKNOWN_FIELDS => return Some(Self::Array(Inner::Struct)),
+            _ => {}
         }
         Self::of(&read_named_dtype(name)?)
     }
@@ -342,10 +347,12 @@ impl fmt::Display for ResultDtype {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.dtype() {
             Some(dtype) => formatter.write_str(&dtype_name(dtype)),
-            None => match self.class() {
-                Some(class) if class != Representative::Struct => formatter.write_str(class.name()),
-                _ => formatter.write_str(STRUCT_OF_UNKNOWN_FIELDS),
-            },
+            None => formatter.write_str(match self.class() {
+                Some(Representative::List(Inner::Struct)) => LIST_OF_STRUCTS_OF_UNKNOWN_FIELDS,
+                Some(Representative::Array(Inner::Struct)) => ARRAY_OF_STRUCTS_OF_UNKNOWN_FIELDS,
+                Some(class) if class != Representative::Struct => class.name(),
+                _ => STRUCT_OF_UNKNOWN_FIELDS,
+            }),
         }
     }
 }
@@ -362,6 +369,7 @@ impl Inner {
             Self::Datetime | Self::DatetimeZoned => "Datetime",
             Self::Duration => "Duration",
             Self::Decimal => "Decimal",
+            Self::Struct => "Struct",
             scalar => scalar.class().name(),
         }
     }
@@ -391,6 +399,12 @@ impl Representative {
 
 /// How the tables write a struct whose fields are not known.
 const STRUCT_OF_UNKNOWN_FIELDS: &str = "Struct";
+
+/// How a result writes a `List` of `Struct` values whose fields are not known.
+const LIST_OF_STRUCTS_OF_UNKNOWN_FIELDS: &str = "List(Struct)";
+
+/// How a result writes an `Array` of `Struct` values whose fields are not known.
+const ARRAY_OF_STRUCTS_OF_UNKNOWN_FIELDS: &str = "Array(Struct)";
 
 /// How the tables write a dtype the walk does not know.
 const UNKNOWN_DTYPE: &str = "?";
