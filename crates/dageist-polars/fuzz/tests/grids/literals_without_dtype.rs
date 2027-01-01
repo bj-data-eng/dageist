@@ -782,6 +782,28 @@ fn known_keys() -> Vec<Known<Kind>> {
              literal, as `dyn float` is `dyn float` on both sides",
         )
         .saying("keeps a dynamic dtype"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of(
+                    "context",
+                    [
+                        "a left key dynamic, the right with an explicit dtype",
+                        "a right key dynamic, the left with an explicit dtype",
+                    ],
+                )
+                .one_of(
+                    "expression",
+                    [
+                        "a struct of the absolute literal, Expr.struct.eval",
+                        "a struct of the literal, Expr.struct.eval",
+                    ],
+                ),
+            "`struct.eval` of no item gives a struct of no field, which holds no literal, where \
+             the walk keeps the dynamic dtype of the struct before it, so it cannot tell the key, \
+             which Polars takes (#885)",
+        )
+        .saying("keeps a dynamic dtype"),
         refused_for_the_number(
             Pattern::new()
                 .starts(

@@ -36,6 +36,7 @@ use super::list_bodies::{
     ARCTAN2_OF_A_STRUCT, engines, functions, in_a_context, lists_of, methods, own_inners, question,
 };
 use super::rolling::ExpressionContext;
+use super::shared_lines::a_string_is_no_code;
 
 /// The struct column `l` of the values of `inner` as `x` and of strings as `y`, the column `ll` of
 /// lists of its values and the helpers of the world.
@@ -909,6 +910,7 @@ fn known_of_methods() -> Vec<Known<Kind>> {
         )
     };
     vec![
+        a_string_is_no_code(of(&["Expr.cat.to"]).is("inner dtype", "String")),
         walk_refuses(
             of(&["Expr.arg_unique"]),
             THE_DATA_DECIDE,

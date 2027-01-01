@@ -54,6 +54,7 @@ use super::list_bodies::{
     integers, lists_of, method_body, methods, own_inners, question,
 };
 use super::rolling::ExpressionContext;
+use super::shared_lines::a_string_is_no_code;
 
 /// The arrays that the column `l` of a table holds, made of the three values of a column of the
 /// world: a value, a null and another value.
@@ -1884,6 +1885,14 @@ fn known_of_methods_run() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsPanicked,
+            of(&["Expr.cat.to"]).is("arrays", "width 0"),
+            "the walk cannot tell the dtype of `arr.eval` or `arr.agg` here, and Polars panics on \
+             arrays of width 0 whose body gives a categorical value (a Polars bug candidate, \
+             #292)",
+        )
+        .saying("not implemented"),
+        Known::new(
+            Kind::PolarsPanicked,
             of(&["Expr.rolling_rank"]),
             "`rolling_rank` plans one dtype and gives another of a sub-array of no value, which \
              Polars cannot gather (a Polars bug candidate, #292)",
@@ -1922,6 +1931,11 @@ fn known_of_methods_run() -> Vec<Known<Kind>> {
 /// The lines of the grid of the methods.
 fn known_of_methods() -> Vec<Known<Kind>> {
     let mut known = known_of_methods_not_told();
+    known.push(a_string_is_no_code(
+        Pattern::new()
+            .is("method", "Expr.cat.to")
+            .is("inner dtype", "String"),
+    ));
     known.extend(known_of_methods_refused());
     known.extend(known_of_methods_run());
     known
@@ -2016,6 +2030,14 @@ fn known_of_functions() -> Vec<Known<Kind>> {
             of(&TEMPORAL_FUNCTIONS).is("arrays", "width 0"),
             "Polars panics on arrays of width 0 whose body gives a temporal value (a Polars bug \
              candidate, #292)",
+        )
+        .saying("FixedSizeListArray's child's DataType must match"),
+        Known::new(
+            Kind::PolarsPanicked,
+            of(&["polars.struct"]).is("arrays", "width 0"),
+            "the walk cannot tell the dtype of `arr.eval` or `arr.agg` of a struct of the \
+             element, and Polars panics on arrays of width 0 whose body gives a struct of a \
+             temporal value (a Polars bug candidate, #292)",
         )
         .saying("FixedSizeListArray's child's DataType must match"),
         Known::new(

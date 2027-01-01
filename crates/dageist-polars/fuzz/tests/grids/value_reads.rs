@@ -60,8 +60,8 @@
 //!   crosses every column;
 //! - no column of the world holds two equal neighbours, so no cell shows Polars refusing a count of
 //!   runs of `rle` that differs from the rows: the axis of the tables says so;
-//! - a column of no class (Categorical, Enum) is a receiver of the grids that cross every column,
-//!   where the tables have no class for it and the walk says it cannot tell (#237).
+//! - a column of a named `Categorical` or of an `Enum` of other categories than the tables measured
+//!   is a receiver of the grids that cross every column.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -72,7 +72,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, KEYS, given, known_unbuildable, select};
 use super::value_methods::{Operand, dtype_polars_gives, operands};
 
 /// A method of the batch.
@@ -935,8 +935,8 @@ fn stored_elements() -> Choices<Stored> {
     .leave_out(
         "a struct of a categorical or of an enum, its field",
         "`to_physical` stores a categorical as `UInt32` and an enum of two categories \
-         as `UInt8`, which the walk does not tell, since the tables hold no class for \
-         either (#237)",
+         as `UInt8`, which the walk does not tell of a field, since the tables hold no \
+         class of the field of a struct (#237)",
     )
     .leave_out(
         "a struct of a column of another time unit, time zone, precision or class, its field",
@@ -1254,13 +1254,6 @@ fn made_indexes_grid() -> Verdicts<Outcome> {
 /// form it does not cross) would call it stale.
 fn known_of_the_contexts() -> Vec<Known<Kind>> {
     [
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             what a call gives of one or whether it accepts one, and does not offer it (#237)",
-        )
-        .saying("is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),

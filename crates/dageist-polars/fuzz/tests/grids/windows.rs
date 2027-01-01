@@ -1114,6 +1114,21 @@ fn known_of_empty_windows() -> Known<Kind> {
     .saying_one_of(&OF_VALUES)
 }
 
+/// The line of a `cat.to` of a `String` or a `Struct` in windows of none, of which Polars casts no
+/// value.
+fn known_a_cat_to_of_empty_windows() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new()
+            .is("window", "rolling of empty windows")
+            .one_of("class", ["String", "Struct(x: Int64, y: String)"])
+            .contains_one_of("predicate", ["Expr.cat.to"]),
+        "every window holds no row, so that Polars casts no value, where the rule refuses a \
+         `String` and a `Struct` whatever they hold: stricter by design (#834)",
+    )
+    .saying("rule cat-to-takes-codes")
+}
+
 /// The line of a `get` of a window that holds no row.
 fn known_a_get_of_an_empty_window() -> Known<Kind> {
     Known::new(
@@ -1419,6 +1434,7 @@ fn a_having_predicate_of_every_class_is_what_polars_says_in_windows() {
         &of_a_group_by(group::predicates_known())
             .chain([
                 known_of_empty_windows(),
+                known_a_cat_to_of_empty_windows(),
                 known_an_interpolated_boolean_literal(),
                 super::interpolate::known_of_a_refused_array(
                     "class",
@@ -1873,6 +1889,17 @@ fn every_form_of_a_key_beside_the_index_is_what_polars_says() {
                     known_a_key_not_of_each_row(
                         Pattern::new().one_of("form", KEYS_NOT_OF_EACH_ROW),
                     ),
+                    Known::new(
+                        Kind::WalkRefusesOnly,
+                        Pattern::new()
+                            .is("rows", "none")
+                            .is("class", "Struct(x: Int64, y: String)")
+                            .one_of("form", ["Expr.cat.to", "Expr.cat.to and n, two keys"]),
+                        "a table with no row holds no value for `cat.to` to cast, so that Polars \
+                         takes the `Struct`, where the rule refuses a `Struct` whatever it holds: \
+                         stricter by design (#834)",
+                    )
+                    .saying("rule cat-to-takes-codes"),
                     known_an_argument_the_walk_cannot_tell(Pattern::new().one_of(
                         "form",
                         UNTOLD_IN_KEYS.iter().flat_map(|entry| {
@@ -2293,10 +2320,10 @@ fn keys_of_a_constraint(name: &str) -> [(&'static str, Value); 4] {
     ]
 }
 
-/// The conditions of one predicate and one value over the column `name`, of a dtype the walk has
-/// no class for: the column in the predicate, in the value and in both, with and without
-/// `otherwise`, and the first value of the column, which is a scalar.
-fn unclassed_conditions(name: &str) -> [(&'static str, Value); 4] {
+/// The conditions of one predicate and one value over the column `name`, of no number: the column
+/// in the predicate, in the value and in both, with and without `otherwise`, and the first value
+/// of the column, which is a scalar.
+fn conditions_of_a_column(name: &str) -> [(&'static str, Value); 4] {
     let truth = || Written::Boolean(true).expression(None);
     let one = || integer_literal(1);
     let null = |then: Vec<Value>| {
@@ -2393,16 +2420,6 @@ fn keys_of_a_count(name: &str) -> [(&'static str, Value); 6] {
     ]
 }
 
-/// The shapes of [`keys_of_a_count`], which the walk leaves to the engine.
-const COUNTED: [&str; 6] = [
-    "the column.append(the column)",
-    "the column.head(2).shift(1)",
-    "format(the column.append(the column))",
-    "when(true).then(the column.head(2))",
-    "coalesce(the column.append(the column))",
-    "int_range(0, the column.len())",
-];
-
 /// The keys in which a function is given a counted number of values of a column of a known dtype,
 /// which the walk takes for one value for each row.
 fn keys_through_a_function() -> [(&'static str, Value); 3] {
@@ -2434,69 +2451,22 @@ const THROUGH_A_FUNCTION: [&str; 3] = [
     "coalesce(int_range(0, 4))",
 ];
 
-/// The keys over a column of a dtype without a class, by their shape, that the walk leaves to
-/// Polars for what goes on from a receiver it has no class for.
-const UNTOLD_RECEIVERS: [&str; 9] = [
-    "first() == the column",
-    "first() == the first value",
-    "the column == first()",
-    "first().over(n)",
-    "first().repeat_by(n)",
-    "first().gather(n - n)",
-    "when(is_null()).then(1)",
-    "when(first().is_null()).then(1)",
-    "n.shift(when(first().is_null()).then(0))",
-];
-
-/// The keys over a column of a dtype without a class, by their shape, in which a rule would read a
-/// length or a count that the walk does not have, which the walk leaves to Polars.
-const UNTOLD_LENGTHS: [&str; 5] = [
-    "n.ewm_mean_by(when(is_not_null()).then(i.first()))",
-    "n.ewm_mean_by(i.first() + when(is_not_null()).then(i.first()))",
-    "(n.first() + when(is_not_null()).then(i.first())).ewm_mean_by(i)",
-    "String.shift(1, fill_value=format(String.first() == first()))",
-    "format(the column, n.head(1))",
-];
-
-/// Those that it leaves for an argument of such a dtype.
-const UNTOLD_ARGUMENTS: [&str; 2] = [
-    "when(true).then(the column)",
-    "when(true).then(the column).otherwise(the column)",
-];
-
-/// The keys over a column of a dtype without a class, by their shape, that the walk leaves to
-/// Polars for a constraint on the column.
-const UNTOLD_CONSTRAINTS: [&str; 3] = [
-    "when(the column == '1').then(n.head(1))",
-    "when(true).then(n.first()).when(the column == '1').then(n.head(1))",
-    "when(true).then(n.first()).when(true).then(n.first()).when(the column == '1').then(n.head(1))",
-];
-
 /// The key whose `filter` holds a constraint, which the walk refuses.
 const A_FILTER_OF_A_CONSTRAINT: [&str; 1] = ["n.filter(the column == '1')"];
 
-/// The labels of the root keys of `shapes` over each such column.
-fn over_each_unclassed(shapes: &[&str]) -> Vec<String> {
+/// The labels of the root keys of `shapes` over the columns of `Binary`, `Enum` and
+/// `Categorical`, which hold no number and which the walk judges by their class.
+fn over_columns_of_no_number(shapes: &[&str]) -> Vec<String> {
     shapes
         .iter()
         .flat_map(|shape| {
-            ["Enum", "Categorical"].map(|label| format!("{shape} of a {label} column"))
+            ["Binary", "Enum", "Categorical"].map(|label| format!("{shape} of a {label} column"))
         })
         .collect()
 }
 
-/// The labels of the root keys of `shapes` over the column of `Binary`, which the walk judges by
-/// its class.
-fn over_binary(shapes: &[&str]) -> Vec<String> {
-    shapes
-        .iter()
-        .map(|shape| format!("{shape} of a Binary column"))
-        .collect()
-}
-
-/// The key that the walk leaves to Polars and Polars refuses on every table, so that no line
-/// names its cells.
-const UNTOLD_AND_REFUSED: [&str; 1] = ["first().sort_by(n)"];
+/// The key of one value sorted by the values of each row.
+const ONE_VALUE_SORTED: [&str; 1] = ["first().sort_by(n)"];
 
 /// The key of a condition whose values are structs of other fields, which the walk leaves to
 /// Polars.
@@ -2507,14 +2477,8 @@ const UNTOLD_PLACE: &str = "polars.nth of literals";
 
 /// Each key with whether the walk may stop at it.
 fn root_keys() -> Choices<(Value, bool)> {
-    let mut untold = over_each_unclassed(&UNTOLD_RECEIVERS);
-    untold.extend(over_each_unclassed(&UNTOLD_ARGUMENTS));
-    untold.extend(over_each_unclassed(&UNTOLD_AND_REFUSED));
-    untold.extend(over_each_unclassed(&UNTOLD_LENGTHS));
-    untold.extend(over_each_unclassed(&UNTOLD_CONSTRAINTS));
-    untold.extend(over_each_unclassed(&COUNTED));
-    untold.extend([UNTOLD_PLACE, UNTOLD_STRUCTS].map(str::to_owned));
-    let held = move |label: &str, key: Value| (key, untold.iter().any(|held| held == label));
+    let untold = [UNTOLD_PLACE, UNTOLD_STRUCTS];
+    let held = move |label: &str, key: Value| (key, untold.contains(&label));
     let mut axis = Choices::new("root");
     for entry in dageist_catalog::entries()
         .iter()
@@ -2546,7 +2510,7 @@ fn root_keys() -> Choices<(Value, bool)> {
     }
     for label in ["Binary", "Enum", "Categorical"] {
         let name = &World::get().column(label).name;
-        for (shape, key) in unclassed_conditions(name)
+        for (shape, key) in conditions_of_a_column(name)
             .into_iter()
             .chain(keys_after_a_first_value(name))
             .chain(keys_a_count_rule_reads(name))
@@ -2686,44 +2650,6 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 known_a_key_not_of_each_row(Pattern::new().one_of("root", ROOTS_NOT_OF_EACH_ROW)),
                 Known::new(
                     Kind::CannotTellPolarsAllows,
-                    Pattern::new().one_of("root", over_each_unclassed(&COUNTED)),
-                    "the key holds a call on a value of no known dtype, so the walk leaves it to the \
-                     engine, whose check passes it where it gives as many values as the table has \
-                     rows, such as none on a table with no rows (#292)",
-                ),
-                known_a_receiver_the_walk_cannot_tell(
-                    Pattern::new().one_of("root", over_each_unclassed(&UNTOLD_RECEIVERS)),
-                ),
-                known_an_argument_the_walk_cannot_tell(
-                    Pattern::new().one_of(
-                        "root",
-                        over_each_unclassed(&UNTOLD_ARGUMENTS),
-                    ),
-                ),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
-                    Pattern::new().one_of("root", over_each_unclassed(&UNTOLD_LENGTHS)),
-                    "the key holds a call on, or with, a value of no known dtype, so the walk reads \
-                     no length or count in it and leaves the key to Polars, which gives a value for \
-                     each row (#292)",
-                ),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
-                    Pattern::new().one_of("root", over_each_unclassed(&UNTOLD_CONSTRAINTS)),
-                    "a condition of the key holds a constraint on a column of no known dtype, so \
-                     the walk reads no length or count in the key and leaves it to Polars, which \
-                     gives a value for each row (#292)",
-                ),
-                Known::new(
-                    Kind::WalkRefusesOnly,
-                    Pattern::new().one_of("root", over_each_unclassed(&A_FILTER_OF_A_CONSTRAINT)),
-                    "the tables hold no line for the value of a constraint of `filter`, so the walk \
-                     refuses it by the structure of the call; Polars takes the key on a table with no \
-                     rows (#179)",
-                )
-                .saying("`Expr.filter` is not supported"),
-                Known::new(
-                    Kind::CannotTellPolarsAllows,
                     Pattern::new().is("root", UNTOLD_PLACE),
                     "the key selects a column by its place, which the walk does not tell",
                 )
@@ -2733,7 +2659,7 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 ),
                 known_a_key_not_of_each_row(Pattern::new().one_of(
                     "root",
-                    over_binary(&[
+                    over_columns_of_no_number(&[
                         "format(the column.append(the column))",
                         "int_range(0, the column.len())",
                         "the column.append(the column)",
@@ -2746,11 +2672,14 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 )),
                 known_a_key_the_check_refuses(Pattern::new().one_of(
                     "root",
-                    over_binary(&["coalesce(the column.append(the column))"]),
+                    over_columns_of_no_number(&["coalesce(the column.append(the column))"]),
                 )),
                 Known::new(
                     Kind::WalkRefusesOnly,
-                    Pattern::new().one_of("root", over_binary(&["format(the column, n.head(1))"])),
+                    Pattern::new().one_of(
+                        "root",
+                        over_columns_of_no_number(&["format(the column, n.head(1))"]),
+                    ),
                     "`head` gives a count that the data decide, which the walk takes as neither a \
                      scalar nor the table's rows, where Polars takes the one value it gives beside \
                      the column: stricter by design",
@@ -2758,7 +2687,10 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 .saying("rule values-meet-in-count"),
                 Known::new(
                     Kind::WalkRefusesOnly,
-                    Pattern::new().one_of("root", over_binary(&A_FILTER_OF_A_CONSTRAINT)),
+                    Pattern::new().one_of(
+                        "root",
+                        over_columns_of_no_number(&A_FILTER_OF_A_CONSTRAINT),
+                    ),
                     "the tables hold no line for the value of a constraint of `filter`, so the walk \
                      refuses it by the structure of the call; Polars takes the key on a table with \
                      no rows (#179)",
@@ -2766,7 +2698,7 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                 .saying("`Expr.filter` is not supported"),
                 Known::new(
                     Kind::PolarsRefusesOnly,
-                    Pattern::new().one_of("root", over_binary(&UNTOLD_AND_REFUSED)),
+                    Pattern::new().one_of("root", over_columns_of_no_number(&ONE_VALUE_SORTED)),
                     "as the key of a window, Polars refuses one value sorted by the values of each \
                      row in the in-memory and the streaming engine, where its streaming engine \
                      takes it in a select; the walk does not judge the count of the key of \
@@ -2777,7 +2709,7 @@ fn every_root_of_a_key_beside_the_index_is_what_polars_says() {
                     Kind::PolarsRefusesOnly,
                     Pattern::new().one_of(
                         "root",
-                        over_binary(&["n.shift(when(first().is_null()).then(0))"]),
+                        over_columns_of_no_number(&["n.shift(when(first().is_null()).then(0))"]),
                     ),
                     "the count of `shift` is null where the first value of the column is not, which \
                      the data decide; the walk reads no value of a count (#229)",

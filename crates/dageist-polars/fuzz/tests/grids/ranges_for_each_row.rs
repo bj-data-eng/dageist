@@ -922,9 +922,6 @@ fn a_range_for_each_row_stands_in_each_context_as_polars_takes_it() {
         .assert_agree(&known(), 1_000);
 }
 
-/// The dtypes of the world that the tables have no class of.
-const NO_CLASS: [&str; 2] = ["Categorical", "Enum"];
-
 /// The cells of the grids of the ranges for each row that are known to differ.
 fn known() -> Vec<Known<Kind>> {
     let mut known: Vec<Known<Kind>> = ["start", "end", "num_samples"]
@@ -941,23 +938,6 @@ fn known() -> Vec<Known<Kind>> {
             .shared()
         })
         .collect();
-    known.extend(["start", "end", "num_samples"].into_iter().map(|axis| {
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().one_of(axis, NO_CLASS),
-            "Polars refuses Categorical and Enum, which the tables have no class for, so \
-             the walk does not tell what a range for each row takes of one (#237)",
-        )
-        .saying_one_of(&[
-            "cannot cast categorical types",
-            "casting from BinaryView",
-            "must be Date or Datetime",
-            "failed to determine supertype",
-            "incompatible dtypes",
-            "must be numeric for `int_ranges`",
-        ])
-        .shared()
-    }));
     known.extend([
         Known::new(
             Kind::WalkRefusesOnly,

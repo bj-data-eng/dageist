@@ -1563,6 +1563,8 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
                         "c_Null null",
                         "c_Enum enum",
                         "c_Categorical cat",
+                        "c_Categorical_named cat",
+                        "c_Enum_reversed enum",
                     ],
                 ),
             "under `\"always\"` Polars writes a null as an empty field in quotes, which reads back \

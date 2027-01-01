@@ -50,6 +50,7 @@
 //!   gives whatever its shape is.
 
 use super::rolling::{classes_where, unbuildable_classes, where_a_literal_does_not_cast};
+use super::shared_lines::no_value_to_cast;
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::contexts;
@@ -905,8 +906,8 @@ fn known_unbuildable() -> Vec<Known<Kind>> {
     known
 }
 
-/// The dtypes the tables have no class of, which no call is told of.
-const NO_CLASS: [&str; 2] = ["Categorical", "Enum"];
+/// The words of the labels of the columns that hold categories.
+const OF_CATEGORIES: [&str; 2] = ["Categorical", "Enum"];
 
 /// The scenarios whose `new` is a column of another dtype than what is replaced, so that Polars
 /// takes the supertype of it and of the default or the receiver.
@@ -926,29 +927,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_stricter());
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("other", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one given as a value, or whether it takes it, and does not \
-                 offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("first old", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one that a replacement before it is given to replace, or \
-                 whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("receiver", "Null"),
@@ -1217,8 +1195,8 @@ const NUMERIC_WORDS: [&str; 4] = ["Int", "Float", "Decimal", "Duration"];
 /// temporal classes, which a value that is no integer of them does not fit.
 const CAST_FAILS_WORDS: [&str; 5] = ["Int", "Decimal", "Date", "Time", "Duration"];
 
-/// The classes that a replacement is not measured on, and the dtypes with no class: the tables read
-/// no class as one of them for `replace` or `replace_strict`, so that the rule
+/// The classes that a replacement is not measured on, and the columns of categories: the tables
+/// read no class as one of the former for `replace` or `replace_strict`, so that the rule
 /// `element-dtype-is-measured` refuses a list or an array of one.
 fn unmeasured_classes() -> Vec<String> {
     let mut labels = classes_where(|class| {
@@ -1226,7 +1204,7 @@ fn unmeasured_classes() -> Vec<String> {
             .into_iter()
             .any(|entry| dageist_catalog::allowed::table::measured_as(entry, class).is_none())
     });
-    labels.extend(NO_CLASS.map(str::to_owned));
+    labels.extend(OF_CATEGORIES.map(str::to_owned));
     labels
 }
 
@@ -1690,6 +1668,7 @@ fn each_literal_a_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.insert(0, known_null_literal_of_another_dtype());
     known.extend(known_literal_values());
+    known.push(no_value_to_cast(Pattern::new().is("value", "null")));
     literal_grid("replace-literals", false).assert_agree(&known, 1_492_678);
 }
 
@@ -1699,6 +1678,7 @@ fn each_literal_a_strict_replacement_is_given_is_what_polars_says() {
     known.extend(known_unknown_dtypes());
     known.extend(known_literal_values());
     known.push(known_null_literal_of_another_dtype());
+    known.push(no_value_to_cast(Pattern::new().is("value", "null")));
     literal_grid("replace-strict-literals", true).assert_agree(&known, 2_204_783);
 }
 
@@ -1716,6 +1696,19 @@ fn a_column_of_every_class_given_to_a_replacement_is_what_polars_says() {
 fn a_column_of_every_class_given_to_a_strict_replacement_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("receiver", "Array(Categorical, 2)")
+                .is("other", "Array(String, 2)")
+                .is("param", "new"),
+            "the tables record that Polars' schema says `String` where its rows give an array for \
+             this replacement, which the walk keeps as a refusal; Polars refuses none of these \
+             cells (a Polars bug candidate, #292)",
+        )
+        .saying("the schema says String and the rows give Ar"),
+    );
     column_grid(
         "replace-strict-columns",
         true,

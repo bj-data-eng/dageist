@@ -75,9 +75,9 @@
 //!   Boolean parameter set by the grid of the explodes beside, which no other grid does,
 //!   `bottom_k_by` stands with `top_k_by`, `dt.offset_by` reads no sorted flag of its `by`,
 //!   `LazyFrame.group_by` is a step of a table and `polars.arg_sort_by` follows no expression;
-//! - a column of no class (Categorical, Enum, and a list or an array of lists, arrays or structs)
-//!   is a receiver of the grid of the receivers, where the tables have no class for it and the walk
-//!   says it cannot tell (#237).
+//! - a column of no class (a list or an array of lists, arrays or structs) is a receiver of the
+//!   grid of the receivers, where the tables have no class for it and the walk says it cannot tell
+//!   (#237).
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
@@ -95,7 +95,7 @@ use super::explode_elements::{
     by_in_memory_engine, execution_dtype_differs_from_schema, in_memory_line, streaming_line,
 };
 use super::rolling::{
-    COUNTED_KEYS, ExpressionContext, Form, NO_CLASS, given, keys, known_unbuildable, select,
+    COUNTED_KEYS, ExpressionContext, Form, given, keys, known_unbuildable, select,
 };
 use super::value_methods::dtype_polars_gives;
 
@@ -1526,13 +1526,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(
         [
             Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it accepts one, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives one value per row of its group, as the \
@@ -1863,6 +1856,24 @@ fn known_of_the_assertions() -> Vec<Known<Kind>> {
          group, as the value of a condition and as the key that partitions or orders a window; a \
          release build does not check it, so that a claim that is false of the rows is the data's",
     ));
+    known.push(
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .starts("call", "Expr.set_sorted")
+                .is("call after", "Expr.bin_intervals(2)")
+                .one_of("data", ROWS_WITH_A_NULL_BETWEEN)
+                .one_of("receiver", not_boolean.clone()),
+            "a debug build of Polars asserts, where `bin_intervals` reads the first or the last \
+             row that is no null of a column marked as in order, that the row it takes there is \
+             no null; it takes the nulls to stand together at one end of the rows, as a marking \
+             of an order says, so that rows that hold a null between two values break it; a \
+             release build does not check it, so that a claim that is false of the rows is the \
+             data's (#292)",
+        )
+        .saying("incorrect sorted flag")
+        .shared(),
+    );
     known.push(streaming_line(
         backward_fill(&WINDOW_ORDER_KEYS),
         "incorrect sorted flag",

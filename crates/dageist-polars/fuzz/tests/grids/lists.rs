@@ -2128,6 +2128,47 @@ fn known_literals() -> Vec<Known<Kind>> {
         .saying("casting from BinaryView to")
         .shared(),
         Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("dtype", "Categorical")
+                .is("value", "null"),
+            "a null holds no value to cast, so that Polars takes it as an index, a count, an \
+             offset or a length, where the tables measured the call with numbers and recorded \
+             that Polars refuses a `Categorical` (#228)",
+        )
+        .saying("cannot cast categorical types")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of("call", ["count_matches(element)"])
+                .is("dtype", "Categorical")
+                .is("value", "null"),
+            "Polars panics on a count of matches of a `Categorical` value, which the tables \
+             recorded, and takes a null of one, which holds no value (#835)",
+        )
+        .saying("can not get dtype of Categorical AnyValue")
+        .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .contains_one_of("call", ["count_matches(element)"])
+                .one_of(
+                    "column",
+                    [
+                        "List_Categorical_",
+                        "List_Enum_",
+                        "Array_Categorical_2_",
+                        "Array_Enum_2_",
+                    ],
+                )
+                .is("value", "null"),
+            "Polars compares no category with the null of a count of matches that is written with \
+             the dtype `String`, and the walk allows it (#865)",
+        )
+        .saying("cannot compare categorical with null")
+        .shared(),
+        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of("call", ["count_matches(element)"]),
             "an `Int128` literal beside decimals is cast to the column's decimal at execution, and \

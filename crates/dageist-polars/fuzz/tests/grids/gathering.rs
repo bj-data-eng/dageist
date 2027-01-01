@@ -100,7 +100,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 use super::two_expressions::{
     ONE_VALUE, SELECT_ONLY_ARGUMENTS, STREAMING, THE_PAIRS_CROSS_EVERY_COLUMN, counts,
     first_row_in_a_step_of_the_table, of_every_unit, own_receivers, question as asked,
@@ -1869,26 +1869,6 @@ fn len_contexts_grid() -> Verdicts<Outcome> {
 /// What the walk and Polars say apart, which each test names as it settles it.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.extend(
-        [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("operand", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one beside another expression or whether it takes it, and does \
-                 not offer it (#237)",
-            )
-            .saying("is not known"),
-        ]
-        .map(Known::shared),
-    );
     known.extend(counts_and_contexts().into_iter().map(Known::shared));
     known.extend(casts_and_panics());
     known.extend(super::value_methods::known_operands());

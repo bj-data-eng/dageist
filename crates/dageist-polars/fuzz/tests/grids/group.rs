@@ -40,6 +40,7 @@ use dageist_polars_fuzz::{fixture_engine, with_engine};
 use serde_json::{Value, json};
 
 use super::rolling::{STRING_AS_1D, entries_the_tables_refuse};
+use super::shared_lines::{a_number_beside_a_category, a_string_is_no_code, no_value_to_cast};
 
 /// One column of each class of the world.
 pub(super) fn classes() -> Choices<Column> {
@@ -711,6 +712,7 @@ pub(super) fn keys_known() -> Vec<Known<Kind>> {
         )
         .saying("kept-order-needs-keys-of-the-rows"),
     ];
+    known.extend(known_keys_of_categories_and_of_strings());
     known.extend(known_measured_in_a_select());
     known.extend(known_a_literal_without_dtype_beside_booleans_strings_and_nulls());
     known.extend(known_group_arguments("form"));
@@ -1782,6 +1784,7 @@ pub(super) fn predicates_known() -> Vec<Known<Kind>> {
     known.extend(known_strings_measured_as_1d());
     known.extend(known_a_literal_without_dtype_beside_booleans_strings_and_nulls());
     known.extend(known_null_predicates());
+    known.extend(known_predicates_of_categories());
     known.extend(known_group_arguments("predicate"));
     known.extend(known_numeric_arguments("predicate"));
     known.extend(known_nested_values("predicate"));
@@ -1803,6 +1806,75 @@ pub(super) fn predicates_known() -> Vec<Known<Kind>> {
         .shared(),
     );
     known
+}
+
+/// The keys that meet a category, fill an `Enum`, give `cat.to` a `String` or decode a string.
+fn known_keys_of_categories_and_of_strings() -> Vec<Known<Kind>> {
+    vec![
+        a_string_is_no_code(methods("form", &["Expr.cat.to"]).is("class", "String")),
+        a_number_beside_a_category(
+            methods("form", &["Expr.list.concat"])
+                .one_of("class", ["List(Categorical)", "List(Enum)"]),
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            methods("form", &["Expr.fill_null"]).is("class", "Enum"),
+            "Polars takes the `String` literal that fills this `Enum`, where the rule refuses it, \
+             as Polars plans another dtype than it gives for some such fills: stricter by design \
+             (a Polars bug candidate, #292)",
+        )
+        .saying("rule enum-fill-takes-no-string-literal"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("form", &["Expr.bin.decode", "Expr.str.decode"])
+                .one_of("class", ["Binary", "String"]),
+            "the strings of the column are no hexadecimal, which Polars refuses at execution where \
+             `strict` is true, its default: decided by the data",
+        )
+        .saying("invalid `hex` encoding"),
+    ]
+}
+
+/// The predicates that meet a category, or give `cat.to` or a call a value that it does not hold.
+fn known_predicates_of_categories() -> Vec<Known<Kind>> {
+    let of_a_category = || {
+        Pattern::new().contains_one_of(
+            "predicate",
+            ["a literal of Categorical, ", "a null of Categorical, "],
+        )
+    };
+    vec![
+        no_value_to_cast(Pattern::new().starts("predicate", "a null of ")),
+        a_string_is_no_code(Pattern::new().is("predicate", "a null of String, Expr.cat.to")),
+        a_number_beside_a_category(of_a_category()),
+        a_number_beside_a_category(
+            Pattern::new()
+                .one_of("class", ["List(Categorical)", "List(Enum)"])
+                .one_of(
+                    "predicate",
+                    [
+                        "the first, Expr.list.concat",
+                        "the values, Expr.list.concat",
+                    ],
+                ),
+        ),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("class", ["Categorical", "Enum"])
+                .one_of(
+                    "predicate",
+                    [
+                        "a literal of Categorical, Expr.cast",
+                        "a literal of String, Expr.cast",
+                        "a null of Categorical, Expr.cast",
+                    ],
+                ),
+            "the cast to the dtype of the column gives a category, which Polars cannot cast to \
+             the `Boolean` that `having` needs; the walk lets it through (#257)",
+        )
+        .saying("cannot cast categorical types to Boolean"),
+    ]
 }
 
 fn known_null_predicates() -> Vec<Known<Kind>> {

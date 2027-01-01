@@ -747,6 +747,19 @@ fn known_pairs() -> Vec<Known<Cell>> {
         )
     };
     vec![
+        Known::new(
+            Cell::PolarsPanicked,
+            Pattern::new()
+                .is("parameter", "Expr.shift(fill_value)")
+                .is("form", "its values in one list"),
+            "the walk cannot tell a shift filled with the values of a column in one list, and \
+             Polars panics where it fills categories, or a list or an array of them, with that \
+             list (#889)",
+        )
+        .saying_one_of(&[
+            "unable to merge datatypes",
+            "should not fail: SchemaMismatch",
+        ]),
         walk(
             parameter("Expr.is_in(other)"),
             IS_IN,
@@ -1395,6 +1408,17 @@ fn known_carried() -> Vec<Known<Cell>> {
     ];
     let arrays = ["Array of Categorical", "Array of Enum"];
     vec![
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("column", nested)
+                .is("method", "Expr.rolling")
+                .is("read by", "to_physical"),
+            "`rolling` gathers a list or an array of categories into a list of lists or of \
+             arrays, which has no class, so the walk cannot tell what `to_physical` gives of it \
+             (#237)",
+        )
+        .saying("is not known"),
         walk(
             Pattern::new()
                 .one_of(
@@ -3254,6 +3278,18 @@ fn known_method_results() -> Vec<Known<Cell>> {
         )
     };
     vec![
+        Known::new(
+            Cell::PolarsPanicked,
+            Pattern::new()
+                .contains_one_of("parameter", ["Expr.list.set_"])
+                .is(
+                    "receiver and argument",
+                    "List of Array of Enum, List of Array of Enum",
+                ),
+            "the walk cannot tell what a set gives of a list of arrays, which has no class, and \
+             Polars' kernel of the sets takes no array and panics (#826)",
+        )
+        .saying("not implemented for dtype Array"),
         walk(
             enum_receiver()
                 .one_of(

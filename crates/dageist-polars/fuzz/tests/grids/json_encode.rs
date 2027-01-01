@@ -567,6 +567,25 @@ fn known_calls() -> Vec<Known<Kind>> {
         )
         .saying("the dtype of an argument of"),
         Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of(
+                "source",
+                [
+                    "a condition that hides Binary",
+                    "coalesce that hides Binary",
+                    "coalesce of a first Binary that hides it",
+                ],
+            ),
+            "the walk cannot tell the dtype of a condition of a `Date` and an integer literal \
+             without a dtype, so it does not refuse `json_encode` after it, and Polars panics \
+             where it writes a `Binary` it did not plan (#227)",
+        )
+        .saying_one_of(&[
+            "Writing BinaryView to JSON",
+            "cannot get ref Binary from",
+            "not implemented",
+        ]),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("source", "a set method that hides Binary")

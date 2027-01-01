@@ -98,6 +98,7 @@ mod seeds;
 mod selections;
 mod set_sorted;
 mod shapes;
+mod shared_lines;
 mod shift_contexts;
 mod shift_fill;
 mod single_value;

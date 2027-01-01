@@ -49,6 +49,7 @@ use super::list_bodies::{
     question,
 };
 use super::rolling::ExpressionContext;
+use super::shared_lines::a_string_is_no_code;
 
 /// The values that the column `l` of a table holds, of a column of the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1466,6 +1467,16 @@ fn known_of_methods() -> Vec<Known<Kind>> {
         .saying(words)
     };
     vec![
+        a_string_is_no_code(of(&["Expr.cat.to"]).is("inner dtype", "String")),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of(&["Expr.cat.to"])
+                .is("inner dtype", "Struct(x: Int64, y: String)")
+                .is("values", "nulls"),
+            "Polars casts no value of a `Struct` of nulls alone, where the rule refuses a `Struct` \
+             whatever it holds: stricter by design (#834)",
+        )
+        .saying("rule cat-to-takes-codes"),
         lost_on_nulls(),
         kept_here(),
         Known::new(

@@ -36,7 +36,7 @@ const FOLDER: &str = "crates/dageist-polars/fuzz/tests/grids";
 const WRITER: &str = "api/generator/src/reference/grids.rs";
 /// The root of the test target and the code that the grid files share. The page leaves out the
 /// grids in them, because those check the shared code.
-const SUPPORT: [&str; 3] = ["child.rs", "main.rs", "panic_support.rs"];
+const SUPPORT: [&str; 4] = ["child.rs", "main.rs", "panic_support.rs", "shared_lines.rs"];
 /// The number of times that the scope of a grid grows by the callers of its functions.
 const GROWTHS: usize = 3;
 

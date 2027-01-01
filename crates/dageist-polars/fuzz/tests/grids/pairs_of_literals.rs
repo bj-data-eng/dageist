@@ -832,7 +832,20 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("column", "Binary").one_of(
+            Pattern::new()
+                .one_of("column", ["Categorical", "Enum"])
+                .is("outer", "Expr.extend_constant(value)")
+                .is("order", "the column first"),
+            "the grid gives `extend_constant` a count of 0, so that Polars adds no value and casts \
+             none, where the tables measured a count that adds the value and recorded that Polars \
+             casts no number to a category: the count decides",
+        )
+        .saying_one_of(&["to cat is not supported", "to enum is not supported"]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", ["Binary", "Categorical", "Enum"])
+                .one_of(
                 "outer",
                 [
                     "Expr.add(other)",
@@ -842,23 +855,28 @@ fn known_beside_another_dtype() -> Vec<Known<Kind>> {
                     "Expr.fill_nan(value)",
                     "Expr.floordiv(other)",
                     "Expr.mod(other)",
+                    "Expr.mul(other)",
+                    "Expr.or_(others)",
                     "Expr.sub(other)",
+                    "Expr.truncdiv(other)",
                 ],
             ),
-            "Polars plans an unknown dtype for these calls of a `Binary` and a numeric literal \
-             without an explicit dtype that a call keeps, and refuses them only where it runs \
-             them; the walk, which follows the literal's dtype through the call, refuses them at \
-             the schema: the verdict is the same, and its stage is not",
+            "Polars plans an unknown dtype for these calls of a `Binary`, a `Categorical` or an \
+             `Enum` and a numeric literal without an explicit dtype that a call keeps, and \
+             refuses them only where it runs them; the walk, which follows the literal's dtype \
+             through the call, refuses them at the schema: the verdict is the same, and its \
+             stage is not (#227)",
         )
         .saying("tables of Polars at SchemaResolution: failed to determine supertype of"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("column", "Binary")
+                .one_of("column", ["Binary", "Categorical", "Enum"])
                 .is("outer", "Expr.shift(fill_value)"),
-            "a `Binary` and a numeric literal that a call keeps have no supertype, and the rule \
-             refuses the fill at the schema, where Polars plans the column and refuses or panics \
-             only where the shift fills a row: stricter at the schema by design",
+            "a `Binary`, a `Categorical` or an `Enum` and a numeric literal that a call keeps \
+             have no supertype, and the rule refuses the fill at the schema, where Polars plans \
+             the column and refuses or panics only where the shift fills a row: stricter at the \
+             schema by design (a Polars bug candidate, #292)",
         )
         .saying("rule shift-fill-meets-the-shifted-dtype"),
         Known::new(
@@ -977,6 +995,59 @@ fn of_another_dtype(value: &str) -> Vec<&'static str> {
     found
 }
 
+/// The conditions of a column that is no number and a number without an explicit dtype, which the
+/// walk cannot tell and on whose value Polars panics.
+fn known_panics_of_a_condition_of_unknown_dtype() -> Vec<Known<Kind>> {
+    let columns = ["a Date column", "a List column"];
+    let numbers = [INTEGERS.as_slice(), &FLOATS].concat();
+    [
+        Pattern::new()
+            .one_of("then", columns)
+            .one_of("second", as_second(numbers.clone())),
+        Pattern::new()
+            .one_of("then", numbers)
+            .one_of("second", as_second(columns.to_vec())),
+    ]
+    .into_iter()
+    .flat_map(|pattern| {
+        let mut known = vec![
+            Known::new(
+                Kind::PolarsPanicked,
+                pattern.clone(),
+                "the walk cannot tell the dtype of a condition of a `Date` or a `List` column and \
+                 a number without an explicit dtype, which Polars plans as unknown, and its \
+                 streaming engine panics where it sorts, groups by or collects the value. The \
+                 same cell gives the panic in one run and an error of Polars in another (a Polars \
+                 bug, #824)",
+            )
+            .saying_one_of(&[
+                "Unsupported in row encoding",
+                "called `Option::unwrap()` on a `None` value",
+                "should not fail: SchemaMismatch",
+            ])
+            .shared(),
+        ];
+        // Polars asserts the dtypes of keys against the plan in a debug build alone.
+        if cfg!(debug_assertions) {
+            known.push(
+                Known::new(
+                    Kind::PolarsPanicked,
+                    pattern,
+                    "a debug build of Polars asserts the dtypes of the keys of a group, a window \
+                     or a join against the plan, which the unknown dtype of this condition \
+                     breaks; a release build answers, or panics where it encodes the keys. The \
+                     same cell gives the panic in one run and an error of Polars in another \
+                     (#824)",
+                )
+                .saying("assertion failed: df.columns()")
+                .shared(),
+            );
+        }
+        known
+    })
+    .collect()
+}
+
 fn known_of_conditions() -> Vec<Known<Kind>> {
     let mut known = Vec::new();
     let is_a_literal = |value: &str| INTEGERS.contains(&value) || FLOATS.contains(&value);
@@ -1033,6 +1104,7 @@ fn known_of_conditions() -> Vec<Known<Kind>> {
             Known::new(Kind::CannotTellPolarsAllows, pattern, beside_a_null).saying("is not known"),
         );
     }
+    known.extend(known_panics_of_a_condition_of_unknown_dtype());
     let of_integers = [INTEGERS.as_slice(), &["a null"]].concat();
     for pattern in [
         Pattern::new().is("then", WIDE).one_of(

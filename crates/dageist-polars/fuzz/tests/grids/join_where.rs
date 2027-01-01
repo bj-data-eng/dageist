@@ -265,7 +265,23 @@ fn a_join_key_that_adds_an_alias_is_refused() {
                 Pattern::new(),
                 "Polars refuses the key for another reason than an alias, which the grids of the \
                  join keys hold",
-            )],
+            ), Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().one_of(
+                    "call",
+                    [
+                        "Expr.cat.ends_with",
+                        "Expr.cat.len_bytes",
+                        "Expr.cat.len_chars",
+                        "Expr.cat.slice",
+                        "Expr.cat.starts_with",
+                    ],
+                ),
+                "the key is a `cat` method of a column of integers, which the walk refuses by \
+                 `cat-method-takes-categories`, a rule whose refusals this grid does not count, \
+                 and Polars panics where it plans the join: a Polars bug candidate (#292)",
+            )
+            .saying("expected an Enum or Categorical type")],
             150,
         );
 }
@@ -2171,8 +2187,7 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             .shared()
     };
     let nested = || Pattern::new().contains_one_of("dtypes", ["Array(", "List("]);
-    let no_class =
-        || Pattern::new().contains_one_of("dtypes", ["Categorical", "Enum", "List(Struct"]);
+    let no_class = || Pattern::new().contains_one_of("dtypes", ["List(Struct"]);
     vec![
         of(
             Kind::WalkRefusesOnly,
@@ -2245,15 +2260,17 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             no_class(),
             &["the dtype of the expression before"],
-            "the walk has no class of the dtype of the column of the first table, a `Categorical`, an `Enum` or a list of structs, and cannot tell what follows it, as in \
-             a `filter`; Polars takes the comparison (#607)",
+            "the walk has no class of the dtype of the column of the first table, a list of \
+             structs, and cannot tell what follows it, as in a `filter`; Polars takes the \
+             comparison (#237)",
         ),
         of(
             Kind::CannotTellPolarsAllows,
             no_class(),
             &["the dtype of an argument of"],
-            "the walk has no class of the dtype of the column of the second table, a `Categorical`, an `Enum` or a list of structs, and cannot tell what it is compared \
-             with, as in a `filter`; Polars takes the comparison (#607)",
+            "the walk has no class of the dtype of the column of the second table, a list of \
+             structs, and cannot tell what it is compared with, as in a `filter`; Polars takes \
+             the comparison (#237)",
         ),
         of(
             Kind::CannotTellPolarsAllows,
@@ -2261,6 +2278,18 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             &["are cast field by field"],
             "the walk does not tell a comparison of `Struct`s of other fields, which Polars casts \
              field by field, as in a `filter`; Polars takes it (#607)",
+        ),
+        of(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("comparison", "!=")
+                .is("table", "every column all null")
+                .is("engine", "in memory")
+                .starts("dtypes", "unequal: Struct("),
+            &["assertion `left == right` failed"],
+            "the walk does not tell a comparison of `Struct`s of other fields, and Polars' \
+             in-memory engine panics on `!=` of them where every value is null: a Polars bug \
+             candidate (#292)",
         ),
         of(
             Kind::PolarsPanicked,

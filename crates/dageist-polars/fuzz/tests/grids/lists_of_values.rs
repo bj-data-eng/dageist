@@ -52,7 +52,8 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
+use super::shared_lines::no_value_to_cast;
 use super::two_expressions::{
     ONE_VALUE, STREAMING, counts, first_row_in_a_step_of_the_table, of_every_unit, own_receivers,
     second_of_every_unit,
@@ -847,9 +848,70 @@ pub(super) fn known_counts_of_repeat_by() -> Vec<Known<Kind>> {
     ]
 }
 
+/// The panics of the calls of a list of a literal without an explicit dtype, which the walk
+/// cannot tell.
+fn known_panics_of_a_list_of_a_literal_without_a_dtype() -> Vec<Known<Kind>> {
+    let made = |ways: &[&'static str]| Pattern::new().one_of("made by", ways.iter().copied());
+    let mut known = vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            made(&[
+                "list of the literal",
+                "repeat_by a column",
+                "repeat_by a literal",
+            ])
+            .is("method", "Expr.list.contains"),
+            "the elements of a list of a literal without an explicit dtype stay of an unknown \
+             dtype, and Polars panics where `list.contains` makes a column of it (#727)",
+        )
+        .saying("constructing a Series with data type Unknown"),
+        Known::new(
+            Kind::PolarsPanicked,
+            made(&["list of the column and the literal"]).is("method", "Expr.list.contains"),
+            "a list of a column and a literal without an explicit dtype plans another dtype than \
+             it gives, and Polars panics where `list.contains` reads the values as the dtype of \
+             the plan (#292)",
+        )
+        .saying("cannot get ref"),
+        Known::new(
+            Kind::PolarsPanicked,
+            made(&["list of the literal"]).one_of("method", ["Expr.list.diff", "Expr.list.shift"]),
+            "the change or the shift of a list of one value is a list of one null, and Polars \
+             panics where it adds a list of one row that holds a single null to a longer column \
+             (#827)",
+        )
+        .saying("called `Option::unwrap()` on a `None` value"),
+    ];
+    // A release build of Polars wraps the sum.
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                made(&["repeat_by a column", "repeat_by a literal"])
+                    .is("method", "Expr.list.sum")
+                    .is("literal", "-9223372036854775808"),
+                "the sum of the least `Int64` taken twice or more overflows, which only a debug \
+                 build of Polars stops at (#292)",
+            )
+            .saying("attempt to add with overflow"),
+        );
+    }
+    known.into_iter().map(Known::shared).collect()
+}
+
 /// What the walk and Polars say apart, each with why.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
+    known.push(
+        no_value_to_cast(Pattern::new().one_of(
+            "by",
+            [
+                "Categorical a null with an explicit dtype",
+                "null as Categorical",
+            ],
+        ))
+        .shared(),
+    );
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -863,6 +925,7 @@ fn known() -> Vec<Known<Kind>> {
     );
     known.extend(first_rows());
     known.extend(first_rows_where_the_engines_part());
+    known.extend(known_panics_of_a_list_of_a_literal_without_a_dtype());
     known.extend([
         Known::new(
             Kind::Unbuildable,
@@ -916,13 +979,6 @@ fn known() -> Vec<Known<Kind>> {
              (#228)",
         )
         .saying("casting from BinaryView to"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell what \
-             a call gives of one or whether it takes it, and does not offer it (#237)",
-        )
-        .saying("is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),

@@ -84,6 +84,7 @@ use serde_json::{Map, Value, json};
 use super::rolling::{
     ExpressionContext, Form, given, known_unbuildable, select, where_a_literal_does_not_cast,
 };
+use super::shared_lines::no_value_to_cast;
 
 /// The entries the grids hold.
 const SAMPLE: &str = "Expr.sample";
@@ -1117,6 +1118,10 @@ fn known_of_the_numeric_literals() -> Vec<Known<Kind>> {
     });
     known.extend(known_of_the_literal_counts("size"));
     known.extend(known_of_the_panics());
+    known.push(no_value_to_cast(Pattern::new().contains_one_of(
+        "size",
+        ["=null as Categorical", "=null as Enum"],
+    )));
     known
 }
 
@@ -1197,17 +1202,19 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
     ));
     known.extend(known_of_the_literal_counts("given"));
     known.extend(known_of_the_walk_counts());
-    known.extend([Known::new(
-        Kind::CannotTellPolarsAllows,
-        Pattern::new().contains_one_of("receiver", ["Categorical ", "Enum "]),
-        "the tables have no class for Categorical or Enum, so the walk does not know what \
-         a sample of one follows, where Polars accepts the call (#237)",
-    )
-    .saying_one_of(&[
-        "the dtype of the expression before `Expr.first` is not known",
-        "the dtype of the expression before `Expr.head` is not known",
-        "the dtype of the expression before `Expr.sample` is not known",
-    ])]);
+    known.push(
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.list.sample")
+                .is("receiver", "List(Categorical) a scalar")
+                .contains_one_of("given", ["n=a column"])
+                .is("engine", "in memory"),
+            "Polars' in-memory engine panics where it samples a list of categories that is one \
+             value once for each count of a column: a Polars bug candidate (#292)",
+        )
+        .saying("cannot cast List inner type: 'UInt32' to Categorical"),
+    );
     known
 }
 

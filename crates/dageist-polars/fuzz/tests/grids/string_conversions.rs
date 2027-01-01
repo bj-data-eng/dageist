@@ -69,7 +69,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, KEYS, given, known_unbuildable, select};
 
 /// What a string method makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1308,13 +1308,6 @@ fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it accepts one, and does not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()

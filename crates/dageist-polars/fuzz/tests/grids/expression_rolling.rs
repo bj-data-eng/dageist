@@ -206,23 +206,6 @@ fn an_index_of_every_dtype_of_a_rolling_expression_is_what_polars_says() {
                  column; the walk refuses a pattern, as `index_column` is the name of one column",
             )
             .saying("rule window-index-is-a-column"),
-            Known::new(
-                Kind::Unbuildable,
-                Pattern::new()
-                    .one_of(
-                        "index",
-                        [
-                            "the pattern `^i$`",
-                            "the pattern `^z$`",
-                            "the pattern `^[iv]$`",
-                            "`*`",
-                        ],
-                    )
-                    .one_of("rows", ["three", "one"]),
-                "the harness holds the cell back: its guard counts no window of an index that \
-                 names no one column, so Polars is asked of a pattern on a table of no rows alone",
-            )
-            .saying("Polars makes the windows"),
         ],
         100,
     );

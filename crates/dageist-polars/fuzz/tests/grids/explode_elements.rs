@@ -66,9 +66,9 @@
 //!   in every other context, among them the key of the frame's `sort` step, the key of
 //!   `bottom_k_by` takes the parameters of `top_k_by` and stands for it, and `arg_sort_by` follows
 //!   no expression;
-//! - a column of no class (Categorical, Enum, and a list or an array of lists, arrays or structs)
-//!   is a receiver of the grids that cross every column, where the tables have no class for it and
-//!   the walk says it cannot tell (#237);
+//! - a column of no class (a list or an array of lists, arrays or structs) is a receiver of the
+//!   grids that cross every column, where the tables have no class for it and the walk says it
+//!   cannot tell (#237);
 //! - the lists, arrays and tables the receivers do not hold, which `receivers` names.
 
 use dageist_catalog::Entry;
@@ -86,7 +86,7 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 use super::samples::known_a_sample_the_rows_decide;
 use super::value_methods::dtype_polars_gives;
 
@@ -1111,20 +1111,6 @@ fn beside_grid() -> Verdicts<Outcome> {
 /// `list.explode`, which are one native call of Polars; `arr.explode` refuses such a column.
 const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 
-/// What the walk and Polars say apart where the call is not why: a class the tables have no class
-/// of. Every line is shared, for the grids of this file use one list.
-fn known_of_the_contexts() -> Vec<Known<Kind>> {
-    [Known::new(
-        Kind::CannotTellPolarsAllows,
-        Pattern::new().one_of("receiver", NO_CLASS),
-        "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
-         call gives of one or whether it takes it, and does not offer it (#237)",
-    )
-    .saying("is not known")]
-    .map(Known::shared)
-    .into()
-}
-
 /// The lists and arrays that hold a list, an array or a struct in each row, which the tables have
 /// no class for.
 const NESTED_DEEPER: [&str; 3] = ["(List(", "(Array(", "(Struct("];
@@ -1823,8 +1809,7 @@ fn known_of_a_filter() -> Vec<Known<Kind>> {
 /// What the walk and Polars say apart over the methods of the batch, which each test names as it
 /// settles it.
 fn known_of_the_methods() -> Vec<Known<Kind>> {
-    let mut known = known_of_the_contexts();
-    known.extend(known_of_the_elements());
+    let mut known = known_of_the_elements();
     known.extend(known_of_the_counts());
     known.extend(known_of_a_claim_of_an_order());
     known.extend(known_of_a_filter());

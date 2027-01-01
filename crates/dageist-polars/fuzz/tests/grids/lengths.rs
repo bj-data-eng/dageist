@@ -73,7 +73,8 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
+use super::shared_lines::no_value_to_cast;
 use super::two_expressions::{
     SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
     second_of_every_unit,
@@ -846,23 +847,14 @@ fn contexts_grid() -> Verdicts<Outcome> {
 /// What the walk and Polars say apart, which each test names as it settles it.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
+    known.push(
+        no_value_to_cast(
+            Pattern::new().contains_one_of("value", ["a null with an explicit dtype", "null as "]),
+        )
+        .shared(),
+    );
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("operand", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one beside another expression or whether it takes it, and does \
-                 not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "a null with an explicit dtype"),
@@ -911,14 +903,6 @@ fn known() -> Vec<Known<Kind>> {
                  beside it (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("value", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one beside another expression or whether it takes it, and does \
-                 not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()

@@ -82,7 +82,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataFrame, Engine, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 use super::two_expressions::{
     SELECT_ONLY_ARGUMENTS, THE_PAIRS_CROSS_EVERY_COLUMN, of_every_unit, question as asked,
 };
@@ -615,25 +615,6 @@ const KEY_AXES: [&str; 4] = ["key", "first key", "second key", "third key"];
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     let ranking = ["Expr.bottom_k_by", "Expr.top_k_by"];
-    let mut no_class = vec![Pattern::new().contains_one_of("receiver", NO_CLASS)];
-    no_class.extend(
-        KEY_AXES
-            .iter()
-            .map(|axis| Pattern::new().contains_one_of(axis, NO_CLASS)),
-    );
-    for pattern in no_class {
-        known.push(
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                pattern,
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it as a key, and does not offer it \
-                 (#237)",
-            )
-            .saying("is not known")
-            .shared(),
-        );
-    }
     for axis in std::iter::once("k").chain(KEY_AXES) {
         known.push(
             Known::new(
@@ -654,7 +635,7 @@ fn known() -> Vec<Known<Kind>> {
                  it builds the literal, as Python's `lit` refuses it, and the walk reads no \
                  literal's value (#259)",
             )
-            .saying("conversion from")
+            .saying_one_of(&["conversion from", "to cat is not supported"])
             .shared(),
         );
     }
