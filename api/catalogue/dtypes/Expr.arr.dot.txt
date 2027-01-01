@@ -1,5 +1,5 @@
 = other | all | all
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | * | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | * | refused schema: expected Array datatype for array operation, got: {R}
 * - List(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) Array(Binary) | Array(String) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype str
 Array(*) | * - Array(*) | refused schema: arr.dot expects Array inputs, got {a}
 Array(Binary) | Array(Binary) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype binary
@@ -20,6 +20,7 @@ Array(Binary) | Array(Int32) | refused schema: failed to determine supertype of 
 Array(Binary) | Array(Int64) | refused schema: failed to determine supertype of binary and i64
 Array(Binary) | Array(Int8) | refused schema: failed to determine supertype of binary and i8
 Array(Binary) | Array(String) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype binary
+Array(Binary) | Array(Struct) | refused schema: failed to determine supertype of binary and struct[2]
 Array(Binary) | Array(Time) | refused schema: failed to determine supertype of binary and time
 Array(Binary) | Array(UInt128) | refused schema: failed to determine supertype of binary and u128
 Array(Binary) | Array(UInt16) | refused schema: failed to determine supertype of binary and u16
@@ -37,6 +38,7 @@ Array(Boolean) | Array(Decimal) | refused schema: failed to determine supertype 
 Array(Boolean) | Array(Duration) | refused schema: failed to determine supertype of bool and duration[μs]
 Array(Boolean) | Array(Enum) | refused schema: failed to determine supertype of bool and enum
 Array(Boolean) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype bool
+Array(Boolean) | Array(Struct) | refused schema: failed to determine supertype of bool and struct[2]
 Array(Boolean) | Array(Time) | refused schema: failed to determine supertype of bool and time
 Array(Categorical) | Array(Binary) | refused schema: failed to determine supertype of cat and binary
 Array(Categorical) | Array(Boolean) | refused schema: failed to determine supertype of cat and bool
@@ -56,6 +58,7 @@ Array(Categorical) | Array(Int32) | refused schema: failed to determine supertyp
 Array(Categorical) | Array(Int64) | refused schema: failed to determine supertype of cat and i64
 Array(Categorical) | Array(Int8) | refused schema: failed to determine supertype of cat and i8
 Array(Categorical) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype cat
+Array(Categorical) | Array(Struct) | refused schema: failed to determine supertype of cat and struct[2]
 Array(Categorical) | Array(Time) | refused schema: failed to determine supertype of cat and time
 Array(Categorical) | Array(UInt128) | refused schema: failed to determine supertype of cat and u128
 Array(Categorical) | Array(UInt16) | refused schema: failed to determine supertype of cat and u16
@@ -75,6 +78,7 @@ Array(Date) | Array(Int128) | refused schema: failed to determine supertype of d
 Array(Date) | Array(Int16) | refused schema: failed to determine supertype of date and i16
 Array(Date) | Array(Int64) Array(UInt32) Array(UInt64) | allowed Int64 many
 Array(Date) | Array(Int8) | refused schema: failed to determine supertype of date and i8
+Array(Date) | Array(Struct) | refused schema: failed to determine supertype of date and struct[2]
 Array(Date) | Array(Time) | refused schema: failed to determine supertype of date and time
 Array(Date) | Array(UInt128) | refused schema: failed to determine supertype of date and u128
 Array(Date) | Array(UInt16) | refused schema: failed to determine supertype of date and u16
@@ -91,6 +95,7 @@ Array(Datetime) | Array(Enum) | refused schema: failed to determine supertype of
 Array(Datetime) | Array(Int128) | refused schema: failed to determine supertype of datetime[μs] and i128
 Array(Datetime) | Array(Int16) | refused schema: failed to determine supertype of datetime[μs] and i16
 Array(Datetime) | Array(Int8) | refused schema: failed to determine supertype of datetime[μs] and i8
+Array(Datetime) | Array(Struct) | refused schema: failed to determine supertype of datetime[μs] and struct[2]
 Array(Datetime) | Array(Time) | refused schema: failed to determine supertype of datetime[μs] and time
 Array(Datetime) | Array(UInt128) | refused schema: failed to determine supertype of datetime[μs] and u128
 Array(Datetime) | Array(UInt16) | refused schema: failed to determine supertype of datetime[μs] and u16
@@ -106,6 +111,7 @@ Array(DatetimeZoned) | Array(Enum) | refused schema: failed to determine superty
 Array(DatetimeZoned) | Array(Int128) | refused schema: failed to determine supertype of datetime[μs, UTC] and i128
 Array(DatetimeZoned) | Array(Int16) | refused schema: failed to determine supertype of datetime[μs, UTC] and i16
 Array(DatetimeZoned) | Array(Int8) | refused schema: failed to determine supertype of datetime[μs, UTC] and i8
+Array(DatetimeZoned) | Array(Struct) | refused schema: failed to determine supertype of datetime[μs, UTC] and struct[2]
 Array(DatetimeZoned) | Array(Time) | refused schema: failed to determine supertype of datetime[μs, UTC] and time
 Array(DatetimeZoned) | Array(UInt128) | refused schema: failed to determine supertype of datetime[μs, UTC] and u128
 Array(DatetimeZoned) | Array(UInt16) | refused schema: failed to determine supertype of datetime[μs, UTC] and u16
@@ -121,6 +127,7 @@ Array(Decimal) | Array(Duration) | refused schema: failed to determine supertype
 Array(Decimal) | Array(Enum) | refused schema: failed to determine supertype of decimal[10,2] and enum
 Array(Decimal) | Array(Int64) Array(Int32) Array(Int128) Array(UInt32) Array(UInt64) Array(UInt128) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype decimal[38,2]
 Array(Decimal) | Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype decimal[10,2]
+Array(Decimal) | Array(Struct) | refused schema: failed to determine supertype of decimal[10,2] and struct[2]
 Array(Decimal) | Array(Time) | refused schema: failed to determine supertype of decimal[10,2] and time
 Array(Duration) Array(Null) | Array(Date) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype date
 Array(Duration) | Array(Binary) | refused schema: failed to determine supertype of duration[μs] and binary
@@ -133,6 +140,7 @@ Array(Duration) | Array(Int128) | refused schema: failed to determine supertype 
 Array(Duration) | Array(Int16) | refused schema: failed to determine supertype of duration[μs] and i16
 Array(Duration) | Array(Int8) | refused schema: failed to determine supertype of duration[μs] and i8
 Array(Duration) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype duration[μs]
+Array(Duration) | Array(Struct) | refused schema: failed to determine supertype of duration[μs] and struct[2]
 Array(Duration) | Array(Time) | refused schema: failed to determine supertype of duration[μs] and time
 Array(Duration) | Array(UInt128) | refused schema: failed to determine supertype of duration[μs] and u128
 Array(Duration) | Array(UInt16) | refused schema: failed to determine supertype of duration[μs] and u16
@@ -155,6 +163,7 @@ Array(Enum) | Array(Int32) | refused schema: failed to determine supertype of en
 Array(Enum) | Array(Int64) | refused schema: failed to determine supertype of enum and i64
 Array(Enum) | Array(Int8) | refused schema: failed to determine supertype of enum and i8
 Array(Enum) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype enum
+Array(Enum) | Array(Struct) | refused schema: failed to determine supertype of enum and struct[2]
 Array(Enum) | Array(Time) | refused schema: failed to determine supertype of enum and time
 Array(Enum) | Array(UInt128) | refused schema: failed to determine supertype of enum and u128
 Array(Enum) | Array(UInt16) | refused schema: failed to determine supertype of enum and u16
@@ -176,6 +185,7 @@ Array(Float64) | Array(Binary) | refused schema: failed to determine supertype o
 Array(Float64) | Array(Categorical) | refused schema: failed to determine supertype of f64 and cat
 Array(Float64) | Array(Enum) | refused schema: failed to determine supertype of f64 and enum
 Array(Float64) | Array(Int*) Array(UInt*) Array(Float*) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) Array(Decimal) | allowed Float64 many
+Array(Int*) Array(UInt*) Array(Float*) Array(Null) | Array(Struct) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype struct[2]
 Array(Int128) | Array(Binary) | refused schema: failed to determine supertype of i128 and binary
 Array(Int128) | Array(Categorical) | refused schema: failed to determine supertype of i128 and cat
 Array(Int128) | Array(Date) | refused schema: failed to determine supertype of i128 and date
@@ -229,6 +239,18 @@ Array(Null) | Array(Time) | refused schema: arr.dot does not support input dtype
 Array(String) Array(Null) | Array(Binary) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype binary
 Array(String) | * - List(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal Array(String) Array(Binary) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype str
 Array(String) | Array(String) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype str
+Array(Struct) | Array(Binary) | refused schema: failed to determine supertype of struct[2] and binary
+Array(Struct) | Array(Boolean) | refused schema: failed to determine supertype of struct[2] and bool
+Array(Struct) | Array(Categorical) | refused schema: failed to determine supertype of struct[2] and cat
+Array(Struct) | Array(Date) | refused schema: failed to determine supertype of struct[2] and date
+Array(Struct) | Array(Datetime) | refused schema: failed to determine supertype of struct[2] and datetime[μs]
+Array(Struct) | Array(DatetimeZoned) | refused schema: failed to determine supertype of struct[2] and datetime[μs, UTC]
+Array(Struct) | Array(Decimal) | refused schema: failed to determine supertype of struct[2] and decimal[10,2]
+Array(Struct) | Array(Duration) | refused schema: failed to determine supertype of struct[2] and duration[μs]
+Array(Struct) | Array(Enum) | refused schema: failed to determine supertype of struct[2] and enum
+Array(Struct) | Array(Int*) Array(UInt*) Array(Float*) Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype struct[2]
+Array(Struct) | Array(Struct) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype struct[2]
+Array(Struct) | Array(Time) | refused schema: failed to determine supertype of struct[2] and time
 Array(Time) | Array(Binary) | refused schema: failed to determine supertype of time and binary
 Array(Time) | Array(Boolean) | refused schema: failed to determine supertype of time and bool
 Array(Time) | Array(Categorical) | refused schema: failed to determine supertype of time and cat
@@ -243,6 +265,7 @@ Array(Time) | Array(Int16) | refused schema: failed to determine supertype of ti
 Array(Time) | Array(Int64) Array(Int32) | allowed Int64 many
 Array(Time) | Array(Int8) | refused schema: failed to determine supertype of time and i8
 Array(Time) | Array(Null) | refused schema: arr.dot does not support input dtypes {r} and {a} with supertype time
+Array(Time) | Array(Struct) | refused schema: failed to determine supertype of time and struct[2]
 Array(Time) | Array(Time) | refused schema: arr.dot does not support input dtypes {r} and {r} with supertype time
 Array(Time) | Array(UInt128) | refused schema: failed to determine supertype of time and u128
 Array(Time) | Array(UInt16) | refused schema: failed to determine supertype of time and u16
@@ -303,4 +326,5 @@ List(Datetime) | * | refused schema: expected Array datatype for array operation
 List(DatetimeZoned) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | * | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | * | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | * | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | * | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

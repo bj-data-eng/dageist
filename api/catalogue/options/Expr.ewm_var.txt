@@ -107,6 +107,18 @@ Array(String) | bias=false, ignore_nulls=false | refused rows: cannot cast Array
 Array(String) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
 Array(String) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
 Array(String) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Array(Struct) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+Array(Struct) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 Binary | adjust=false, bias=false | refused rows: casting from BinaryView to Float64 not supported
 Binary | adjust=false, bias=true | refused rows: casting from BinaryView to Float64 not supported
 Binary | adjust=false, ignore_nulls=false | refused rows: casting from BinaryView to Float64 not supported
@@ -275,6 +287,18 @@ List(String) | bias=false, ignore_nulls=false | refused rows: cannot cast List t
 List(String) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
 List(String) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
 List(String) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+List(Struct) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
+List(Struct) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Float64')
 String Date Time Datetime DatetimeZoned Null | adjust=false, bias=false | refused rows: the schema says {R} and the rows give Float64
 String Date Time Datetime DatetimeZoned Null | adjust=false, bias=true | refused rows: the schema says {R} and the rows give Float64
 String Date Time Datetime DatetimeZoned Null | adjust=false, ignore_nulls=false | refused rows: the schema says {R} and the rows give Float64

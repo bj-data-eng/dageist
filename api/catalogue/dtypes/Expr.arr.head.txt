@@ -1,5 +1,5 @@
 = - | all | -
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | - | refused schema: expected Array datatype for array operation, got: {R}
 Array(Binary) | - | allowed List(Binary) many
 Array(Boolean) | - | allowed List(Boolean) many
 Array(Categorical) | - | allowed List(Categorical) many
@@ -19,6 +19,7 @@ Array(Int64) | - | allowed List(Int64) many
 Array(Int8) | - | allowed List(Int8) many
 Array(Null) | - | allowed List(Null) many
 Array(String) | - | allowed List(String) many
+Array(Struct) | - | allowed List(Struct(x: Int64, y: String)) many
 Array(Time) | - | allowed List(Time) many
 Array(UInt128) | - | allowed List(UInt128) many
 Array(UInt16) | - | allowed List(UInt16) many
@@ -33,9 +34,10 @@ List(Datetime) | - | refused schema: expected Array datatype for array operation
 List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | - | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | - | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
 = n | all | all
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | * | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | * | refused schema: expected Array datatype for array operation, got: {R}
 Array(*) | Array(Binary) | refused rows: cannot cast Array type (inner: 'Binary', to: 'Int64')
 Array(*) | Array(Boolean) | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Int64')
 Array(*) | Array(Categorical) | refused rows: cannot cast Array type (inner: 'Categorical', to: 'Int64')
@@ -55,6 +57,7 @@ Array(*) | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', 
 Array(*) | Array(Int8) | refused rows: cannot cast Array type (inner: 'Int8', to: 'Int64')
 Array(*) | Array(Null) | refused rows: cannot cast Array type (inner: 'Null', to: 'Int64')
 Array(*) | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'Int64')
+Array(*) | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Int64')
 Array(*) | Array(Time) | refused rows: cannot cast Array type (inner: 'Time', to: 'Int64')
 Array(*) | Array(UInt128) | refused rows: cannot cast Array type (inner: 'UInt128', to: 'Int64')
 Array(*) | Array(UInt16) | refused rows: cannot cast Array type (inner: 'UInt16', to: 'Int64')
@@ -82,6 +85,7 @@ Array(*) | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to
 Array(*) | List(Int8) | refused rows: cannot cast List type (inner: 'Int8', to: 'Int64')
 Array(*) | List(Null) | refused rows: cannot cast List type (inner: 'Null', to: 'Int64')
 Array(*) | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'Int64')
+Array(*) | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'Int64')
 Array(*) | List(Time) | refused rows: cannot cast List type (inner: 'Time', to: 'Int64')
 Array(*) | List(UInt128) | refused rows: cannot cast List type (inner: 'UInt128', to: 'Int64')
 Array(*) | List(UInt16) | refused rows: cannot cast List type (inner: 'UInt16', to: 'Int64')
@@ -124,6 +128,7 @@ Array(Null) | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed
 Array(Null) | Null | allowed List({A}) many
 Array(String) | * - List(*) Array(*) String Binary Categorical Enum Struct | allowed List(String) many
 Array(String) | String | allowed List({A}) many
+Array(Struct) | * - List(*) Array(*) Binary Categorical Enum Struct | allowed List(Struct(x: Int64, y: String)) many
 Array(Time) | * - List(*) Array(*) Binary Categorical Enum Time Struct | allowed List(Time) many
 Array(Time) | Time | allowed List({A}) many
 Array(UInt128) | * - List(*) Array(*) UInt128 Binary Categorical Enum Struct | allowed List(UInt128) many
@@ -144,4 +149,5 @@ List(Datetime) | * | refused schema: expected Array datatype for array operation
 List(DatetimeZoned) | * | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | * | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | * | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | * | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | * | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

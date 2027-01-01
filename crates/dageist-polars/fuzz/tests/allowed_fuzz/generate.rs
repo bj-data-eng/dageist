@@ -1022,8 +1022,10 @@ const ABSENT_NAMES: [&str; 6] = ["nope", "zz", "missing", "X", "x ", "field_9"];
 /// The dtype of a field that a struct column of a campaign is drawn with: the scalars, the common
 /// ones more often.
 fn draw_scalar(draw: &mut Draw<'_>) -> Inner {
+    // A struct field is a struct of fields of its own, which [`draw_fieldset`] draws.
     let weighted: Vec<(usize, Inner)> = Inner::ALL
         .into_iter()
+        .filter(|inner| *inner != Inner::Struct)
         .map(|inner| {
             let weight = match inner {
                 Inner::Int64 | Inner::String => 4,

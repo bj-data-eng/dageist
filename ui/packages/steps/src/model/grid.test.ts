@@ -41,16 +41,16 @@ describe('the context positions the engine was asked about', () => {
   it('are every context, and for each of them the root of an expression, each dtype in three result lengths, and each state of a condition', () => {
     // Nine positions of a step, alone and with each of four positions inside an expression.
     expect(grid.contexts).toHaveLength(45);
-    // The root of an expression; seventy-six classes of dtypes, each as a scalar, as one value per
+    // The root of an expression; seventy-eight classes of dtypes, each as a scalar, as one value per
     // row and as a count; four states of a condition.
-    expect(grid.afters).toHaveLength(1 + 76 * 3 + 4);
-    expect(found.cells).toBe(45 * 233);
-    // The classes are the 27 the tables hold lines for, and the lists and arrays of each of 23 scalar
-    // dtypes besides, which the view reads by the names the engine writes them with.
+    expect(grid.afters).toHaveLength(1 + 78 * 3 + 4);
+    expect(found.cells).toBe(45 * 239);
+    // The classes are the 26 that are no list and no array, and a list and an array of each of 25
+    // scalar dtypes and of `Struct`, which the view reads by the names the engine writes them with.
     const classes = new Set(
       grid.afters.flatMap((after) => (after.kind === 'value' ? [after.dtype] : [])),
     );
-    expect(classes.size).toBe(76);
+    expect(classes.size).toBe(78);
     for (const name of [
       'List(Int64)',
       'List(Float64)',
@@ -183,7 +183,7 @@ describe('the root literals of an expression', () => {
 
 describe('the grid, run through the functions the components call', () => {
   it('runs every cell of the grid', () => {
-    expect(found.cells).toBe(45 * 233);
+    expect(found.cells).toBe(45 * 239);
   });
 
   it('finds the gaps that are declared, and no gap that is not declared', () => {

@@ -8,7 +8,7 @@ The first table gives the number of grids in each file. The second lists each gr
 
 In the column **Worker**, "Yes" means that the engine worker also judges the cells when a run sets `DAGEIST_GRID_WORKER`. "No" means that the tally says `worker parity: not wired into this grid` when a run sets the variable. "Partly" means that the file has grids of the two kinds.
 
-The folder has 106 grid files with 659 grids. The engine worker judges the cells of 593 of them.
+The folder has 107 grid files with 667 grids. The engine worker judges the cells of 601 of them.
 
 ## Grid files
 
@@ -106,6 +106,7 @@ The folder has 106 grid files with 659 grids. The engine worker judges the cells
 | [`struct_clip.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_clip.rs) | 2 | Yes | The grid of this file asks about `clip` with a numeric literal and a `Struct` column. Each is the receiver once, with the other as its bound. Every other column stands beside them. |
 | [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | 1 | Yes | The grid of this file asks about a column filled with a value, as a key of a group by. The key is a `Struct` filled with a numeric value, a string, a Boolean or a null, and every other column beside it. |
 | [`struct_index.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_index.rs) | 2 | Yes | The grids of this file hold `Expr.struct.__getitem__` to Polars: a field of a `Struct` by its index. They check that the walk and Polars both allow or both refuse the step of each cell, and compare the names and dtypes that the walk gives with those that Polars resolves. |
+| [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | 8 | Yes | The grids of this file hold to Polars what the walk says of a `List` and an `Array` of `Struct`: the calls after one and the calls given one, the class and the fields that the walk gives after each, and the casts of one. They check that the walk and Polars both allow or both refuse the step of each cell, and, where both allow it, that the dtype that the walk gives, in full with the names and the dtypes of the fields, is the one Polars resolves and gives with the rows. |
 | [`struct_null.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_null.rs) | 3 | Yes | The grids of this file hold to Polars what the walk says of arithmetic between a `Struct` and a null. Polars plans the `Struct` for such a step and applies the operator field by field, each field beside a null of the field's dtype. Where that gives a field of another dtype, such as a `Duration` of `-` of two `Date`s, or a `Decimal` of precision 38, the rows are not what the schema says, which a refusal of Polars stands for here. Polars panics on an `Array` of `Null`. |
 | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | 4 | No | The grids of this file ask whether a window refuses a value that a method took of a scalar, as Polars refuses it. They ask this for every parameter of the catalogue that takes an expression. |
 | [`timezone.rs`](../../crates/dageist-polars/fuzz/tests/grids/timezone.rs) | 6 | No | The grids of this file ask about the strings that name a time zone. The time-zone parser of the pinned Polars release is the oracle for their spelling, for refusals and for the bypass `POLARS_IGNORE_TIMEZONE_PARSE_ERROR`. |
@@ -705,6 +706,14 @@ The folder has 106 grid files with 659 grids. The engine worker judges the cells
 | `struct-fill-key` | [`struct_fill_key.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_fill_key.rs) | Yes |
 | `struct-index-at-the-ends` | [`struct_index.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_index.rs) | Yes |
 | `struct-index-of-every-dtype` | [`struct_index.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_index.rs) | Yes |
+| `struct-lists-arguments` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-array-cuts` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-casts` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-elements` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-frame-shift` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-functions` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-functions-of-three` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
+| `struct-lists-methods` | [`struct_lists.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_lists.rs) | Yes |
 | `struct-null` | [`struct_null.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_null.rs) | Yes |
 | `struct-null-of-a-call` | [`struct_null.rs`](../../crates/dageist-polars/fuzz/tests/grids/struct_null.rs) | Yes |
 | `taken-scalar-parameters` | [`taken.rs`](../../crates/dageist-polars/fuzz/tests/grids/taken.rs) | No |

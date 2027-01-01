@@ -9,6 +9,7 @@ Array(Binary) | List(Enum) | refused schema: failed to determine supertype of en
 Array(Binary) | List(Float64) | refused schema: failed to determine supertype of f64 and binary
 Array(Binary) | List(Int64) | refused schema: failed to determine supertype of i64 and binary
 Array(Binary) | List(String) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[binary], right: list[binary])
+Array(Binary) | List(Struct) | refused schema: failed to determine supertype of struct[2] and binary
 Array(Binary) | String | refused rows: cannot cast Array type (inner: 'Binary', to: 'String')
 Array(Boolean) | Int* UInt* Float* Boolean Null Array(Boolean) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Boolean) | List(Binary) | refused schema: failed to determine supertype of binary and bool
@@ -16,6 +17,7 @@ Array(Boolean) | List(Categorical) | refused schema: failed to determine superty
 Array(Boolean) | List(Date) | refused schema: failed to determine supertype of date and bool
 Array(Boolean) | List(Datetime) | refused schema: failed to determine supertype of datetime[μs] and bool
 Array(Boolean) | List(Enum) | refused schema: failed to determine supertype of enum and bool
+Array(Boolean) | List(Struct) | refused schema: failed to determine supertype of struct[2] and bool
 Array(Boolean) | String | refused rows: cannot cast Array type (inner: 'Boolean', to: 'String')
 Array(Categorical) | Categorical Null Array(Categorical) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Categorical) | List(Binary) | refused schema: failed to determine supertype of binary and cat
@@ -25,12 +27,14 @@ Array(Categorical) | List(Datetime) | refused schema: failed to determine supert
 Array(Categorical) | List(Enum) | refused schema: failed to determine supertype of enum and cat
 Array(Categorical) | List(Float64) | refused schema: failed to determine supertype of f64 and cat
 Array(Categorical) | List(Int64) | refused schema: failed to determine supertype of i64 and cat
+Array(Categorical) | List(Struct) | refused schema: failed to determine supertype of struct[2] and cat
 Array(Categorical) | String | refused rows: cannot cast Array type (inner: 'Categorical', to: 'String')
 Array(Date) | Float* Int32 Int64 UInt32 UInt64 Duration Null Array(Date) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Date) | List(Binary) | refused schema: failed to determine supertype of binary and date
 Array(Date) | List(Boolean) | refused schema: failed to determine supertype of bool and date
 Array(Date) | List(Categorical) | refused schema: failed to determine supertype of cat and date
 Array(Date) | List(Enum) | refused schema: failed to determine supertype of enum and date
+Array(Date) | List(Struct) | refused schema: failed to determine supertype of struct[2] and date
 Array(Date) | String | refused rows: cannot cast Array type (inner: 'Date', to: 'String')
 Array(Datetime) | Float* Int32 Int64 UInt32 UInt64 Duration Null Array(Date) Array(Datetime) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Datetime) | List(Binary) | refused schema: failed to determine supertype of binary and datetime[μs]
@@ -38,6 +42,7 @@ Array(Datetime) | List(Boolean) | refused schema: failed to determine supertype 
 Array(Datetime) | List(Categorical) | refused schema: failed to determine supertype of cat and datetime[μs]
 Array(Datetime) | List(Date) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[datetime[μs]], right: list[datetime[μs]])
 Array(Datetime) | List(Enum) | refused schema: failed to determine supertype of enum and datetime[μs]
+Array(Datetime) | List(Struct) | refused schema: failed to determine supertype of struct[2] and datetime[μs]
 Array(Datetime) | String | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'String')
 Array(Enum) | Enum Null Array(Enum) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Enum) | List(Binary) | refused schema: failed to determine supertype of binary and enum
@@ -47,6 +52,7 @@ Array(Enum) | List(Date) | refused schema: failed to determine supertype of date
 Array(Enum) | List(Datetime) | refused schema: failed to determine supertype of datetime[μs] and enum
 Array(Enum) | List(Float64) | refused schema: failed to determine supertype of f64 and enum
 Array(Enum) | List(Int64) | refused schema: failed to determine supertype of i64 and enum
+Array(Enum) | List(Struct) | refused schema: failed to determine supertype of struct[2] and enum
 Array(Enum) | String | refused rows: cannot cast Array type (inner: 'Enum([...])', to: 'String')
 Array(Float64) | Int* UInt* Float* Boolean Duration Null Struct Array(Int64) Decimal Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Float64) | List(Binary) | refused schema: failed to determine supertype of binary and f64
@@ -54,6 +60,7 @@ Array(Float64) | List(Categorical) | refused schema: failed to determine superty
 Array(Float64) | List(Enum) | refused schema: failed to determine supertype of enum and f64
 Array(Float64) | List(Int64) List(Boolean) List(Date) List(Datetime) | refused rows: `bitxor` operation not supported for dtype `list[f64]`
 Array(Float64) | String | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
+Array(Int64) Array(Float64) | Array(Struct) | refused rows: must specify one field in the struct
 Array(Int64) | Int* UInt* Float* Boolean Duration Null Struct Array(Int64) Decimal Array(Boolean) Array(Date) Array(Datetime) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Array(Int64) | List(Binary) | refused schema: failed to determine supertype of binary and i64
 Array(Int64) | List(Boolean) List(Date) List(Datetime) | refused rows: `bitxor` operation not supported for dtype `list[i64]`
@@ -61,8 +68,19 @@ Array(Int64) | List(Categorical) | refused schema: failed to determine supertype
 Array(Int64) | List(Enum) | refused schema: failed to determine supertype of enum and i64
 Array(Int64) | String | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 Array(String) | * - List(*) String Date Time Datetime DatetimeZoned Array(Binary) | refused rows: `bitxor` operation not supported for dtype `{r}`
-Array(String) | List(Int64) List(String) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
+Array(String) | List(Int64) List(String) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
 Array(String) | String | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(Struct) | Array(Int64) Array(Float64) | refused rows: must specify one field in the struct
+Array(Struct) | Int* UInt* Float* Null Struct Array(Struct) | refused rows: `bitxor` operation not supported for dtype `{r}`
+Array(Struct) | List(Binary) | refused schema: failed to determine supertype of binary and struct[2]
+Array(Struct) | List(Boolean) | refused schema: failed to determine supertype of bool and struct[2]
+Array(Struct) | List(Categorical) | refused schema: failed to determine supertype of cat and struct[2]
+Array(Struct) | List(Date) | refused schema: failed to determine supertype of date and struct[2]
+Array(Struct) | List(Datetime) | refused schema: failed to determine supertype of datetime[μs] and struct[2]
+Array(Struct) | List(Enum) | refused schema: failed to determine supertype of enum and struct[2]
+Array(Struct) | List(Int64) List(Float64) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[struct[2]], right: list[struct[2]])
+Array(Struct) | String | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
+Binary Categorical Enum Boolean Duration Decimal | List(Struct) Array(Struct) | refused schema: failed to determine supertype of struct[2] and {r}
 Binary Categorical Enum Duration Struct Decimal | List(Boolean) Array(Boolean) | refused schema: failed to determine supertype of bool and {r}
 Binary | Int* UInt* Float* Categorical Enum Boolean Duration Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
 Binary | List(Float64) Array(Float64) | refused schema: failed to determine supertype of f64 and binary
@@ -98,8 +116,8 @@ Enum | List(Int64) Array(Int64) | refused schema: failed to determine supertype 
 Enum | String Enum Null List(String) List(Enum) Array(String) Array(Enum) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Float16 Float32 | Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | refused rows: `bitxor` operation not supported for dtype `f64`
 Float16 | Int16 UInt16 | refused rows: `bitxor` operation not supported for dtype `f32`
-Float16 | Int8 UInt8 Float16 String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `bitxor` operation not supported for dtype `{r}`
-Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `bitxor` operation not supported for dtype `{r}`
+Float16 | Int8 UInt8 Float16 String Null List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) List(Struct) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | refused rows: `bitxor` operation not supported for dtype `{r}`
+Float32 | * - Int32 Int64 Int128 UInt32 UInt64 UInt128 Float64 Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct Decimal List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Float64 | * - Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Struct List(Binary) List(Categorical) List(Enum) Array(Binary) Array(Categorical) Array(Enum) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Int* UInt* Float* Binary Categorical Boolean Duration Struct Decimal | List(Enum) Array(Enum) | refused schema: failed to determine supertype of enum and {r}
 Int* UInt* Float* Binary Enum Boolean Duration Struct Decimal | List(Categorical) Array(Categorical) | refused schema: failed to determine supertype of cat and {r}
@@ -115,14 +133,14 @@ Int16 | Int32 Int64 Int128 | allowed {A} many
 Int16 | Int8 Int16 UInt8 Null | allowed {R} many
 Int32 Int64 Int128 UInt32 UInt64 UInt128 Decimal | Float16 Float32 | refused rows: `bitxor` operation not supported for dtype `f64`
 Int32 Int64 Int128 UInt32 UInt64 UInt128 | Decimal | refused rows: `bitxor` operation not supported for dtype `decimal[38,2]`
-Int32 Int64 UInt32 UInt64 | String List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot unpack series of type `{a}` into `{r}`
+Int32 Int64 UInt32 UInt64 | String List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Date) List(Datetime) List(Struct) Array(Float64) Array(String) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | refused rows: cannot unpack series of type `{a}` into `{r}`
 Int32 | Int64 Int128 | allowed {A} many
 Int32 | Int8 Int16 Int32 UInt8 UInt16 Null | allowed {R} many
 Int64 UInt128 | Int128 | allowed {A} many
 Int64 | Int8 Int16 Int32 Int64 UInt8 UInt16 UInt32 Null | allowed {R} many
 Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Enum Boolean Struct Decimal | List(Date) Array(Date) | refused schema: failed to determine supertype of date and {r}
 Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Enum Boolean Struct Decimal | List(Datetime) Array(Datetime) | refused schema: failed to determine supertype of datetime[μs] and {r}
-Int8 Int16 Int128 UInt8 UInt16 UInt128 | String List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) Array(Float64) Array(String) Array(Boolean) | refused rows: cannot unpack series of type `{a}` into `{r}`
+Int8 Int16 Int128 UInt8 UInt16 UInt128 | String List(Int64) List(String) Array(Int64) List(Float64) List(Boolean) List(Struct) Array(Float64) Array(String) Array(Boolean) Array(Struct) | refused rows: cannot unpack series of type `{a}` into `{r}`
 Int8 Int16 Int32 Int64 | UInt64 UInt128 | allowed Int128 many
 Int8 Int16 Int32 | UInt32 | allowed Int64 many
 Int8 Int16 UInt8 UInt16 Float16 Null | Float32 | refused rows: `bitxor` operation not supported for dtype `{a}`
@@ -139,10 +157,11 @@ List(Binary) Array(Binary) | Array(Datetime) | refused schema: failed to determi
 List(Binary) Array(Binary) | Array(Enum) | refused schema: failed to determine supertype of binary and enum
 List(Binary) Array(Binary) | Array(Float64) | refused schema: failed to determine supertype of binary and f64
 List(Binary) Array(Binary) | Array(Int64) | refused schema: failed to determine supertype of binary and i64
+List(Binary) Array(Binary) | Array(Struct) | refused schema: failed to determine supertype of binary and struct[2]
 List(Binary) Array(Binary) | Int* UInt* Float* Categorical Enum Boolean Duration Struct Decimal | refused schema: failed to determine supertype of binary and {a}
 List(Binary) | Binary | refused rows: `bitxor` operation not supported for dtype `{r}`
 List(Binary) | List(Binary) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Binary) | List(Int64) List(String) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Binary) | List(Int64) List(String) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Binary) | Null Array(String) Array(Binary) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
 List(Binary) | String | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
 List(Boolean) Array(Boolean) | Array(Binary) | refused schema: failed to determine supertype of bool and binary
@@ -150,6 +169,7 @@ List(Boolean) Array(Boolean) | Array(Categorical) | refused schema: failed to de
 List(Boolean) Array(Boolean) | Array(Date) | refused schema: failed to determine supertype of bool and date
 List(Boolean) Array(Boolean) | Array(Datetime) | refused schema: failed to determine supertype of bool and datetime[μs]
 List(Boolean) Array(Boolean) | Array(Enum) | refused schema: failed to determine supertype of bool and enum
+List(Boolean) Array(Boolean) | Array(Struct) | refused schema: failed to determine supertype of bool and struct[2]
 List(Boolean) Array(Boolean) | Binary Categorical Enum Duration Struct Decimal | refused schema: failed to determine supertype of bool and {a}
 List(Boolean) List(Date) List(Datetime) | Array(Int64) | refused rows: `bitxor` operation not supported for dtype `list[i64]`
 List(Boolean) | Int* UInt* Float* Boolean Null List(Boolean) Array(Boolean) | refused rows: `bitxor` operation not supported for dtype `{r}`
@@ -161,30 +181,33 @@ List(Categorical) Array(Categorical) | Array(Datetime) | refused schema: failed 
 List(Categorical) Array(Categorical) | Array(Enum) | refused schema: failed to determine supertype of cat and enum
 List(Categorical) Array(Categorical) | Array(Float64) | refused schema: failed to determine supertype of cat and f64
 List(Categorical) Array(Categorical) | Array(Int64) | refused schema: failed to determine supertype of cat and i64
+List(Categorical) Array(Categorical) | Array(Struct) | refused schema: failed to determine supertype of cat and struct[2]
 List(Categorical) Array(Categorical) | Int* UInt* Float* Binary Enum Boolean Duration Struct Decimal | refused schema: failed to determine supertype of cat and {a}
 List(Categorical) | Categorical | refused rows: `bitxor` operation not supported for dtype `{r}`
 List(Categorical) | List(Categorical) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Categorical) | List(Int64) List(String) List(Float64) List(Binary) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Categorical) | List(Int64) List(String) List(Float64) List(Binary) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Categorical) | Null Array(Categorical) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
 List(Categorical) | String | refused rows: cannot cast List type (inner: 'Categorical', to: 'String')
 List(Date) Array(Date) | Array(Binary) | refused schema: failed to determine supertype of date and binary
 List(Date) Array(Date) | Array(Boolean) | refused schema: failed to determine supertype of date and bool
 List(Date) Array(Date) | Array(Categorical) | refused schema: failed to determine supertype of date and cat
 List(Date) Array(Date) | Array(Enum) | refused schema: failed to determine supertype of date and enum
+List(Date) Array(Date) | Array(Struct) | refused schema: failed to determine supertype of date and struct[2]
 List(Date) Array(Date) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Enum Boolean Struct Decimal | refused schema: failed to determine supertype of date and {a}
 List(Date) List(Datetime) | Float* Int32 Int64 UInt32 UInt64 Duration | refused rows: `bitxor` operation not supported for dtype `{r}`
 List(Date) | Array(Datetime) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[datetime[μs]], right: list[datetime[μs]])
 List(Date) | List(Date) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Date) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Date) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Datetime) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Date) | Null Array(Date) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
 List(Date) | String | refused rows: cannot cast List type (inner: 'Date', to: 'String')
 List(Datetime) Array(Datetime) | Array(Binary) | refused schema: failed to determine supertype of datetime[μs] and binary
 List(Datetime) Array(Datetime) | Array(Boolean) | refused schema: failed to determine supertype of datetime[μs] and bool
 List(Datetime) Array(Datetime) | Array(Categorical) | refused schema: failed to determine supertype of datetime[μs] and cat
 List(Datetime) Array(Datetime) | Array(Enum) | refused schema: failed to determine supertype of datetime[μs] and enum
+List(Datetime) Array(Datetime) | Array(Struct) | refused schema: failed to determine supertype of datetime[μs] and struct[2]
 List(Datetime) Array(Datetime) | Int8 Int16 Int128 UInt8 UInt16 UInt128 Binary Categorical Enum Boolean Struct Decimal | refused schema: failed to determine supertype of datetime[μs] and {a}
 List(Datetime) | List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Datetime) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Datetime) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Datetime) | Null Array(Date) Array(Datetime) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
 List(Datetime) | String | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'String')
 List(Enum) Array(Enum) | Array(Binary) | refused schema: failed to determine supertype of enum and binary
@@ -194,10 +217,11 @@ List(Enum) Array(Enum) | Array(Date) | refused schema: failed to determine super
 List(Enum) Array(Enum) | Array(Datetime) | refused schema: failed to determine supertype of enum and datetime[μs]
 List(Enum) Array(Enum) | Array(Float64) | refused schema: failed to determine supertype of enum and f64
 List(Enum) Array(Enum) | Array(Int64) | refused schema: failed to determine supertype of enum and i64
+List(Enum) Array(Enum) | Array(Struct) | refused schema: failed to determine supertype of enum and struct[2]
 List(Enum) Array(Enum) | Int* UInt* Float* Binary Categorical Boolean Duration Struct Decimal | refused schema: failed to determine supertype of enum and {a}
 List(Enum) | Enum | refused rows: `bitxor` operation not supported for dtype `{r}`
 List(Enum) | List(Enum) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(Enum) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Boolean) List(Date) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Enum) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(Enum) | Null Array(Enum) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
 List(Enum) | String | refused rows: cannot cast List type (inner: 'Enum([...])', to: 'String')
 List(Float64) Array(Float64) | Array(Binary) | refused schema: failed to determine supertype of f64 and binary
@@ -211,16 +235,29 @@ List(Int64) Array(Int64) | Array(Categorical) | refused schema: failed to determ
 List(Int64) Array(Int64) | Array(Enum) | refused schema: failed to determine supertype of i64 and enum
 List(Int64) Array(Int64) | Binary Categorical Enum | refused schema: failed to determine supertype of i64 and {a}
 List(Int64) List(Boolean) List(Date) List(Datetime) | Array(Float64) | refused rows: `bitxor` operation not supported for dtype `list[f64]`
-List(Int64) List(Float64) List(Boolean) | List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
-List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | Array(String) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
+List(Int64) List(Float64) List(Boolean) | List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Int64) List(Float64) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | Array(String) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
+List(Int64) List(Float64) | Array(Struct) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[struct[2]], right: list[struct[2]])
 List(Int64) | Int* UInt* Float* Boolean Duration Null List(Int64) Struct Array(Int64) Decimal List(Boolean) Array(Boolean) Array(Date) Array(Datetime) | refused rows: `bitxor` operation not supported for dtype `{r}`
 List(Int64) | String | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 List(String) | * - List(*) Array(*) String Date Time Datetime DatetimeZoned Null | refused rows: `bitxor` operation not supported for dtype `{r}`
 List(String) | Array(Binary) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[binary], right: list[binary])
-List(String) | List(Int64) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(String) | List(Int64) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
 List(String) | List(String) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
-List(String) | Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
+List(String) | Null Array(Int64) Array(Float64) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
 List(String) | String | refused rows: cannot cast List type (inner: 'String', to: 'String')
+List(Struct) Array(Struct) | Array(Binary) | refused schema: failed to determine supertype of struct[2] and binary
+List(Struct) Array(Struct) | Array(Boolean) | refused schema: failed to determine supertype of struct[2] and bool
+List(Struct) Array(Struct) | Array(Categorical) | refused schema: failed to determine supertype of struct[2] and cat
+List(Struct) Array(Struct) | Array(Date) | refused schema: failed to determine supertype of struct[2] and date
+List(Struct) Array(Struct) | Array(Datetime) | refused schema: failed to determine supertype of struct[2] and datetime[μs]
+List(Struct) Array(Struct) | Array(Enum) | refused schema: failed to determine supertype of struct[2] and enum
+List(Struct) Array(Struct) | Binary Categorical Enum Boolean Duration Decimal | refused schema: failed to determine supertype of struct[2] and {a}
+List(Struct) | Int* UInt* Float* Struct | refused rows: `bitxor` operation not supported for dtype `{r}`
+List(Struct) | List(Int64) List(String) List(Float64) List(Binary) List(Categorical) List(Enum) List(Boolean) List(Date) List(Datetime) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {a})
+List(Struct) | List(Struct) | refused schema: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Struct) | Null Array(Int64) Array(Float64) Array(Struct) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Struct) | String | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Null Array(Boolean) Array(Date) Array(Datetime) | Array(Int64) | refused rows: `bitxor` operation not supported for dtype `{a}`
 Null Array(Boolean) | List(Boolean) | refused rows: `bitxor` operation not supported for dtype `{a}`
 Null Array(Categorical) | List(Categorical) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {a}, right: {a})
@@ -229,13 +266,14 @@ Null Array(Date) | Array(Datetime) | refused rows: `bitxor` operation not suppor
 Null Array(Date) | List(Date) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {a}, right: {a})
 Null Array(Enum) | List(Enum) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {a}, right: {a})
 Null Array(Int64) Array(Boolean) Array(Date) Array(Datetime) | Array(Float64) | refused rows: `bitxor` operation not supported for dtype `{a}`
-Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | Array(String) | refused rows: `bitxor` operation not supported for dtype `{a}`
-Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) | List(String) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
+Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | Array(String) | refused rows: `bitxor` operation not supported for dtype `{a}`
+Null Array(Int64) Array(Float64) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Datetime) Array(Struct) | List(String) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: list[str], right: list[str])
+Null Array(Int64) Array(Float64) Array(Struct) | List(Struct) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {a}, right: {a})
 Null Array(Int64) List(Boolean) Array(Boolean) Array(Date) Array(Datetime) | List(Int64) | refused rows: `bitxor` operation not supported for dtype `{a}`
 Null Array(String) Array(Binary) | List(Binary) | refused rows: cannot ^ two list columns with non-numeric inner types: (left: {a}, right: {a})
 Null Array(String) | Array(Binary) | refused rows: `bitxor` operation not supported for dtype `{a}`
 Null List(Int64) Array(Int64) List(Boolean) Array(Float64) Array(Boolean) Array(Date) Array(Datetime) | List(Float64) | refused rows: `bitxor` operation not supported for dtype `{a}`
-Null | Categorical Enum Struct Array(Categorical) Array(Enum) Array(Boolean) Array(Date) | refused rows: `bitxor` operation not supported for dtype `{a}`
+Null | Categorical Enum Struct Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Struct) | refused rows: `bitxor` operation not supported for dtype `{a}`
 Null | Duration | refused rows: ^ not allowed on duration[μs] and duration[μs]
 Null | Int* UInt* Boolean | allowed {A} many
 Null | Null | refused rows: `bitxor` operation not supported for dtype `{r}`
@@ -249,6 +287,7 @@ String | Array(Enum) | refused rows: cannot cast Array type (inner: 'Enum([...])
 String | Array(Float64) | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
 String | Array(Int64) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 String | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+String | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String | Duration | refused rows: casting from Duration('μs') to String not supported
 String | Int* UInt* Float* String Categorical Enum Boolean Null Struct Decimal | refused rows: `bitxor` operation not supported for dtype `{r}`
 String | List(Binary) | refused rows: cannot cast List type (inner: 'Binary', to: 'String')
@@ -260,9 +299,10 @@ String | List(Enum) | refused rows: cannot cast List type (inner: 'Enum([...])',
 String | List(Float64) | refused rows: cannot cast List type (inner: 'Float64', to: 'String')
 String | List(Int64) | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
 String | List(String) | refused rows: cannot cast List type (inner: 'String', to: 'String')
+String | List(Struct) | refused rows: cannot cast List type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Struct | Binary Categorical Enum Boolean Duration | refused schema: failed to determine supertype of {r} and {a}
 Struct | Int* UInt* Float* | refused rows: must specify one field in the struct
-Struct | Null List(Int64) List(String) Struct Array(Int64) Decimal List(Float64) Array(Float64) Array(String) | refused rows: `bitxor` operation not supported for dtype `{r}`
+Struct | Null List(Int64) List(String) Struct Array(Int64) Decimal List(Float64) List(Struct) Array(Float64) Array(String) Array(Struct) | refused rows: `bitxor` operation not supported for dtype `{r}`
 Time | * - Time | refused schema: ^ not allowed on {r} and {a}
 Time | Time | refused schema: ^ not allowed on {r} and {r}
 UInt128 | UInt* Null | allowed {R} many

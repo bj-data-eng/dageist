@@ -1,5 +1,5 @@
 = - | all | -
-* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) | - | refused schema: expected Array datatype for array operation, got: {R}
+* - Array(*) Enum Datetime DatetimeZoned Duration Struct List(Enum) List(Datetime) List(DatetimeZoned) List(Duration) List(Struct) | - | refused schema: expected Array datatype for array operation, got: {R}
 * - List(*) Int* Array(Int*) UInt* Array(UInt*) Float* Array(Float*) String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal | - | refused rows: element-dtype-is-implemented
 Array(Float16) | - | allowed Float16 many
 Array(Float32) | - | allowed Float32 many
@@ -22,4 +22,5 @@ List(Datetime) | - | refused schema: expected Array datatype for array operation
 List(DatetimeZoned) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
 List(Duration) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
 List(Enum) | - | refused schema: expected Array datatype for array operation, got: List(Enum([...]))
+List(Struct) | - | refused schema: expected Array datatype for array operation, got: List(Struct({'x': Int64, 'y': String}))
 Struct | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})

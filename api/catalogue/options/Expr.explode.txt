@@ -79,6 +79,10 @@ List(String) Array(String) | empty_as_null=false, keep_nulls=false | allowed Str
 List(String) Array(String) | empty_as_null=false, keep_nulls=true | allowed String counted
 List(String) Array(String) | empty_as_null=true, keep_nulls=false | allowed String counted
 List(String) Array(String) | empty_as_null=true, keep_nulls=true | allowed String counted
+List(Struct) Array(Struct) | empty_as_null=false, keep_nulls=false | allowed Struct(x: Int64, y: String) counted
+List(Struct) Array(Struct) | empty_as_null=false, keep_nulls=true | allowed Struct(x: Int64, y: String) counted
+List(Struct) Array(Struct) | empty_as_null=true, keep_nulls=false | allowed Struct(x: Int64, y: String) counted
+List(Struct) Array(Struct) | empty_as_null=true, keep_nulls=true | allowed Struct(x: Int64, y: String) counted
 List(Time) Array(Time) | empty_as_null=false, keep_nulls=false | allowed Time counted
 List(Time) Array(Time) | empty_as_null=false, keep_nulls=true | allowed Time counted
 List(Time) Array(Time) | empty_as_null=true, keep_nulls=false | allowed Time counted

@@ -29,6 +29,9 @@ Array(Int64) | Int64 | allowed Array({A}, 3) many
 Array(String) | * - String Array(String) | refused schema: concat_arr dtype mismatch: expected str or array[str] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Array(String) | Array(String) | allowed Array(String, 4) many
 Array(String) | String | allowed Array({A}, 3) many
+Array(Struct) | * - Struct Array(Struct) | refused schema: concat_arr dtype mismatch: expected struct[2] or array[struct[2]] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Array(Struct) | Array(Struct) | allowed Array(Struct(x: Int64, y: String), 4) many
+Array(Struct) | Struct | allowed Array({A}, 3) many
 Binary | * - Binary Array(Binary) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Binary | Array(Binary) | allowed Array({R}, 3) many
 Binary | Binary | allowed Array({R}, 2) many
@@ -89,12 +92,15 @@ List(Int64) | * - List(Int64) | refused schema: concat_arr dtype mismatch: expec
 List(Int64) | List(Int64) | allowed Array({R}, 2) many
 List(String) | * - List(String) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 List(String) | List(String) | allowed Array({R}, 2) many
+List(Struct) | * - List(Struct) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+List(Struct) | List(Struct) | allowed Array({R}, 2) many
 Null | * - Null | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Null | Null | allowed Array({R}, 2) many
 String | * - String Array(String) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 String | Array(String) | allowed Array({R}, 3) many
 String | String | allowed Array({R}, 2) many
-Struct | * - Struct | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Struct | * - Struct Array(Struct) | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
+Struct | Array(Struct) | allowed Array({R}, 3) many
 Struct | Struct | allowed Array({R}, 2) many
 Time | * - Time | refused schema: concat_arr dtype mismatch: expected {r} or array[{r}] dtype to match dtype of first input column (name: a, dtype: {r}), got {a} instead for column b
 Time | Time | allowed Array({R}, 2) many

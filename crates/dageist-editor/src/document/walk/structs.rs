@@ -1,10 +1,14 @@
-//! The fields of the structs and the widths of the arrays that an expression holds.
+//! The fields of the structs and the widths of the arrays that an expression holds. The fields of
+//! a `List` or an `Array` of `Struct` are those of its inner `Struct`, which the walk carries as it
+//! carries those of a `Struct`.
 
 use super::bodies::field_names;
+use super::time::Supertype;
 use super::{FieldsAt, Operand, WalkedCall, Walker};
 use crate::allowed::{Field, Fields, StructArgument};
 use crate::document::model::admitted_entry;
-use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::table::coerces;
+use dageist_catalog::allowed::{Representative, ResultDtype, inner_struct};
 use dageist_engine_contract::{Call, Dtype, Expression, Root, Segment, TimeUnit, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
@@ -159,10 +163,102 @@ impl Walker<'_> {
     }
 
     /// The fields of the struct the expression has after a call whose standing is `walked_call`,
-    /// where the call gave a struct and the tables and the rules know its fields.
+    /// where the call gave a struct, or a list or an array of structs, and the tables and the
+    /// rules know its fields, or the dtype that the walk tells of a list or an array says them.
     pub(super) fn fields_after(&mut self, walked_call: &WalkedCall) -> Option<FieldsAt> {
-        let fields = walked_call.verdict()?.allowance()?.fields()?.clone();
+        let allowance = walked_call.verdict()?.allowance()?;
+        let fields = allowance.fields().cloned().or_else(|| {
+            allowance
+                .result()?
+                .dtype()
+                .and_then(inner_struct)
+                .and_then(Fields::of_dtype)
+        })?;
         Some(self.hold(fields))
+    }
+
+    /// The `Struct` of the fields `fields`, where the walk knows the dtype or the class of every
+    /// one of them, so that a field of a class alone keeps it where the struct is read again.
+    fn struct_of_classes(&self, fields: Option<FieldsAt>) -> Option<Dtype> {
+        let fields = &self.fieldsets[fields?.0];
+        (!fields.is_empty()
+            && fields
+                .clone()
+                .into_iter()
+                .all(|field| field.dtype().is_some() || field.class().is_some()))
+        .then(|| fields.dtype())
+    }
+
+    /// The `Struct` of the fields `fields`, where the walk knows every one of them. A struct whose
+    /// fields the walk reads as none may be one whose fields Polars reads from the rows, as
+    /// `list.to_struct` without names makes.
+    pub(super) fn struct_of(&self, fields: Option<FieldsAt>) -> Option<Dtype> {
+        let fields = &self.fieldsets[fields?.0];
+        (!fields.is_empty()
+            && fields
+                .clone()
+                .into_iter()
+                .all(|field| field.dtype().is_some()))
+        .then(|| fields.dtype())
+    }
+
+    /// What a function that gathers its expressions gives, or `repeat` of its value, with the
+    /// fields of the `Struct` values that it is given, where the tables say a `List` or an
+    /// `Array` of `Struct` whose fields they do not: those of the values that hold a `Struct`,
+    /// where every one has the same known fields and every other value is a null. `None`
+    /// otherwise, and where the walk tells the dtype.
+    pub(super) fn with_the_fields_gathered(
+        &self,
+        root: &Call,
+        arguments: &[(String, Operand)],
+        result: Option<&ResultDtype>,
+    ) -> Option<ResultDtype> {
+        let result = result?;
+        let class = result.class().filter(|class| class.is_of_structs())?;
+        let repeats = root.entry_id() == "polars.repeat";
+        if result.dtype().is_some() || !(repeats || coerces(root.entry_id())) {
+            return None;
+        }
+        let mut shared: Option<FieldsAt> = None;
+        for (_, operand) in arguments
+            .iter()
+            .filter(|(name, _)| !repeats || name == "value")
+        {
+            match operand.dtype {
+                Some(Representative::Null) => {}
+                Some(held) if held.holds_a_struct() => {
+                    let fields = operand.fields?;
+                    if shared.is_some_and(|shared| shared != fields) {
+                        return None;
+                    }
+                    shared = Some(fields);
+                }
+                _ => return None,
+            }
+        }
+        let fields = self.struct_of_classes(shared)?;
+        let width = matches!(class, Representative::Array(_))
+            .then(|| Supertype::of(root.entry_id(), Some(result), arguments)?.width)
+            .flatten();
+        Some(result.clone().with_element_struct(Some(&fields), width))
+    }
+
+    /// The dtype of a value that is a `List` or an `Array` of `Struct`, of the class `class` or
+    /// of the dtype `carried`, for the rules that read no field of it: its fields are the ones
+    /// the tables measured where the walk carries no dtype, and no result of the walk holds them.
+    pub(super) fn nested_structs_of(
+        &self,
+        class: Option<Representative>,
+        carried: Option<&Dtype>,
+    ) -> Option<Dtype> {
+        carried
+            .filter(|dtype| inner_struct(dtype).is_some())
+            .cloned()
+            .or_else(|| {
+                class
+                    .filter(|class| class.is_of_structs())
+                    .map(Representative::example_dtype)
+            })
     }
 
     /// What a call of `polars.struct` is made of, one for each value in order: the name it is
@@ -252,7 +348,7 @@ impl Walker<'_> {
                         StructInput {
                             name: Some(name.to_owned()),
                             class: field.and_then(Field::class),
-                            fields: field.and_then(|field| Fields::of_dtype(field.dtype()?)),
+                            fields: field.and_then(|field| Fields::held_by(field.dtype()?)),
                             from_literal_without_dtype: field
                                 .is_some_and(Field::is_from_literal_without_dtype),
                             width: field.and_then(Field::width),
@@ -354,7 +450,7 @@ impl Walker<'_> {
         }
         let fields: Vec<Option<Fields>> = arguments
             .iter()
-            .filter(|(_, operand)| operand.dtype == Some(Representative::Struct))
+            .filter(|(_, operand)| operand.dtype.is_some_and(Representative::holds_a_struct))
             .map(|(_, operand)| self.fields_of(Some(operand)))
             .collect();
         if fields.len() > 1
