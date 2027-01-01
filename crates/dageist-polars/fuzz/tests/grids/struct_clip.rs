@@ -7,7 +7,8 @@
 //! it ends its process. The grid crosses every column the table holds, a struct of numerics, of
 //! numerics and a string, and numerics and strings beside them, with every literal, as the receiver
 //! and as the bound, in a select and in the aggregates of a group by, and holds the walk to what
-//! Polars does with each.
+//! Polars does with each. A second grid gives a struct column as either bound of a column of
+//! numerics or of strings.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
@@ -151,8 +152,11 @@ fn clip(point: &Point) -> Result<Value, String> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let context = point.context.ok_or("no context")?;
-    let item = clip(point)?;
+    asked(point.context.ok_or("no context")?, clip(point)?)
+}
+
+/// The case of `item` in `context`.
+fn asked(context: Context, item: Value) -> Result<Case, String> {
     match context {
         Context::Select => Case::of_step(
             "LazyFrame.select",
@@ -204,4 +208,67 @@ fn a_clip_by_a_struct_and_of_one_is_what_polars_says_for_every_literal() {
         )
         .judge(|point| question.judge(case(point)))
         .assert_agree(&known(), 200);
+}
+
+/// Where a column of structs is the bound of a column that is no struct.
+#[derive(Default)]
+struct ColumnBound {
+    context: Option<Context>,
+    receiver: Option<&'static str>,
+    held: Option<&'static str>,
+    bound: Option<&'static str>,
+}
+
+#[test]
+fn a_clip_of_a_column_by_a_struct_bound_is_what_polars_says() {
+    let question = Question::any_refusal()
+        .at(Depth::Execution)
+        .cannot_tell(|words| words.contains("not known"));
+    Grid::<ColumnBound>::new("struct-clip-column-bound")
+        .axis(contexts(), |point, context| point.context = Some(*context))
+        .axis(
+            Choices::of(
+                "receiver",
+                [
+                    ("a column of Int64", "n"),
+                    ("a column of Float64", "f"),
+                    ("a column of String", "s"),
+                ],
+            ),
+            |point, receiver| point.receiver = Some(*receiver),
+        )
+        .axis(
+            Choices::of(
+                "struct",
+                [
+                    ("a struct of one integer", "one"),
+                    ("a struct of two integers", "numbers"),
+                    ("a struct of an integer and a string", "mixed"),
+                ],
+            ),
+            |point, held| point.held = Some(*held),
+        )
+        .axis(
+            Choices::of(
+                "bound",
+                [
+                    ("lower_bound", "lower_bound"),
+                    ("upper_bound", "upper_bound"),
+                ],
+            ),
+            |point, bound| point.bound = Some(*bound),
+        )
+        .judge(|point| {
+            question.judge((|| {
+                let item = expression_from(
+                    column_call(point.receiver.ok_or("no receiver")?),
+                    vec![call(
+                        "Expr.clip",
+                        json!({ point.bound.ok_or("no bound")?: column(point.held.ok_or("no struct")?) }),
+                    )],
+                );
+                asked(point.context.ok_or("no context")?, item)
+            })())
+        })
+        .assert_agree(&[], 1);
 }
