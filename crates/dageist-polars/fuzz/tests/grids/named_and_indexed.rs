@@ -974,7 +974,7 @@ fn reading_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_column_selected_by_its_index_is_named_and_typed_as_polars_resolves_it() {
-    reading_verdicts().assert_agree(&known_with_classes(), 400);
+    reading_verdicts().assert_agree(&known(), 400);
 }
 
 fn names_axis() -> Choices<Names> {
@@ -2486,23 +2486,6 @@ fn known() -> Vec<Known<Kind>> {
     known_unbuildable()
 }
 
-/// What `known` names, and the calls on a dtype the tables have no class of, for the grids that
-/// cross every dtype of the world's columns.
-fn known_with_classes() -> Vec<Known<Kind>> {
-    let mut known = known();
-    known.push(
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("column", ["Categorical", "Enum"]),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             what a method on one of them gives, where Polars allows the methods it can call on \
-             them (#237)",
-        )
-        .saying("is not known"),
-    );
-    known
-}
-
 /// The words the walk says where a function gives several columns, or none, and so no dtype.
 const NO_DTYPE: [&str; 4] = [
     "the dtype of the expression before",
@@ -2626,7 +2609,7 @@ fn known_followed() -> Vec<Known<Kind>> {
 }
 
 fn known_names_given() -> Vec<Known<Kind>> {
-    let mut known = known_with_classes();
+    let mut known = known();
     known.push(several_columns(
         Pattern::new().one_of("names", ["k and the column", "the column and k"]),
     ));
@@ -3340,6 +3323,15 @@ const BESIDE_A_COLUMN: [&str; 5] = [
 /// resolves no column for it agree, and are no line's.
 fn known_empty_selections() -> Vec<Known<Kind>> {
     let mut known = known();
+    known.push(
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().is("holder", "polars.arg_sort_by, a control"),
+            "the walk cannot tell the names of a selection that picks no column, and Polars panics \
+             where the first expression of `arg_sort_by` is a selector that picks none (#851)",
+        )
+        .saying("unable to find root column name"),
+    );
     // The cells that cannot be built: the words are the leave-out of the axis.
     known.push(
         Known::new(

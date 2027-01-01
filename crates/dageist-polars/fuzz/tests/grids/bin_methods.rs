@@ -72,6 +72,7 @@ use serde_json::{Map, Value, json};
 use super::rolling::{
     ExpressionContext, Form, KEYS, given, known_unbuildable, select, where_a_literal_does_not_cast,
 };
+use super::shared_lines::no_value_to_cast;
 use super::value_methods::{Operand, integers, operands};
 
 /// A method of the batch.
@@ -1456,6 +1457,13 @@ fn known_counts() -> Vec<Known<Kind>> {
              refuses (#228)",
         )
         .saying("casting from BinaryView to"),
+        no_value_to_cast(Pattern::new().one_of(
+            "count",
+            [
+                "Categorical a null with an explicit dtype",
+                "null as Categorical",
+            ],
+        )),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()

@@ -26,12 +26,12 @@
 //! - the calls after a method, which read the order it claims or sets: every plain call that the
 //!   tables say gives a scalar or keeps as many integer values, and the calls the grid names, a
 //!   slice by an integer, the greatest and the least values, the search of one in the order and the
-//!   index of the first row that holds one, the median and a quantile, the ranks, the counts of the
-//!   values, the check of the order and the methods again, over the receivers `own_receivers` names
-//!   that Polars can sort, in every context on the world's rows, and in a select on rows in the
-//!   order the claim says, on rows of three values that are in no order, `3 1 2` and `2 1 3`, on
-//!   rows of two values and a null between that are in none, `1 null 0` and `0 null 1`, and on rows
-//!   of nulls alone, as a column and as a null literal;
+//!   index of the first row that holds one, the bins of a count, the median and a quantile, the
+//!   ranks, the counts of the values, the check of the order and the methods again, over the
+//!   receivers `own_receivers` names that Polars can sort, in every context on the world's rows,
+//!   and in a select on rows in the order the claim says, on rows of three values that are in no
+//!   order, `3 1 2` and `2 1 3`, on rows of two values and a null between that are in none, `1 null
+//!   0` and `0 null 1`, and on rows of nulls alone, as a column and as a null literal;
 //! - the key of each method of `_by` that Polars reads as sorted where it is claimed to be, which a
 //!   claim stands in for: the nine rolling methods of `_by`, the two weighted ones, `ewm_mean_by`
 //!   and `ewm_sum_by`, and `interpolate_by`, over each group of key the rolling grids cross, on the
@@ -75,9 +75,9 @@
 //!   Boolean parameter set by the grid of the explodes beside, which no other grid does,
 //!   `bottom_k_by` stands with `top_k_by`, `dt.offset_by` reads no sorted flag of its `by`,
 //!   `LazyFrame.group_by` is a step of a table and `polars.arg_sort_by` follows no expression;
-//! - a column of no class (Categorical, Enum, and a list or an array of lists, arrays or structs)
-//!   is a receiver of the grid of the receivers, where the tables have no class for it and the walk
-//!   says it cannot tell (#237).
+//! - a column of no class (a list or an array of lists, arrays or structs) is a receiver of the
+//!   grid of the receivers, where the tables have no class for it and the walk says it cannot tell
+//!   (#237).
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
@@ -95,7 +95,7 @@ use super::explode_elements::{
     by_in_memory_engine, execution_dtype_differs_from_schema, in_memory_line, streaming_line,
 };
 use super::rolling::{
-    COUNTED_KEYS, ExpressionContext, Form, NO_CLASS, given, keys, known_unbuildable, select,
+    COUNTED_KEYS, ExpressionContext, Form, given, keys, known_unbuildable, select,
 };
 use super::value_methods::dtype_polars_gives;
 
@@ -552,8 +552,9 @@ fn plain_calls(calls: Choices<&'static Entry>) -> Choices<After> {
 /// many values of it ([`axes::calls_that_do`] `Keeps`), and every one that gives a scalar of it
 /// (`Aggregates`). The calls that give another class or a count, which read the order, and those
 /// that need a parameter are named: a slice by an integer, the greatest and the least values, the
-/// search of one in the order and the index of the first row that holds one, the median and a
-/// quantile, the ranks, the counts of the values, the check of the order, and the methods again.
+/// search of one in the order and the index of the first row that holds one, the bins of a count,
+/// the median and a quantile, the ranks, the counts of the values, the check of the order, and the
+/// methods again.
 fn afters() -> Choices<After> {
     let framework = plain_calls(
         axes::calls_that_do("call after", Does::Keeps, &literals::FALLBACKS).and(
@@ -601,6 +602,27 @@ fn afters() -> Choices<After> {
             vec![call(
                 "Expr.index_of",
                 json!({ "element": literal_with_dtype(1) }),
+            )],
+        ),
+        (
+            "Expr.bin_intervals(2)",
+            vec![call(
+                "Expr.bin_intervals",
+                json!({ "intervals": doc::integer(2), "labels": doc::boolean(false) }),
+            )],
+        ),
+        (
+            "Expr.bin_quantiles(2)",
+            vec![call(
+                "Expr.bin_quantiles",
+                json!({ "quantiles": doc::integer(2), "labels": doc::boolean(false) }),
+            )],
+        ),
+        (
+            "Expr.bin_ranks(2)",
+            vec![call(
+                "Expr.bin_ranks",
+                json!({ "ranks": doc::integer(2), "labels": doc::boolean(false) }),
             )],
         ),
         ("Expr.median", vec![call("Expr.median", json!({}))]),
@@ -1123,7 +1145,7 @@ fn key_case_of(spec: &KeySpec) -> Result<Case, String> {
         }
         arguments.insert(
             parameter.name().to_owned(),
-            axes::filler(parameter, None).map_err(|error| error.to_string())?,
+            axes::filler(spec.method, parameter, None).map_err(|error| error.to_string())?,
         );
     }
     let key = column_then(
@@ -1504,13 +1526,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(
         [
             Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it accepts one, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives one value per row of its group, as the \
@@ -1841,6 +1856,24 @@ fn known_of_the_assertions() -> Vec<Known<Kind>> {
          group, as the value of a condition and as the key that partitions or orders a window; a \
          release build does not check it, so that a claim that is false of the rows is the data's",
     ));
+    known.push(
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .starts("call", "Expr.set_sorted")
+                .is("call after", "Expr.bin_intervals(2)")
+                .one_of("data", ROWS_WITH_A_NULL_BETWEEN)
+                .one_of("receiver", not_boolean.clone()),
+            "a debug build of Polars asserts, where `bin_intervals` reads the first or the last \
+             row that is no null of a column marked as in order, that the row it takes there is \
+             no null; it takes the nulls to stand together at one end of the rows, as a marking \
+             of an order says, so that rows that hold a null between two values break it; a \
+             release build does not check it, so that a claim that is false of the rows is the \
+             data's (#292)",
+        )
+        .saying("incorrect sorted flag")
+        .shared(),
+    );
     known.push(streaming_line(
         backward_fill(&WINDOW_ORDER_KEYS),
         "incorrect sorted flag",

@@ -62,7 +62,8 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
+use super::shared_lines::no_value_to_cast;
 use super::value_methods::{Operand, operand_forms, operands};
 
 /// The window the rolling functions are given where a cell varies nothing: two values.
@@ -994,23 +995,18 @@ fn contexts_grid() -> Verdicts<Outcome> {
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(known_arctan2_of_a_struct());
+    known.push(
+        no_value_to_cast(Pattern::new().one_of(
+            "operand",
+            [
+                "Categorical a null with an explicit dtype",
+                "null as Categorical",
+            ],
+        ))
+        .shared(),
+    );
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it accepts one, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("operand", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one beside another expression or whether it accepts one, and \
-                 does not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()

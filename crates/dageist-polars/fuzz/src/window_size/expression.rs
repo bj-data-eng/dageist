@@ -18,6 +18,11 @@ use crate::range_size::{self, Tables};
 /// carry the suffix of the other table.
 const PAIRING: &str = "LazyFrame.join_where";
 
+/// Whether Polars expands the `index_column` `name` into the columns that it matches.
+fn is_pattern(name: &str) -> bool {
+    name == "*" || (name.starts_with('^') && name.ends_with('$'))
+}
+
 /// What the calls of `Expr.rolling` of a document come to on its tables.
 pub(super) struct Windows {
     /// The windows that the calls make together, a call in a body counted as one outside it.
@@ -88,7 +93,9 @@ fn calls_of<'a>(value: &'a Value, outer: u32, found: &mut Vec<(&'a Value, u32)>)
 #[derive(PartialEq, Eq)]
 enum Call {
     Refused,
-    AWindowForEachRow,
+    /// A window for each row, once for each of this many indexes: one for a column, and each
+    /// column of a table for a pattern.
+    AWindowForEachRow(u128),
 }
 
 /// Where a call of `Expr.rolling` stands, which says how its index is read.
@@ -118,8 +125,10 @@ fn checked(arguments: &Value, tables: &[&DataFrame], stands: Stands) -> Option<C
     else {
         return None;
     };
-    // A selector reads columns that no table holds by its name.
-    if name == "*" || (name.starts_with('^') && name.ends_with('$')) {
+    // A pattern is counted as matching every column of a table, so that each column is read as the
+    // index. Which columns it matches in a `join_where` or a body is not read.
+    let pattern = is_pattern(name);
+    if pattern && (pairing || in_a_body) {
         return None;
     }
     // A string that is no duration is refused as the call is built, before any window is made.
@@ -147,7 +156,14 @@ fn checked(arguments: &Value, tables: &[&DataFrame], stands: Stands) -> Option<C
     };
     let mut named = false;
     let mut made = Call::Refused;
-    for column in tables.iter().filter_map(|table| table.column(name).ok()) {
+    let indexes = tables.iter().flat_map(|table| {
+        if pattern {
+            table.columns().iter().collect()
+        } else {
+            table.column(name).ok().into_iter().collect::<Vec<_>>()
+        }
+    });
+    for column in indexes {
         named = true;
         let index = column.as_materialized_series();
         let Some(space) = space(EXPRESSION, index.dtype()) else {
@@ -178,7 +194,9 @@ fn checked(arguments: &Value, tables: &[&DataFrame], stands: Stands) -> Option<C
         if reach(&period).saturating_add(reach(&offset)) >= NEAR_THE_END {
             return None;
         }
-        made = Call::AWindowForEachRow;
+        let widest = tables.iter().map(|table| table.width() as u128).max();
+        let sets = if pattern { widest.unwrap_or(0) } else { 1 };
+        made = Call::AWindowForEachRow(sets);
     }
     if !named && pairing {
         return None;
@@ -239,6 +257,8 @@ pub(super) fn windows(
     let pairing = found.iter().any(|(entry, _)| *entry == PAIRING);
     let mut made = 0_u128;
     let mut held = 0_u128;
+    // Polars expands the expression that holds a pattern, the other calls in it too.
+    let mut expanded = 1_u128;
     for (arguments, receivers) in calls {
         let call = bodies::of(&placed, arguments)?;
         let stands = Stands {
@@ -246,9 +266,10 @@ pub(super) fn windows(
             pairing,
             in_a_body: call.in_a_body,
         };
-        if checked(arguments, tables, stands)? != Call::AWindowForEachRow {
+        let Call::AWindowForEachRow(sets) = checked(arguments, tables, stands)? else {
             continue;
-        }
+        };
+        expanded = expanded.saturating_mul(sets);
         let windows = rows.saturating_pow(receivers.saturating_add(1));
         made = made.saturating_add(windows);
         held = held.saturating_add(if call.in_a_body {
@@ -263,5 +284,9 @@ pub(super) fn windows(
             windows.saturating_mul(rows)
         });
     }
-    Some(Windows { made, rows, held })
+    Some(Windows {
+        made: made.saturating_mul(expanded),
+        rows,
+        held: held.saturating_mul(expanded),
+    })
 }

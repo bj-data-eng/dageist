@@ -259,7 +259,7 @@ fn defaults_of(method: &Method) -> Map<String, Value> {
         }
         arguments.insert(
             parameter.name().to_owned(),
-            axes::filler(parameter, None).expect("a parameter a grid can give"),
+            axes::filler(method.0, parameter, None).expect("a parameter a grid can give"),
         );
     }
     if !method.is_by() {
@@ -852,9 +852,9 @@ pub(super) const CLASS_AXES: [&str; 18] = [
 /// list, an array, a struct and a decimal.
 const NO_LITERAL: [&str; 5] = ["List(", "Array(", "Struct(", "Decimal(", "empty lists"];
 
-/// The words of the labels of the classes the tables have no class of: Categorical and
-/// Enum, and a list or an array of a list, an array or a struct.
-const NO_TABLE_CLASS: [&str; 5] = ["Categorical", "Enum", "(List(", "(Array(", "(Struct("];
+/// The words of the labels of the columns the tables have no class of: a list or an array of a
+/// list, an array or a struct.
+const NO_TABLE_CLASS: [&str; 3] = ["(List(", "(Array(", "(Struct("];
 
 /// The cells no grid can build for the class of a literal or a null: one line for each axis of
 /// [`CLASS_AXES`], as each names the cells where its axis holds a class of the words the reason
@@ -886,24 +886,11 @@ pub(super) fn unbuildable_classes(of_a_list: &'static str) -> Vec<Known<Kind>> {
 
 /// The cells no grid can build.
 pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
-    let mut known = unbuildable_classes(
+    unbuildable_classes(
         "the editor writes no literal or null of a list, an array or a struct, so none stands \
          as the receiver or as the key of that class, nor one of a class whose dtype a \
          document cannot write",
-    );
-    known.extend(["receiver", "by"].map(|axis| {
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new()
-                .is("context", "pivot aggregate")
-                .contains_one_of(axis, NO_CLASS),
-            "a pivot's aggregate is given the values of its group cast to the dtype of the \
-                 key, and a document holds no word for a dtype such as Categorical or Enum",
-        )
-        .saying("a document holds no dtype word for")
-        .shared()
-    }));
-    known
+    )
 }
 
 /// The names of the classes of `Representative::ALL` that `keep` holds, as the grids label them: a
@@ -1033,9 +1020,6 @@ pub(super) fn entries_the_tables_refuse(
     entries
 }
 
-/// The dtypes the tables have no class of, which no call is told of.
-pub(super) const NO_CLASS: [&str; 2] = ["Categorical", "Enum"];
-
 /// The contexts that read a key, which Polars does not evaluate where the key is a scalar.
 pub(super) const KEYS: [&str; 8] = [
     "join_left",
@@ -1053,13 +1037,6 @@ fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()

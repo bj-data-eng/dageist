@@ -1671,6 +1671,30 @@ fn known_remove_constraint() -> Vec<Known<Kind>> {
         )
         .saying("the context of the expression is not known"),
     );
+    // The walk judges no constraint, so that it refuses none of these.
+    let of_a_single_null = |form: &str, tables: &[&str]| {
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .is("form", form)
+                .one_of("table", tables)
+                .is("engine", "in memory"),
+            "Polars compares the column with the value of the constraint, and its in-memory \
+             engine panics where it compares a `Struct` column with a single null `Struct`, \
+             which the value is on this table (a Polars bug candidate, #292)",
+        )
+        .saying("assertion `left == right` failed")
+        .shared()
+    };
+    known.push(of_a_single_null(
+        "a scalar",
+        &["no rows", "every column all null"],
+    ));
+    known.push(of_a_single_null(
+        "the first row",
+        &["every column all null"],
+    ));
     known
 }
 

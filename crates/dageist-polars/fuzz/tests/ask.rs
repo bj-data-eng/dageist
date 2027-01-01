@@ -2711,7 +2711,7 @@ const PANICS_BESIDE_OTHER_VALUES: [(&str, &str); 9] = [
 /// The entries of which the walk keeps no form beside such a struct, by what refuses their forms:
 /// rules, `the tables` or `the structure`, `Polars` where the walk and Polars refuse a form
 /// together, and `held back` where a guard of the harness does.
-const NEVER_KEPT_BESIDE_OTHER_VALUES: [(&str, &[&str]); 12] = [
+const NEVER_KEPT_BESIDE_OTHER_VALUES: [(&str, &[&str]); 11] = [
     (
         "Polars, field-names-fit-the-struct, held back",
         &["Expr.struct.rename_fields"],
@@ -2726,7 +2726,6 @@ const NEVER_KEPT_BESIDE_OTHER_VALUES: [(&str, &[&str]); 12] = [
         &[
             "Expr.arr.join",
             "Expr.bin.find_many",
-            "Expr.bin.reinterpret",
             "Expr.list.join",
             "Expr.name.prefix_fields",
             "Expr.name.suffix_fields",
@@ -2737,10 +2736,6 @@ const NEVER_KEPT_BESIDE_OTHER_VALUES: [(&str, &[&str]); 12] = [
         ],
     ),
     ("arg-sort-by-names-its-first-key", &["polars.arg_sort_by"]),
-    (
-        "bin-labels-are-one-for-each-bin",
-        &["Expr.bin_intervals", "Expr.bin_quantiles", "Expr.bin_ranks"],
-    ),
     ("element-only-in-a-body", &["polars.element"]),
     ("exclude-follows-a-selection", &["Expr.exclude"]),
     ("held back", &["Expr.rolling"]),
@@ -3115,7 +3110,7 @@ const PANICS_WITHOUT_A_STRUCT_BODY: [(&str, &str); 3] = [
 const DIFFERS_BY_GROUP: [(&str, &str); 0] = [];
 
 /// The entries of which the walk keeps no form in a group, by what refuses their forms.
-const NEVER_KEPT_IN_A_GROUP: [(&str, &[&str]); 30] = [
+const NEVER_KEPT_IN_A_GROUP: [(&str, &[&str]); 29] = [
     (
         "Polars, duration-is-valid, literal-struct-in-a-group-takes-literals, struct-body-follows-no-field-of-one-value-in-a-group, struct-body-keeps-its-dtype-over-no-group, struct-of-one-value-takes-operators-in-a-group",
         &[
@@ -3162,10 +3157,6 @@ const NEVER_KEPT_IN_A_GROUP: [(&str, &[&str]); 30] = [
         &["Expr.append"],
     ),
     ("arg-sort-by-names-its-first-key", &["polars.arg_sort_by"]),
-    (
-        "bin-labels-are-one-for-each-bin",
-        &["Expr.bin_intervals", "Expr.bin_quantiles", "Expr.bin_ranks"],
-    ),
     (
         "duration-is-valid, literal-struct-in-a-group-takes-literals",
         &["Expr.dt.round"],
@@ -3273,7 +3264,6 @@ const NEVER_KEPT_IN_A_GROUP: [(&str, &[&str]); 30] = [
         &[
             "Expr.arg_true",
             "Expr.arr.join",
-            "Expr.bin.reinterpret",
             "Expr.cat.to",
             "Expr.list.join",
             "Expr.name.prefix_fields",
@@ -3639,7 +3629,7 @@ fn panics_unrefused(entry: &str) -> bool {
 }
 
 /// The entries of which no receiver after an aggregation is kept, by what refuses them.
-const NEVER_KEPT_AFTER_AN_AGGREGATION: [(&str, &[&str]); 22] = [
+const NEVER_KEPT_AFTER_AN_AGGREGATION: [(&str, &[&str]); 21] = [
     (
         "Polars, duration-is-valid, rolling-values-are-not-a-struct, struct-body-keeps-its-dtype-over-no-group",
         &[
@@ -3690,10 +3680,6 @@ const NEVER_KEPT_AFTER_AN_AGGREGATION: [(&str, &[&str]); 22] = [
         "array-width-is-a-literal, held back, the tables",
         &["polars.linear_spaces"],
     ),
-    (
-        "bin-labels-are-one-for-each-bin",
-        &["Expr.bin_intervals", "Expr.bin_quantiles", "Expr.bin_ranks"],
-    ),
     ("cat-to-takes-codes, the tables", &["Expr.cat.to"]),
     ("duration-is-valid", &["Expr.dt.round"]),
     ("element-only-in-a-body", &["polars.element"]),
@@ -3726,7 +3712,6 @@ const NEVER_KEPT_AFTER_AN_AGGREGATION: [(&str, &[&str]); 22] = [
         "the tables",
         &[
             "Expr.arg_true",
-            "Expr.bin.reinterpret",
             "Expr.str.from_code_point",
             "polars.arg_where",
             "polars.date_diff",

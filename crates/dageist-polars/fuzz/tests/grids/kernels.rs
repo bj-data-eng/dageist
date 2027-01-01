@@ -558,7 +558,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
                 value
             }
         } else if parameter.is_needed() {
-            axes::filler(parameter, Some(column))?
+            axes::filler(method.entry, parameter, Some(column))?
         } else {
             continue;
         };

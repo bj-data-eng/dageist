@@ -84,7 +84,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 use super::two_expressions::{SELECT_ONLY_ARGUMENTS, question as asked};
 use super::value_methods::{Operand, operands};
 
@@ -1513,17 +1513,6 @@ fn known_strings() -> Vec<Known<Kind>> {
              and not the list an expression gives, so it leaves the cell to Polars (#258)",
         )
         .saying_one_of(&["can't broadcast", "should not have nulls"]),
-        Known::new(
-            Kind::BuildRefusesOnly,
-            Pattern::new()
-                .one_of("receiver", NO_CLASS)
-                .contains_one_of("Boolean parameters", ["overlapping and leftmost"]),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell \
-             what a call gives of one or whether it accepts one, and does not reach the rule that \
-             refuses matches that overlap and the match that begins first together, which Python \
-             refuses when the step is built (#237)",
-        )
-        .saying("can not match overlapping patterns"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()

@@ -351,17 +351,6 @@ fn first_rows() -> Vec<String> {
 
 /// The cells of the grids of `date_diff` that are known to differ.
 fn known() -> Vec<Known<Kind>> {
-    let classless = Known::new(
-        Kind::PolarsRefusesOnly,
-        Pattern::new().one_of("column", ["Categorical", "Enum"]),
-        "Polars refuses Categorical and Enum, which the tables have no class for, so the \
-         walk does not tell what `date_diff` takes of one (#237)",
-    )
-    .saying_one_of(&[
-        "expects Date, Datetime or Time",
-        "failed to determine supertype",
-    ])
-    .shared();
     ["start", "end"]
         .into_iter()
         .map(|value| {
@@ -375,6 +364,5 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule values-meet-in-count")
             .shared()
         })
-        .chain([classless])
         .collect()
 }

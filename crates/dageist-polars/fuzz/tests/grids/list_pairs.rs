@@ -82,7 +82,8 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
+use super::shared_lines::no_value_to_cast;
 use super::two_expressions::{SELECT_ONLY_ARGUMENTS, of_every_unit, question as asked};
 use super::value_methods::{Operand, known_operands, operand_forms, operands};
 
@@ -989,28 +990,19 @@ fn contexts_grid() -> Verdicts<Outcome> {
 /// The cells no grid can build, and the dtypes the tables have no class of.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.extend(
-        [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("other", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one beside another expression or whether it takes it, and \
-                 does not offer it (#237)",
-            )
-            .saying("is not known"),
-        ]
-        .map(Known::shared),
-    );
     known.extend(known_operands());
     known.extend(known_set_methods());
+    known.push(
+        no_value_to_cast(Pattern::new().one_of(
+            "other",
+            [
+                "Categorical a null with an explicit dtype",
+                "null as Categorical",
+                "null as Categorical itself",
+            ],
+        ))
+        .shared(),
+    );
     known
 }
 
@@ -1047,7 +1039,7 @@ fn known_set_methods() -> Vec<Known<Kind>> {
                      broadcasts to the rows of the other operand or takes as a scalar, and the \
                      walk reads it as a count the data decide, which is neither a scalar nor the \
                      table's rows: stricter by design (#232)";
-    [
+    let mut known: Vec<Known<Kind>> = [
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.list.gather").one_of(
@@ -1228,17 +1220,6 @@ fn known_set_methods() -> Vec<Known<Kind>> {
         .saying("rule element-dtype-is-measured"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new()
-                .is("receiver", "List(Null)")
-                .one_of("method", SETS)
-                .contains_one_of("other", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot judge a \
-             list or an array built of one beside a list of nulls, and refuses it at execution, \
-             where Polars takes it (#237)",
-        )
-        .saying("to list type"),
-        Known::new(
-            Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
             first_row,
         )
@@ -1271,15 +1252,106 @@ fn known_set_methods() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("context", "pivot aggregate")
                 .one_of("method", SETS),
-            "the tables measure a set method in a pivot's aggregate beside a column of the table's \
-             three rows and a group of one, and Polars' kernel asserts that two lists are as many \
-             as one another and panics, where the grid's other list is the group's own values, as \
-             many: the data decide",
+            "the tables measure a set method in a pivot's aggregate beside a null, as a group has \
+             no other column, and Polars' kernel asserts that the one null is as many as the \
+             three values of the group and panics (#826), where the grid's other list is the \
+             group's own values, as many: the data decide",
         )
         .saying("Polars panicked"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of("method", SETS),
+            "the walk cannot tell what a set gives of a list of structs, and Polars' kernel of the \
+             sets takes no struct and panics. The same cell gives the panic in one run and an \
+             error of Polars in another (#826)",
+        )
+        .saying("not implemented for dtype Struct"),
     ]
     .map(Known::shared)
-    .into()
+    .into();
+    known.extend(
+        known_of_a_concat_of_structs()
+            .into_iter()
+            .map(Known::shared),
+    );
+    known
+}
+
+/// The panics of a concat of lists of which one holds structs: an array of structs beside an
+/// array, a third of `Binary` beside a struct as the second, and strings and binaries after a
+/// `Struct`. A debug build of Polars asserts the dtype of what each joins; a release build panics
+/// after a `Struct`, and refuses the others with an error, beside which a task can panic.
+fn known_of_a_concat_of_structs() -> Vec<Known<Kind>> {
+    let concat = || Pattern::new().is("method", "Expr.list.concat");
+    let after_a_struct = concat()
+        .is("receiver", "Struct(x: Int64, y: String)")
+        .one_of("second", ["String", "List(String)"])
+        .contains_one_of("third", ["Binary"]);
+    let arrays = concat()
+        .contains_one_of("receiver", ["Array("])
+        .contains_one_of("other", ["array of one Struct(", "array of three Struct("]);
+    let strings = concat()
+        .one_of("receiver", ["List(String)", "String"])
+        .is("second", "Struct(x: Int64, y: String)")
+        .contains_one_of("third", ["Binary"]);
+    // A release build of dageist refuses the other two with an error, and a task of the
+    // streaming engine can panic beside the refusal.
+    if !cfg!(debug_assertions) {
+        return vec![
+            Known::new(
+                Kind::PolarsPanicked,
+                after_a_struct,
+                "the walk cannot tell what a concat gives of a `Struct` beside strings and \
+                 binaries, and Polars' kernel of the concat is given values of more than one \
+                 dtype, reads each as the dtype of the first and panics; a debug build panics \
+                 before it, at its assertion of one dtype for what it joins (#891)",
+            )
+            .saying("called `Option::unwrap()` on a `None` value"),
+            Known::new(
+                Kind::PolarsPanicked,
+                arrays,
+                "the walk cannot tell what a concat gives of an array beside an array of structs. \
+                 A release build refuses it with an error, and a task of the streaming engine \
+                 can panic in the kernel of the concat beside the refusal, in one run and not in \
+                 another; a debug build panics at its assertion of one dtype for what it joins \
+                 (a Polars bug candidate, #292)",
+            )
+            .saying("called `Option::unwrap()` on a `None` value"),
+            Known::new(
+                Kind::PolarsPanicked,
+                strings,
+                "the walk cannot tell what a concat gives of strings beside a struct and \
+                 binaries. A release build refuses it with an error, and a task of the streaming \
+                 engine can panic as it reads the struct as a list beside the refusal, in one \
+                 run and not in another; a debug build panics at its assertion of one dtype for \
+                 what it joins (a Polars bug candidate, #292)",
+            )
+            .saying("invalid series dtype: expected `List`, got `struct"),
+        ];
+    }
+    let mut known = vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            after_a_struct,
+            "the walk cannot tell what a concat gives of a `Struct` beside strings and binaries, \
+             and a debug build of Polars asserts one dtype for what it joins and panics; a \
+             release build panics too, in the kernel of the concat (#891)",
+        )
+        .saying("assertion `left == right` failed"),
+    ];
+    known.extend([arrays, strings].map(|pattern| {
+        Known::new(
+            Kind::PolarsPanicked,
+            pattern,
+            "the walk cannot tell what a concat gives of structs beside values of another dtype, \
+             and a debug build of Polars asserts one dtype for what it joins and panics, where a \
+             release build refuses the concat with an error, beside which a task can panic. In a \
+             debug build, the same cell gives the panic in one run and an error of Polars in \
+             another (a Polars bug candidate, #292)",
+        )
+        .saying("assertion `left == right` failed")
+    }));
+    known
 }
 
 #[test]

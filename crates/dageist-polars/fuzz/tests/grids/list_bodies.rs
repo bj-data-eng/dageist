@@ -49,6 +49,7 @@ use polars::prelude::{DataFrame, DataType, Engine, IdxCa, IntoSeries, NamedFrom,
 use serde_json::{Value, json};
 
 use super::rolling::ExpressionContext;
+use super::shared_lines::a_string_is_no_code;
 
 /// The lists that the column `l` of a table holds, made of the three values of a column of the
 /// world: a value, a null and another value.
@@ -3157,6 +3158,11 @@ fn known_of_methods_run() -> Vec<Known<Kind>> {
 /// The lines of the grid of the methods.
 fn known_of_methods() -> Vec<Known<Kind>> {
     let mut known = known_of_methods_not_told();
+    known.push(a_string_is_no_code(
+        Pattern::new()
+            .is("method", "Expr.cat.to")
+            .is("inner dtype", "String"),
+    ));
     known.extend(known_of_methods_refused());
     known.extend(known_of_methods_run());
     known
@@ -3881,6 +3887,18 @@ fn known_of_bodies() -> Vec<Known<Kind>> {
             AN_EXCLUDE_AFTER_FIRST,
         ),
         known_of_constants_held(Pattern::new().is("receiver", "a window")),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("inner dtype", "Struct(x: Int64, y: String)")
+                .is("body", "the element where it is not null")
+                .is("lists", "empty sub-lists")
+                .one_of("entry", ["list.filter", "list.filter of the body itself"]),
+            "the walk has no class of a list of structs (#237), so it does not refuse the call, \
+             and Polars panics as it filters sub-lists that hold no `Struct` of a column of \
+             several chunks (a Polars bug candidate, #292)",
+        )
+        .saying("expected arrays of the same length"),
         known_of_counted_predicates(),
         known_of_heads_as_predicates(),
         Known::new(

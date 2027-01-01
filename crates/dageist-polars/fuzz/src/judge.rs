@@ -5,9 +5,10 @@
 //! - the walk refuses it and Polars allows it, or Polars refuses it and the walk allows it, which
 //!   are the disagreements;
 //! - the walk panics, or the case cannot be built, with the words of why;
-//! - Polars panics, where the walk allows the step: a panic that unwinds to the cell's thread, or
-//!   one that Polars catches on a thread of its own and turns into an error, which [`panics`] sees
-//!   and says belongs to the cell. A step the walk refuses is refused whatever Polars does of it;
+//! - Polars panics, where the walk allows the step or cannot tell it: a panic that unwinds to the
+//!   cell's thread, or one that Polars catches on a thread of its own and turns into an error,
+//!   which [`panics`] sees and says belongs to the cell. A step the walk refuses is refused
+//!   whatever Polars does of it;
 //! - the catalogue refuses to build the step, which the engine refuses before the walk is asked,
 //!   and the walk allows it;
 //! - Polars refuses it for another reason than the one the grid asks about, which sets it aside.
@@ -491,7 +492,8 @@ pub enum Outcome {
     BothAllow,
     BothRefuse,
     /// The walk refuses nothing but cannot tell the step, for the words the question counts, and
-    /// Polars refuses it: the step is not allowed as the walk's answer, which is what Polars says.
+    /// Polars refuses it with an error: the step is not allowed as the walk's answer, which is what
+    /// Polars says.
     CannotTellPolarsRefuses,
     /// The walk refuses nothing but cannot tell the step, for the words the question counts, and
     /// Polars allows it.
@@ -508,10 +510,10 @@ pub enum Outcome {
     },
     /// The walk panicked.
     WalkPanicked(String),
-    /// Polars panicked on a step the walk allows: the panic's words, and where it was raised. The
-    /// walk is to refuse an expression that makes Polars panic whatever its values, and does not
-    /// refuse a value that makes an otherwise valid expression panic: a grid names such a value
-    /// with a line.
+    /// Polars panicked on a step the walk allows or cannot tell: the panic's words, and where it
+    /// was raised. The walk is to refuse an expression that makes Polars panic whatever its
+    /// values, and does not refuse a value that makes an otherwise valid expression panic: a grid
+    /// names such a value with a line.
     PolarsPanicked(String),
     Unbuildable(String),
     /// The catalogue refuses to build the step, which the engine refuses before the walk is
@@ -860,13 +862,9 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         None
     };
     let outcome = match (walk_said, polars) {
-        // An expression the walk refuses is refused whatever Polars does of it, and a step the walk
-        // cannot tell is not allowed by it: a panic of Polars on either is no disagreement. Where
-        // the walk allows the step, Polars panicking on it is the cell's outcome.
+        // An expression the walk refuses is refused whatever Polars does of it. Where the walk
+        // allows the step or cannot tell it, Polars panicking on it is the cell's outcome.
         (Some(_), Some(_)) if panicked.is_some() => Outcome::BothRefuse,
-        (None, Some(_)) if panicked.is_some() && cannot_tell.is_some() => {
-            Outcome::CannotTellPolarsRefuses
-        }
         (None, Some(_)) if panicked.is_some() => Outcome::PolarsPanicked(
             panicked
                 .as_ref()

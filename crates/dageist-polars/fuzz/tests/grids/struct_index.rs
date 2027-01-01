@@ -319,7 +319,7 @@ fn dtype_grid() -> Verdicts<Outcome> {
 
 #[test]
 fn a_field_by_its_index_of_a_struct_of_every_dtype_is_what_polars_says() {
-    dtype_grid().assert_agree(&known_dtypes(), 500);
+    dtype_grid().assert_agree(&[], 500);
 }
 
 fn ends_grid() -> Verdicts<Outcome> {
@@ -338,23 +338,6 @@ fn ends_grid() -> Verdicts<Outcome> {
 #[test]
 fn a_field_by_its_index_at_the_ends_of_a_struct_is_what_polars_says_in_each_context() {
     ends_grid().assert_agree(&known_ends(), 1_000);
-}
-
-/// The cells that the grid of every dtype is known to differ in.
-fn known_dtypes() -> Vec<Known<Kind>> {
-    vec![
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new()
-                .one_of("field", ["Categorical", "Enum"])
-                .is("struct", "as a field")
-                .is("after", "name.keep"),
-            "the tables have no class of `Categorical` or `Enum`, so the walk gives a \
-             field of one of them no dtype and asks no method after it, where Polars renames it \
-             (#237)",
-        )
-        .saying("is not known"),
-    ]
 }
 
 /// The contexts whose statement holds a predicate of `when`.

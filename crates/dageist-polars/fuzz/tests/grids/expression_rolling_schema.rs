@@ -305,7 +305,36 @@ const NO_WINDOW: &str = "the walk refuses it whatever the rows, and a table of n
 
 fn known_of_arguments() -> Vec<Known<Kind>> {
     let of_no_rows = |parameters: Pattern| parameters.is("rows", "none");
+    let of_a_struct_body = || {
+        Pattern::new().one_of(
+            "parameter",
+            ["Expr.struct.eval(exprs)", "Expr.struct.with_fields(exprs)"],
+        )
+    };
     vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_a_struct_body().one_of(
+                "form",
+                [
+                    "a column",
+                    "its first value",
+                    "a condition with no otherwise",
+                ],
+            ),
+            "the item reads a column, which reads the rows of the table where the walk does not \
+             know that the `Struct` has one value for each row; Polars takes it on these rows: \
+             stricter by design (#885)",
+        )
+        .saying("rule struct-body-meets-the-rows"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            of_a_struct_body().is("form", "a literal"),
+            "the item is `polars.struct` of a literal, and the receiver of `rolling` is computed \
+             as a group, where the walk takes fields, literals, aggregations and operators alone \
+             beside a `Struct` of one value; Polars takes it: stricter by design (#885)",
+        )
+        .saying("rule struct-of-one-value-takes-operators-in-a-group"),
         Known::new(
             Kind::WalkRefusesOnly,
             of_no_rows(Pattern::new().is("parameter", "Expr.dt.round(every)")),

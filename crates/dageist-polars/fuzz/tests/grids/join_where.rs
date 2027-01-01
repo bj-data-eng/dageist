@@ -265,7 +265,23 @@ fn a_join_key_that_adds_an_alias_is_refused() {
                 Pattern::new(),
                 "Polars refuses the key for another reason than an alias, which the grids of the \
                  join keys hold",
-            )],
+            ), Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().one_of(
+                    "call",
+                    [
+                        "Expr.cat.ends_with",
+                        "Expr.cat.len_bytes",
+                        "Expr.cat.len_chars",
+                        "Expr.cat.slice",
+                        "Expr.cat.starts_with",
+                    ],
+                ),
+                "the key is a `cat` method of a column of integers, which the walk refuses by \
+                 `cat-method-takes-categories`, a rule whose refusals this grid does not count, \
+                 and Polars panics where it plans the join: a Polars bug candidate (#292)",
+            )
+            .saying("expected an Enum or Categorical type")],
             150,
         );
 }
@@ -1581,11 +1597,21 @@ fn parse_of(entry: &Entry) -> Option<(&'static str, [&'static str; 2])> {
         .map(|(_, format, strings)| (*format, *strings))
 }
 
+/// The calls that decode each string or binary value, of which no column of the world holds a
+/// valid one: without `strict` Polars gives a null for such a value in place of its refusal.
+const DECODES: [&str; 2] = ["Expr.bin.decode", "Expr.str.decode"];
+
+/// The calls whose body Polars takes from the elements and not from a column: a body of another
+/// height than the sub-arrays, and a predicate that is no `Boolean`.
+const BODIES_OF_THE_ELEMENTS: [&str; 2] = ["Expr.arr.eval", "Expr.list.filter"];
+
 /// Whether the run gives `parameter` of `entry` an argument in `run_call`: each needed one; the
 /// days of `duration`, whose parts are all optional, and whose call of literals alone Polars folds
-/// into a literal, which a rule refuses; and the format of a call of [`PARSES`] that is given one.
+/// into a literal, which a rule refuses; `strict` of a call of [`DECODES`]; and the format of a
+/// call of [`PARSES`] that is given one.
 fn is_given_by_the_run(entry: &Entry, parameter: &Parameter, run_call: &RunCall) -> bool {
     parameter.is_needed()
+        || (DECODES.contains(&entry.id().as_str()) && parameter.name() == "strict")
         || (entry.id().as_str() == "polars.duration" && parameter.name() == "days")
         || (run_call.parsed && parameter.name() == "format" && parse_of(entry).is_some())
 }
@@ -1594,7 +1620,8 @@ fn is_given_by_the_run(entry: &Entry, parameter: &Parameter, run_call: &RunCall)
 /// literal of [`axes::filler_of`] for what is no expression, for a count, an offset, a length or a
 /// share, which the guards of a size read, and for the patterns a string method matches many of at
 /// once, which are one list for the whole column. A count is `1` where the call takes counts of
-/// one. Values that no filler and no column of the world give: a duration string where the
+/// one, and the body of a call of [`BODIES_OF_THE_ELEMENTS`]. Values that no filler and no column
+/// of the world give: `strict` of `False` for a call of [`DECODES`], a duration string where the
 /// catalogue says the parameter holds one, a JSON path where it says it holds one, two names for
 /// the fields of the world's `Struct`, which Polars takes as many names of as it has fields, the
 /// dtype `Date` of `str.strptime`, whose dtype is temporal, and the format of [`PARSES`].
@@ -1611,6 +1638,9 @@ fn written_by_the_run(
         && parameter.name() == "format"
     {
         return Some(Ok(string(format)));
+    }
+    if DECODES.contains(&entry.id().as_str()) && parameter.name() == "strict" {
+        return Some(Ok(doc::boolean(false)));
     }
     if parameter.is_json_path() {
         return Some(Ok(string("$.a")));
@@ -1637,6 +1667,7 @@ fn written_by_the_run(
         || parameter.role().is_a_count()
         || matches!(parameter.role(), Role::Length | Role::Share)
         || parameter.name() == "offset"
+        || (parameter.body().is_some() && BODIES_OF_THE_ELEMENTS.contains(&entry.id().as_str()))
         || (entry.id().as_str().starts_with("Expr.str.")
             && matches!(parameter.name(), "patterns" | "replace_with"));
     is_literal.then(|| axes::filler_of(entry, parameter, Some(receiver)))
@@ -2156,8 +2187,7 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             .shared()
     };
     let nested = || Pattern::new().contains_one_of("dtypes", ["Array(", "List("]);
-    let no_class =
-        || Pattern::new().contains_one_of("dtypes", ["Categorical", "Enum", "List(Struct"]);
+    let no_class = || Pattern::new().contains_one_of("dtypes", ["List(Struct"]);
     vec![
         of(
             Kind::WalkRefusesOnly,
@@ -2230,15 +2260,17 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             no_class(),
             &["the dtype of the expression before"],
-            "the walk has no class of the dtype of the column of the first table, a `Categorical`, an `Enum` or a list of structs, and cannot tell what follows it, as in \
-             a `filter`; Polars takes the comparison (#607)",
+            "the walk has no class of the dtype of the column of the first table, a list of \
+             structs, and cannot tell what follows it, as in a `filter`; Polars takes the \
+             comparison (#237)",
         ),
         of(
             Kind::CannotTellPolarsAllows,
             no_class(),
             &["the dtype of an argument of"],
-            "the walk has no class of the dtype of the column of the second table, a `Categorical`, an `Enum` or a list of structs, and cannot tell what it is compared \
-             with, as in a `filter`; Polars takes the comparison (#607)",
+            "the walk has no class of the dtype of the column of the second table, a list of \
+             structs, and cannot tell what it is compared with, as in a `filter`; Polars takes \
+             the comparison (#237)",
         ),
         of(
             Kind::CannotTellPolarsAllows,
@@ -2246,6 +2278,18 @@ fn known_of_the_dtypes() -> Vec<Known<Kind>> {
             &["are cast field by field"],
             "the walk does not tell a comparison of `Struct`s of other fields, which Polars casts \
              field by field, as in a `filter`; Polars takes it (#607)",
+        ),
+        of(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("comparison", "!=")
+                .is("table", "every column all null")
+                .is("engine", "in memory")
+                .starts("dtypes", "unequal: Struct("),
+            &["assertion `left == right` failed"],
+            "the walk does not tell a comparison of `Struct`s of other fields, and Polars' \
+             in-memory engine panics on `!=` of them where every value is null: a Polars bug \
+             candidate (#292)",
         ),
         of(
             Kind::PolarsPanicked,
@@ -2413,13 +2457,13 @@ fn the_walk_and_polars_agree_on_the_forms_of_a_predicate_of_join_where() {
                     .one_of(
                         "table",
                         ["three rows, a null among them", "every column all null"],
-                    )
-                    .one_of("engine", ["streaming", "the one Polars picks"]),
-                "a predicate with a window in a `join_where` that keeps the rows without a match \
-                 panics Polars' streaming engine by chance, such as where Polars has two threads, \
-                 so that a run names some of these cells or none; the engine refuses the \
-                 predicate by `join-where-predicate-is-elementwise`: a Polars bug candidate \
-                 (#292)",
+                    ),
+                "a `join_where` that keeps the rows without a match runs a predicate with a \
+                 window on parts of the pairs, in the join of the in-memory engine whichever \
+                 engine is asked, and the parts share the groups of the window: Polars panics or \
+                 ends the process by chance, such as where it has two threads, so that a run \
+                 names some of these cells or none; the engine refuses the predicate by \
+                 `join-where-predicate-is-elementwise`: a Polars bug candidate (#292)",
             )
             .saying_one_of(&[
                 "assertion failed: (*idx as usize) < len",
@@ -2493,7 +2537,7 @@ fn the_engine_takes_the_elementwise_predicates_of_join_where() {
 
 /// The calls that the engine refuses as not elementwise with the arguments of the receiver's
 /// class.
-const NOT_ELEMENTWISE_CALLS: [&str; 122] = [
+const NOT_ELEMENTWISE_CALLS: [&str; 124] = [
     "Expr.all",
     "Expr.any",
     "Expr.append",
@@ -2506,6 +2550,8 @@ const NOT_ELEMENTWISE_CALLS: [&str; 122] = [
     "Expr.arg_unique",
     "Expr.arr.explode",
     "Expr.backward_fill",
+    "Expr.bin_quantiles",
+    "Expr.bin_ranks",
     "Expr.bitwise_and",
     "Expr.bitwise_or",
     "Expr.bitwise_xor",
@@ -2675,7 +2721,7 @@ const READS_OTHER_ROWS: &str = "it aggregates, appends, filters or reads the row
 
 /// The calls for which the search finds nothing that the engine takes on the table of rows, each
 /// with why, beside those of [`NOT_ELEMENTWISE_CALLS`].
-const NOT_COMPARED: [(&str, &str); 37] = [
+const NOT_COMPARED: [(&str, &str); 39] = [
     ("Expr.alias", ADDS_AN_ALIAS),
     ("polars.arg_sort_by", ADDS_AN_ALIAS),
     ("polars.cum_sum_horizontal", ADDS_AN_ALIAS),
@@ -2713,6 +2759,15 @@ const NOT_COMPARED: [(&str, &str); 37] = [
     (
         "polars.element",
         "it stands only where the elements of a list or the values of a pivot are evaluated",
+    ),
+    (
+        "polars.field",
+        "it stands only in a body over the fields of a struct",
+    ),
+    (
+        "Expr.list.filter",
+        "Polars' `join_where` refuses its predicate, which reads `element()`: it finds no column \
+         `''` (a Polars bug candidate, #292)",
     ),
     (
         "Expr.list.to_array",

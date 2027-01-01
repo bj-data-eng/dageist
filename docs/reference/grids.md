@@ -787,3 +787,4 @@ These hold the root of the test target and the shared code of the grid files. Th
 | [`child.rs`](../../crates/dageist-polars/fuzz/tests/grids/child.rs) | This file asks each cell of a grid in a child process. A grid uses it for the calls that can end or hang the process that asks them. |
 | [`main.rs`](../../crates/dageist-polars/fuzz/tests/grids/main.rs) | This test target holds the walk of the engine to Polars over grids. Each grid uses the framework of `dageist_fuzz::grid`. The axes and the judge of each grid come from `dageist-polars-fuzz`. |
 | [`panic_support.rs`](../../crates/dageist-polars/fuzz/tests/grids/panic_support.rs) | This file holds the code that the grids of the calls that make Polars panic share. |
+| [`shared_lines.rs`](../../crates/dageist-polars/fuzz/tests/grids/shared_lines.rs) | This file holds the `Known` lines that one cause makes in the grids of several files. |

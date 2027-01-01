@@ -100,13 +100,14 @@ review accepts the change.
      census (`cargo test --offline --locked -p dageist-tauri -- corpus:: census::`).
      These checks find a handwritten list that lacks the new entry or rule. Run
      all of them after the refresh of the snapshots.
-   - the targets `document`, `tables` and `allowed_fuzz` of the harness
-     (`dageist-polars-fuzz`) in a debug build, and Clippy of
-     `dageist-engine-client`, if the change adds a class or changes the harness.
-     The grids of such a change already build Polars, so these runs are short.
-     They find a test helper, a count or the size of a type that the change makes
-     wrong. Apart from the refresh of the tables, the runs of these targets in
-     the `measure` profile stay long checks.
+   - the targets `document`, `framework`, `tables` and `allowed_fuzz` of the
+     harness (`dageist-polars-fuzz`) in a debug build, and Clippy of
+     `dageist-engine-client`, if the change adds a class, adds or widens a rule,
+     or changes the harness. The grids of such a change already build Polars, so
+     these runs are short. They find a test helper, a count or the size of a type
+     that the change makes wrong, and a step of `framework` that a rule refuses.
+     Apart from the refresh of the tables, the runs of these targets in the
+     `measure` profile stay long checks.
 3. **List the long checks.** Put them in the report, under "Checks after the
    review". Name each mutation with the grid or the test that must fail on it.
    The list includes the checks of each package that depends on a changed one,

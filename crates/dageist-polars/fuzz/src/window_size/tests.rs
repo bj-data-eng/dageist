@@ -490,6 +490,72 @@ fn the_rows_that_the_windows_of_an_expression_hold_are_bounded_nested_and_beside
 }
 
 #[test]
+fn a_pattern_as_the_index_of_an_expression_is_counted_as_windows_over_each_column() {
+    // Two columns, `i` and `j`, that count the rows: 223 rows are 2 * 223^2 = 99,458 rows in
+    // windows, 224 are 100,352.
+    let twice = |rows: i64| {
+        let counted: Vec<i64> = (0..rows).collect();
+        df!("i" => counted.clone(), "j" => counted).expect("a table")
+    };
+    let over = |name: &str, period: &str| selecting(vec![length_then(vec![rolled(name, period)])]);
+    for name in ["*", "^[ij]$", "^i$"] {
+        assert!(!held(&over(name, "1i"), &twice(223)), "{name}");
+        assert!(held(&over(name, "1i"), &twice(224)), "{name}");
+        // A table of no rows makes no window.
+        assert!(!held(&over(name, "1i"), &twice(0)), "{name}");
+    }
+    // What holds a column back holds back a pattern that can match it: an index near the end of
+    // `Int64`, and on groups a `period` below zero.
+    let near = df!("i" => [0_i64, 1], "j" => [0_i64, i64::MAX]).expect("a table");
+    assert!(held(&over("*", "1i"), &near));
+    assert!(held(
+        &aggregating(length_then(vec![rolled("*", "-1i")])),
+        &twice(3)
+    ));
+    // The factor is the columns of the widest table that the document reads.
+    let narrow = df!("k" => [0_i64]).expect("a table");
+    assert!(past_what_is_asked(
+        &over("*", "1i"),
+        &[&narrow, &twice(224)],
+        &[]
+    ));
+    // Polars expands the expression that holds a pattern, so the factors of two patterns
+    // multiply: 111 rows are 4 * 2 * 111^2 = 98,568 rows in windows, 112 are 100,352.
+    let beside = selecting(vec![
+        length_then(vec![rolled("*", "1i")]),
+        length_then(vec![rolled("*", "2i")]),
+    ]);
+    assert!(!held(&beside, &twice(111)));
+    assert!(held(&beside, &twice(112)));
+    // The windows of a case count the factor too: 3 rows and 2 columns make 6.
+    let (read, _) = fragments(&over("*", "1i"));
+    assert_eq!(windows(&read, &[&twice(3)]), Some(6));
+    // In a body, which columns a pattern matches is not read.
+    let elements = || then(element(), [rolled("i", "1i")]);
+    assert!(!held_in_a_body(
+        column("l"),
+        "Expr.list.eval",
+        elements(),
+        3
+    ));
+    for name in ["*", "^i$"] {
+        let body = then(element(), [rolled(name, "1i")]);
+        assert!(
+            held_in_a_body(column("l"), "Expr.list.eval", body, 3),
+            "{name}"
+        );
+    }
+    // In a predicate of `join_where` a column can carry the suffix of the other table, so the
+    // columns that a pattern matches are ones the guard cannot read.
+    let joined = document(vec![step(
+        "s",
+        "LazyFrame.join_where",
+        json!({ "predicates": many(vec![length_then(vec![rolled("*", "1i")])]) }),
+    )]);
+    assert!(held(&joined, &twice(3)));
+}
+
+#[test]
 fn an_expression_in_the_aggregates_of_a_window_grouping_is_counted_in_each_window() {
     // `rolling` of the table has a window for each row: 46^3 = 97,336, 47^3 = 103,823.
     let rows = in_windows(
@@ -554,8 +620,6 @@ fn an_expression_rolling_that_cannot_be_read_is_held_back() {
         json!({ "index_column": index(), "period": duration("1i"), "offset": { "string": "1i" } }),
         json!({ "index_column": column("i"), "period": duration("1i") }),
         json!({ "index_column": { "columns": ["i", "i"] }, "period": duration("1i") }),
-        json!({ "index_column": { "columns": ["*"] }, "period": duration("1i") }),
-        json!({ "index_column": { "columns": ["^i$"] }, "period": duration("1i") }),
     ] {
         assert!(held(&given(arguments.clone()), &table), "{arguments}");
     }

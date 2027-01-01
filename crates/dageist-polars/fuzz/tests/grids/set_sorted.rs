@@ -60,7 +60,7 @@ use polars::prelude::{
 use serde_json::{Map, Value, json};
 
 use super::explode_elements::{by_in_memory_engine, in_memory_line, streaming_line};
-use super::rolling::NO_CLASS;
+use super::shared_lines::no_value_to_cast;
 
 const SET_SORTED: &str = "LazyFrame.set_sorted";
 
@@ -1265,7 +1265,17 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
     let casts = ["cast the column to String", "cast the column to Float64"];
     // The data of a table that holds no value to cast.
     let no_values = ["no rows", "every column all null"];
+    // A claim on a column that holds no value leaves the cast nothing to read.
+    let of_no_value = |column: &str| {
+        no_value_to_cast(
+            Pattern::new()
+                .is("column", column)
+                .one_of("data", no_values)
+                .is("step", "cast the column to Float64"),
+        )
+    };
     let mut known = vec![
+        of_no_value("Categorical"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of(
@@ -1313,34 +1323,6 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
              since it takes every row from `other` (#292)",
         )
         .saying("unwrap"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("column", NO_CLASS).one_of(
-                "step",
-                fills.into_iter().chain(casts).chain([
-                    "shift",
-                    "filter on the column",
-                    "remove the nulls of the column",
-                    "the greatest over the column",
-                    "with_columns_seq, the greatest over the column",
-                    "pivot the greatest of the column",
-                    "interpolate",
-                ])
-                .chain(JOIN_WHERE_STEPS),
-            ),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell what \
-             a call on one of them gives, where Polars allows the calls it can make of them (#237)",
-        )
-        .saying_one_of(&[
-            "before `Expr.fill_null`",
-            "before `Expr.shift`",
-            "before `Expr.is_not_null`",
-            "before `Expr.is_null`",
-            "before `Expr.max`",
-            "before `Expr.cast`",
-            "before `Expr.lt`",
-            "before `Expr.interpolate`",
-        ]),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()

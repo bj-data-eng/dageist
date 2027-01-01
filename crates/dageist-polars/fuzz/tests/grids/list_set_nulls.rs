@@ -704,6 +704,17 @@ fn known() -> Vec<Known<Kind>> {
         )
         .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().is(
+                "null",
+                "an imploded null with an explicit dtype added to the first of a column",
+            ),
+            "the walk gives no dtype to what an operator makes of an imploded null, and Polars \
+             panics where it adds a list of one row that holds a single null to a longer column \
+             (#827)",
+        )
+        .saying("called `Option::unwrap()` on a `None` value"),
+        Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("null", "a null cast to a list"),
             "the walk does not know the dtype of a null cast to a list, and thus its supertype \
@@ -721,11 +732,11 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "pivot aggregate"),
-            "the tables measure a set method in a pivot's aggregate on the rows of the table, where \
-             Polars' kernel asserts that the two lists are as many as one another and panics on the \
-             group of one beside the lists of the table, and the walk keeps the refusal the tables \
+            "the tables measure a set method in a pivot's aggregate beside a null, as a group has \
+             no other column, and Polars' kernel asserts that the one null is as many as the \
+             three values of the group and panics, and the walk keeps the refusal the tables \
              record: the data decide whether the two lists are as many, and Polars panics where \
-             they are not (a Polars bug candidate, #292)",
+             they are not (#826)",
         )
         .saying("Polars panicked"),
         Known::new(

@@ -524,7 +524,7 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
         } else if parameter.is_needed() {
             arguments.insert(
                 parameter.name().to_owned(),
-                axes::filler(parameter, Some(column))?,
+                axes::filler(param.entry, parameter, Some(column))?,
             );
         }
     }
@@ -601,7 +601,10 @@ fn made_expression(point: &Made) -> Result<Value, String> {
             };
             arguments.insert(parameter.name().to_owned(), literal);
         } else if parameter.is_needed() {
-            arguments.insert(parameter.name().to_owned(), axes::filler(parameter, None)?);
+            arguments.insert(
+                parameter.name().to_owned(),
+                axes::filler(param.entry, parameter, None)?,
+            );
         }
     }
     Ok(expression_from(
@@ -809,6 +812,26 @@ fn known_integers() -> Vec<Known<Kind>> {
 /// The cells of a function of numeric literals, as a join's key, where the walk and Polars part.
 fn known_function_parameters() -> Vec<Known<Kind>> {
     let mut known = vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("dtype", "Categorical")
+                .is("value", "null"),
+            "a null holds no value to cast, so that Polars takes it as a part of the function, \
+             where the tables measured the call on a column of values and recorded that Polars \
+             refuses a `Categorical` (#228)",
+        )
+        .saying("cannot cast categorical types"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("part", "polars.sum_horizontal(exprs)")
+                .is("dtype", "Categorical"),
+            "Polars fills the nulls of what it sums only where the values hold one, and a \
+             `Categorical` literal of a value holds none, where the tables measured a column \
+             with nulls and recorded that Polars fills no `Categorical`: the data decide (#258)",
+        )
+        .saying("fill-null strategy Zero not supported"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1147,6 +1170,23 @@ fn known_datetime_function_parameters() -> Vec<Known<Kind>> {
 /// A literal count or length, which Polars reads at execution and the walk does not read.
 fn known_counts() -> Vec<Known<Kind>> {
     vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("parameter", "Expr.bin.get(index)"),
+            "an index out of the bounds of a value, the literal or the column being the index, is \
+             refused where `null_on_oob` is not set: decided by the data",
+        )
+        .saying("get index is out of bounds"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("dtype", "Categorical")
+                .is("value", "null"),
+            "a null holds no value to cast, so that Polars takes it as a count, a length, an \
+             index or a part, where the tables measured the call with numbers and recorded that \
+             Polars refuses a `Categorical` (#228)",
+        )
+        .saying("cannot cast categorical types"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("order", "the column first"),
@@ -1575,6 +1615,9 @@ fn known_strings_measured_as_1d() -> Known<Kind> {
             "parameter",
             [
                 "Expr.and_(others)",
+                "Expr.bin.head(n)",
+                "Expr.bin.slice(length)",
+                "Expr.bin.tail(n)",
                 "Expr.clip(lower_bound)",
                 "Expr.clip(upper_bound)",
                 "Expr.or_(others)",
@@ -2248,10 +2291,61 @@ fn known_comparison_refused_at_execution() -> Vec<Known<Kind>> {
     known
 }
 
+/// The comparisons of a category with what is no string and no category, which Polars refuses
+/// where it runs them.
+fn known_categories_compared_at_the_rows() -> Vec<Known<Kind>> {
+    let typed: Vec<&str> = INTEGER_AND_FLOAT_DTYPES
+        .into_iter()
+        .chain(TEMPORAL_COLUMNS)
+        .chain(["Boolean", "Binary"])
+        .collect();
+    let words = [
+        "cannot compare categorical with",
+        "cannot compare enum with",
+    ];
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", CATEGORIES)
+                .is("dtype", "none"),
+            "Polars refuses to compare a category with a number without an explicit dtype where \
+             it runs the comparison, and the walk does not refuse the number (#227)",
+        )
+        .saying_one_of(&words),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", CATEGORIES)
+                .one_of("dtype", typed),
+            "Polars refuses to compare a category with a literal of another dtype where it runs \
+             the comparison, and the walk does not refuse it (#370)",
+        )
+        .saying_one_of(&words),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", CATEGORIES)
+                .is("dtype", "Null"),
+            "Polars refuses to compare a category with a null of the dtype Null where it runs the \
+             comparison, and the walk does not refuse it (#228)",
+        )
+        .saying_one_of(&words),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("dtype", "Categorical"),
+            "Polars refuses to compare a `Categorical` literal with a column of another dtype \
+             where it runs the comparison, and the walk does not refuse it (#370)",
+        )
+        .saying_one_of(&words),
+    ]
+}
+
 /// What Polars refuses when it evaluates a comparison, which the walk does not judge by the dtypes
 /// the two sides have. The grids that cross the literals with a comparison share these lines.
 fn known_comparisons_refused_at_execution() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = known_categories_compared_at_the_rows();
+    known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
@@ -2374,7 +2468,8 @@ fn known_comparisons_refused_at_execution() -> Vec<Known<Kind>> {
             "conversion from `struct[",
             "is_close operation not supported for dtype `struct[",
         ]),
-    ]
+    ]);
+    known
 }
 
 /// A bitwise call that Polars refuses at execution.
@@ -2836,6 +2931,7 @@ fn at_the_rows_of_every_cell_the_walk_takes_shift_with_one_argument_as_polars_do
 
 fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
     let mut known = known_casts();
+    known.push(known_a_string_that_is_no_category());
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -2951,6 +3047,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.push(known_booleans_replaced_by_other_temporal_literals());
     known.extend(known_binary_by_role());
     known.push(known_binary_column_bounded_by_the_literal());
+    known.extend(known_categories_by_role());
     // The grid asked the rows of every cell may judge these otherwise, so the lines are shared.
     known.push(known_date_out_of_bounds().shared());
     known.push(known_null_with_dtype_folded().shared());
@@ -3035,6 +3132,142 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
     known
 }
 
+/// The column dtypes of which the tables hold no number: categories and `Binary`.
+const CATEGORIES_AND_BINARY: [&str; 3] = ["Binary", "Categorical", "Enum"];
+
+/// The columns of categories.
+const CATEGORIES: [&str; 2] = ["Categorical", "Enum"];
+
+/// A string literal that is cast to an `Enum` of which it is no category.
+fn known_a_string_that_is_no_category() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("column", "Enum").one_of(
+            "parameter",
+            [
+                "Expr.extend_constant(value)",
+                "Expr.index_of(element)",
+                "Expr.shift(fill_value)",
+            ],
+        ),
+        "the string literal is no category of the `Enum` that the call casts it to, which the \
+         rule refuses; Polars takes the call on these rows: stricter by design (#292)",
+    )
+    .saying("rule enum-literal-is-a-category")
+}
+
+/// The calls of a category in the grid of the literals by their role that the walk and Polars
+/// judge apart, at the plan and at the rows.
+fn known_categories_by_role() -> Vec<Known<Kind>> {
+    vec![
+        known_a_string_that_is_no_category(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Enum")
+                .is("parameter", "Expr.fill_null(value)"),
+            "the rule refuses a `String` literal that fills an `Enum`, as Polars plans another \
+             dtype than it gives for some such fills; Polars takes this one: stricter by design (a \
+             Polars bug candidate, #292)",
+        )
+        .saying("rule enum-fill-takes-no-string-literal"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Enum")
+                .is("dtype", "Categorical")
+                .one_of(
+                    "parameter",
+                    [
+                        "Expr.clip(lower_bound)",
+                        "Expr.clip(upper_bound)",
+                        "Expr.shift(fill_value)",
+                    ],
+                ),
+            "the rule refuses a `Categorical` put with an `Enum`, whose categories are not the \
+             same; Polars takes the call on these rows: stricter by design (#292)",
+        )
+        .saying("rule categories-are-the-same"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "String")
+                .is("dtype", "Categorical")
+                .is("parameter", "Expr.fill_null(value)"),
+            "the tables record that Polars' schema says `Categorical` where its rows give \
+             `String` for this fill, which the walk keeps as a refusal; Polars refuses none of \
+             these cells (a Polars bug candidate, #292)",
+        )
+        .saying("the schema says Categorical and the rows give String"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", ["Boolean", "Struct(x: Int64, y: String)"])
+                .is("dtype", "Categorical"),
+            "Polars finds no supertype of a `Categorical` literal and a Boolean, or a field of the \
+             struct, at schema resolution; the walk does not refuse it (#370)",
+        )
+        .saying_one_of(&["of cat and", " and cat"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", CATEGORIES)
+                .is("dtype", "none")
+                .is("parameter", "Expr.index_of(element)"),
+            "Polars casts the number that is looked for to the category, and cannot; the walk does \
+             not refuse a number without an explicit dtype there (#227)",
+        )
+        .saying_one_of(&["losslessly to cat", "losslessly to enum"]),
+    ]
+}
+
+/// The calls of a category that Polars refuses where it runs them, and the walk allows.
+fn known_categories_by_role_at_the_rows() -> Vec<Known<Kind>> {
+    let words = [
+        "supertype of cat and",
+        "supertype of enum and",
+        " and cat",
+        " and enum",
+        "to cat is not supported",
+        "to enum is not supported",
+        "cannot cast categorical types to",
+        "failed to materialize unknown type",
+    ];
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", CATEGORIES)
+                .is("dtype", "none"),
+            "Polars refuses a number without an explicit dtype beside a category where it runs \
+             the call, and the walk does not refuse the number (#227)",
+        )
+        .saying_one_of(&words),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("dtype", "Categorical"),
+            "Polars finds no supertype of a `Categorical` literal and the dtype beside it, or \
+             casts one to the other and cannot, where it runs the call; the walk does not refuse \
+             it (#370)",
+        )
+        .saying_one_of(&words),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("column", CATEGORIES)
+                .one_of("dtype", DATETIME_DTYPES)
+                .one_of(
+                    "parameter",
+                    ["Expr.replace_strict(default)", "Expr.replace_strict(new)"],
+                )
+                .is("value", "-9223372036854775808"),
+            "Polars panics where it casts a datetime at the edge of `Int64` to the values of a \
+             strict replacement of a category (a Polars bug candidate, #292)",
+        )
+        .saying("invalid or out-of-range datetime"),
+    ]
+}
+
 /// The comparisons of a `Binary` that Polars refuses at execution and the walk allows.
 fn known_binary_compared_at_the_rows() -> Vec<Known<Kind>> {
     let of_no_issue_of_temporals = ["Boolean"]
@@ -3102,14 +3335,15 @@ fn known_binary_by_role() -> Vec<Known<Kind>> {
         "Expr.truediv(other)",
         "Expr.truncdiv(other)",
     ];
-    let stricter = "the two dtypes have no supertype, and the rule refuses the fill whatever the \
-                    count; the grid shifts by 0, which keeps every row, where Polars gives the \
-                    column: stricter by design";
+    let stricter = "the two dtypes have no supertype, or one is a category, and the rule refuses \
+                    the fill whatever the count; the grid shifts by 0, which keeps every row, \
+                    where Polars gives the column: stricter by design (a Polars bug candidate, \
+                    #292)";
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("column", "Binary")
+                .one_of("column", CATEGORIES_AND_BINARY)
                 .is("parameter", "Expr.shift(fill_value)")
                 .is("order", "the column first"),
             stricter,
@@ -3119,7 +3353,7 @@ fn known_binary_by_role() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("dtype", "Binary")
+                .one_of("dtype", ["Binary", "Categorical"])
                 .is("parameter", "Expr.shift(fill_value)")
                 .is("order", "the column first"),
             stricter,
@@ -3129,7 +3363,7 @@ fn known_binary_by_role() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("column", "Binary")
+                .one_of("column", CATEGORIES_AND_BINARY)
                 .is("dtype", "none")
                 .is("order", "the column first")
                 .one_of(
@@ -3146,11 +3380,16 @@ fn known_binary_by_role() -> Vec<Known<Kind>> {
                         "Expr.xor(other)",
                     ],
                 ),
-            "Polars plans an unknown dtype for these calls of a `Binary` and a numeric literal \
-             without an explicit dtype, and refuses them only where it runs them; the walk refuses \
-             them at the schema: the verdict is the same, and its stage is not",
+            "Polars plans an unknown dtype for these calls of a `Binary`, a `Categorical` or an \
+             `Enum` and a numeric literal without an explicit dtype, and refuses them only where \
+             it runs them; the walk refuses them at the schema: the verdict is the same, and its \
+             stage is not (#227)",
         )
-        .saying("tables of Polars at SchemaResolution: failed to determine supertype of binary")
+        .saying_one_of(&[
+            "tables of Polars at SchemaResolution: failed to determine supertype of binary",
+            "tables of Polars at SchemaResolution: failed to determine supertype of cat",
+            "tables of Polars at SchemaResolution: failed to determine supertype of enum",
+        ])
         .shared(),
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -3215,7 +3454,7 @@ fn known_binary_by_role_at_the_rows() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("column", "Binary")
+                .one_of("column", CATEGORIES_AND_BINARY)
                 .is("dtype", "Duration(us)")
                 .one_of("parameter", replaced),
             "the grid supplies a string for the other branch of replace_strict, and Polars casts \
@@ -3230,12 +3469,13 @@ fn known_binary_column_bounded_by_the_literal() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new()
-            .is("column", "Binary")
+            .one_of("column", CATEGORIES_AND_BINARY)
             .is("parameter", "Expr.is_between(upper_bound)")
             .is("order", "the literal first"),
         "the other bound of the interval is a string literal without an explicit dtype, which the \
-         grid gives for a `Binary` column; Polars refuses to compare a numeric or temporal literal \
-         with it at execution, and the walk leaves that bound not known and allows the call (#370)",
+         grid gives for a `Binary`, a `Categorical` or an `Enum` column; Polars refuses to compare \
+         a numeric or temporal literal with it at execution, and the walk leaves that bound not \
+         known and allows the call (#370)",
     )
     .saying_one_of(&[
         "cannot compare 'date/datetime/time' to a string value",
@@ -3255,6 +3495,11 @@ fn the_walk_takes_a_comparison_in_a_condition_with_equal_branches_as_polars_does
 fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agrees_with_polars() {
     let mut known = known_casts();
     known.push(known_null_with_dtype_folded().shared());
+    known.extend(
+        known_categories_compared_at_the_rows()
+            .into_iter()
+            .map(Known::shared),
+    );
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -3352,6 +3597,7 @@ fn at_the_rows_of_every_cell_the_walk_takes_a_literal_by_the_role_of_its_paramet
     known.extend(known_literal_refused_at_execution());
     known.extend(known_binary_compared_at_the_rows());
     known.extend(known_binary_by_role_at_the_rows());
+    known.extend(known_categories_by_role_at_the_rows());
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));

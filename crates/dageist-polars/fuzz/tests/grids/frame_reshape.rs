@@ -2528,10 +2528,48 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_where_the_rows_decide());
     known.extend(known_polars_bugs());
     known.extend(known_integer_beside_a_decimal());
+    known.extend(known_third_column_beside_an_integer_and_a_decimal());
     known.into_iter().map(Known::shared).collect()
 }
 
 const ROWS: &str = "three rows, a null among them";
+
+/// The dtypes of the third column of an unpivot that have no supertype with a `Decimal`.
+const NO_SUPERTYPE_WITH_A_DECIMAL: [&str; 8] = [
+    "Array(Int64, 2)",
+    "Binary",
+    "Categorical",
+    "Date",
+    "Datetime(us)",
+    "Datetime(us, UTC)",
+    "Enum",
+    "List(Int64)",
+];
+
+/// A third column with no supertype after an integer and a decimal, on which Polars panics.
+fn known_third_column_beside_an_integer_and_a_decimal() -> Vec<Known<Kind>> {
+    let integers = ["Int64", "UInt64"];
+    let decimal = ["Decimal(10, 2)"];
+    [
+        (integers.as_slice(), decimal.as_slice()),
+        (&decimal, &integers),
+    ]
+    .into_iter()
+    .map(|(first, second)| {
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("first column", first)
+                .one_of("second column", second)
+                .one_of("third column", NO_SUPERTYPE_WITH_A_DECIMAL),
+            "the walk cannot tell the dtype that an integer and a decimal meet in (#413), so \
+                 it does not refuse a third column that has no supertype with it, and Polars \
+                 panics where it plans the unpivot (a Polars bug candidate, #292)",
+        )
+        .saying("failed to determine supertype of decimal")
+    })
+    .collect()
+}
 
 /// The world's struct, which is the one column of its dtype.
 const STRUCT: &str = "Struct(x: Int64, y: String)";

@@ -45,7 +45,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, select};
+use super::rolling::{ExpressionContext, Form, given, select};
 use super::two_expressions::{ONE_VALUE, STREAMING, counts, own_receivers};
 use super::value_methods::{Operand, operand_forms};
 
@@ -1133,13 +1133,6 @@ fn known() -> Vec<Known<Kind>> {
              which Polars' in-memory engine does and its streaming engine broadcasts (#237, #430)",
         )
         .saying("DataFrame height"),
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for Categorical or Enum, so the walk cannot tell what \
-             `reshape` gives of one (#237)",
-        )
-        .saying("is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("before", "arrays of arrays"),

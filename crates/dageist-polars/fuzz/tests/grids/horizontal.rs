@@ -72,7 +72,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, given, known_unbuildable, select};
 use super::two_expressions::{THE_PAIRS_CROSS_EVERY_COLUMN, of_every_unit, second_of_every_unit};
 use super::value_methods::{Operand, operand_forms, operands};
 
@@ -916,21 +916,6 @@ fn known() -> Vec<Known<Kind>> {
         [
             Known::new(
                 Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("operand", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one beside another expression or whether it takes it, and does \
-                 not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::CannotTellPolarsAllows,
                 Pattern::new().starts("third", ""),
                 "Polars takes the supertype of three expressions or more one after another and \
                  casts each to it, which the pairs of the tables do not say, so the walk gives no \
@@ -956,6 +941,7 @@ fn known() -> Vec<Known<Kind>> {
             )
             .saying_one_of(&[
                 "casting from ",
+                "cannot cast categorical types",
                 "conversion from ",
                 "must specify one field in the struct",
             ]),
@@ -969,6 +955,7 @@ fn known() -> Vec<Known<Kind>> {
             )
             .saying_one_of(&[
                 "casting from ",
+                "cannot cast categorical types",
                 "conversion from ",
                 "must specify one field in the struct",
             ]),
@@ -1020,12 +1007,15 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().one_of("function", ["polars.sum_horizontal"]),
                 "Polars fills the nulls of what it sums only where the values hold one, and \
-                 refuses that for a list, an array or a struct (\"fill null strategy not yet \
-                 supported\"): the tables measured a column that holds nulls, and the first value \
-                 or the first row of it holds no null where the table has a row, which Polars \
-                 sums as it is (#258)",
+                 refuses that for a list, an array, a struct or a `Categorical` (\"fill null \
+                 strategy not yet supported\"): the tables measured a column that holds nulls, \
+                 and a literal, the first value or the first row of it holds no null where the \
+                 table has a row, which Polars sums as it is (#258)",
             )
-            .saying("fill null strategy not yet supported"),
+            .saying_one_of(&[
+                "fill null strategy not yet supported",
+                "fill-null strategy Zero not supported",
+            ]),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("function", ["polars.sum_horizontal"]),
@@ -1069,6 +1059,17 @@ fn known() -> Vec<Known<Kind>> {
                 "filter predicate must be of type",
                 "invalid series dtype: expected `Boolean`",
             ]),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("function", ["polars.coalesce", "polars.sum_horizontal"])
+                    .is("receiver", "Categorical"),
+                "the tables record that Polars' schema says `Categorical` where its rows give \
+                 `String` for this call of a `Categorical` and a `String`, a disagreement of its \
+                 own that the walk keeps as a refusal; Polars refuses none of these cells (a \
+                 Polars bug candidate, #292)",
+            )
+            .saying("the schema says Categorical and the rows give String"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("function", "polars.mean_horizontal"),

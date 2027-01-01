@@ -81,7 +81,7 @@ use dageist_polars_fuzz::world::{Column, World, values_of};
 use polars::prelude::{DataFrame, DataType, Engine, IntoSeries, NamedFrom, Series, StructChunked};
 use serde_json::{Value, json};
 
-use super::rolling::{NO_CLASS, known_unbuildable};
+use super::rolling::known_unbuildable;
 
 /// A string a call is given, as it stands to the name of the column the call follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2051,16 +2051,7 @@ fn a_key_named_by_the_first_column_it_reads_repeats_a_pair_as_polars_says() {
 // what the walk and Polars say apart
 
 fn known() -> Vec<Known<Kind>> {
-    let mut known = known_unbuildable();
-    known.extend([Known::new(
-        Kind::CannotTellPolarsAllows,
-        Pattern::new().one_of("column", NO_CLASS),
-        "the tables have no class for Categorical or Enum, so the walk cannot tell what a \
-         call on one of them gives, where Polars allows the calls it can make on them (#237)",
-    )
-    .saying("is not known")
-    .shared()]);
-    known
+    known_unbuildable()
 }
 
 /// The calls of `replace` whose pattern is a regular expression or whose value names a group.

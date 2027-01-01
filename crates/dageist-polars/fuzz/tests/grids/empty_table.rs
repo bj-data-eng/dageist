@@ -201,7 +201,7 @@ fn root(entry: &'static Entry, given: Given) -> Result<Value, String> {
                     _ => one,
                 }
             }
-            _ if parameter.is_needed() => axes::filler(parameter, None)?,
+            _ if parameter.is_needed() => axes::filler(entry, parameter, None)?,
             _ => continue,
         };
         arguments.insert(parameter.name().to_owned(), value);
@@ -519,7 +519,7 @@ fn step_arguments(entry: &'static Entry, table: &DataFrame) -> Result<Value, Str
                     _ => column(name),
                 }
             }
-            _ if parameter.is_needed() => axes::filler(parameter, None)?,
+            _ if parameter.is_needed() => axes::filler(entry, parameter, None)?,
             _ => continue,
         };
         arguments.insert(parameter.name().to_owned(), value);

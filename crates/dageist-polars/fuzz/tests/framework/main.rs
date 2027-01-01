@@ -18,7 +18,8 @@ use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::polars_example_dtype;
-use dageist_polars_fuzz::world::{World, dtypes_without_a_class};
+use dageist_polars_fuzz::world::{World, arrays_of_nested_values, dtypes_without_a_class};
+use polars::prelude::DataFrame;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -293,6 +294,34 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it()
 }
 
 #[test]
+fn a_panic_of_polars_where_the_walk_cannot_tell_is_no_agreement() {
+    // The walk has no class of an array of lists, so it cannot tell what a call gives of it.
+    // Polars 2.2.0 has no `nearest` interpolation of an array and panics on one that holds a null.
+    let (_, values) = arrays_of_nested_values()
+        .into_iter()
+        .find(|(label, _)| label == "Array(List(Int64), 1)")
+        .expect("the arrays of lists of integers");
+    let name = values.name().to_string();
+    let table = DataFrame::new(values.len(), vec![values.into()]).expect("a column");
+    let nearest = call(
+        "Expr.interpolate",
+        json!({ "method": { "choice": "nearest" } }),
+    );
+    let case = Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![column_then(&name, vec![nearest])]) }),
+        table,
+        Connections::new(),
+    );
+    let question = Question::any_refusal()
+        .at(Depth::Execution)
+        .cannot_tell(|_| true);
+    let judged = question.judge(case);
+    let kind = judged.outcome().kind();
+    assert!(!kind.is_agreed(), "{}", kind.words());
+}
+
+#[test]
 fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_resolves_none() {
     let nothing = || {
         expression_from(
@@ -426,7 +455,7 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
             .iter()
             .filter(|parameter| parameter.is_needed())
         {
-            let filled = axes::filler(parameter, Some(column));
+            let filled = axes::filler(entry, parameter, Some(column));
             match parameter.kind() {
                 Kind::Table | Kind::Path | Kind::Pairs(..) => assert!(filled.is_err()),
                 _ => assert!(
@@ -436,6 +465,41 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
                     parameter.name()
                 ),
             }
+        }
+    }
+}
+
+#[test]
+fn a_method_whose_argument_has_a_form_of_its_own_is_given_one_that_it_takes() {
+    // Each of these takes a form that no value of the parameter's kind has: a dtype that is no
+    // dtype of the column, a count or a list of numbers, a list of labels or `False`. Polars 2.2.0
+    // and the walk take each call with a value of that form.
+    let cases: [(&str, &[&str]); 5] = [
+        ("Expr.bin.reinterpret", &["Binary"]),
+        ("Expr.cat.to", &["Int64", "Float64", "Boolean", "Date"]),
+        ("Expr.bin_intervals", &["Int64", "Float64", "String"]),
+        ("Expr.bin_quantiles", &["Int64", "Float64"]),
+        ("Expr.bin_ranks", &["Int64", "String"]),
+    ];
+    let question = Question::any_refusal().at(Depth::Execution);
+    for (id, labels) in cases {
+        let entry = dageist_catalog::entry(id).expect("an entry");
+        for label in labels {
+            let column = World::get().column(label);
+            let called = axes::call_of(entry, Some(column)).expect("a call");
+            let case = Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![column_then(&column.name, vec![called])]) }),
+                World::get().of(&[label]),
+                Connections::new(),
+            );
+            let judged = question.judge(case);
+            assert_eq!(
+                judged.outcome(),
+                &Outcome::BothAllow,
+                "{id} of {label}: {}",
+                judged.outcome().said()
+            );
         }
     }
 }

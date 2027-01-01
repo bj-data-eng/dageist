@@ -173,15 +173,19 @@ pub fn dtype_group_of_class(class: Representative) -> &'static str {
     }
 }
 
-/// What a method's needed parameter is given where a grid does not vary it, so that the one a grid
-/// varies is the only one that differs from cell to cell: for an expression, a literal of the dtype
+/// What the needed parameter `param` of `entry` is given where a grid does not vary it, so that the
+/// one a grid varies is the only one that differs from cell to cell: what [`of_the_method`] gives
+/// where the method takes a form of its own, else for an expression, a literal of the dtype
 /// of the column it follows; for a typed value, one of its type; the first word of a choice; a
 /// Boolean set to `true`; the column's own dtype. A list is a list of one.
 ///
 /// # Errors
 ///
 /// The words of why, for a parameter of a kind no grid gives a value of: a path, a table, pairs.
-pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
+pub fn filler(entry: &Entry, param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
+    if let Some(value) = of_the_method(entry, param, column) {
+        return Ok(value);
+    }
     // A body is given the elements as they are, the predicate of `list.filter`, which is a
     // `Boolean`, a test that each dtype takes, and the body of `cumulative_eval`, which is a
     // scalar, the last value of the prefix.
@@ -261,24 +265,42 @@ fn takes_a_list_of_strings(entry: &Entry, param: &Parameter) -> bool {
 /// vary it: the helper `m`, integers all different, sorted and with no null.
 pub const ROLLING_INDEX: &str = "m";
 
-/// What a needed parameter of `Expr.rolling` is given where a grid does not vary it: the sorted
-/// integer column [`ROLLING_INDEX`] as the index, whatever the expression follows, and a window of
-/// two of its integers. `None` for another entry.
-#[must_use]
-pub fn rolled_filler(entry: &Entry, param: &Parameter) -> Option<Value> {
-    if entry.id().as_str() != EXPR_ROLLING {
-        return None;
-    }
-    match param.kind() {
-        Kind::Column => Some(doc::columns(&[ROLLING_INDEX])),
-        Kind::Duration => Some(json!({ "duration": "2i" })),
-        _ => None,
-    }
+/// The categories of the `Enum` that `cat.to` is given. A value is taken as the code of a
+/// category, and the numbers of the world's columns and helpers are all below 6. A `Categorical`
+/// stands for no such set: which of its codes is a category depends on what the process holds.
+const CODES: &str = "Enum(categories=['0', '1', '2', '3', '4', '5'])";
+
+/// What the needed parameter `param` of `entry` is given where the method takes a form that the
+/// common value of the parameter's kind is not, and `None` for every other parameter:
+///
+/// - `Expr.rolling`: the sorted integer column [`ROLLING_INDEX`] as the index, whatever the
+///   expression follows, and a window of two of its integers;
+/// - `bin.reinterpret`: a numeric dtype of one byte;
+/// - `cat.to`: an `Enum`, of the categories [`CODES`];
+/// - `bin_intervals`: a list of one breakpoint, the companion literal of the column;
+///   `bin_quantiles` and `bin_ranks`: a list of one fraction; `labels` of each: `False`.
+fn of_the_method(entry: &Entry, param: &Parameter, column: Option<&Column>) -> Option<Value> {
+    Some(match (entry.id().as_str(), param.name()) {
+        (EXPR_ROLLING, _) => match param.kind() {
+            Kind::Column => doc::columns(&[ROLLING_INDEX]),
+            Kind::Duration => json!({ "duration": "2i" }),
+            _ => return None,
+        },
+        ("Expr.bin.reinterpret", "dtype") => doc::dtype("UInt8"),
+        ("Expr.cat.to", "dtype") => doc::dtype(CODES),
+        ("Expr.bin_intervals", "intervals") => doc::many(vec![companion(column).json()]),
+        ("Expr.bin_quantiles", "quantiles") | ("Expr.bin_ranks", "ranks") => {
+            doc::many(vec![doc::float(0.5)])
+        }
+        ("Expr.bin_intervals" | "Expr.bin_quantiles" | "Expr.bin_ranks", "labels") => {
+            doc::boolean(false)
+        }
+        _ => return None,
+    })
 }
 
 /// What `entry`'s needed parameter is given, as [`filler`] gives it, except that a method of the
-/// `list` and `arr` namespaces is given a literal of the column's inner dtype, and `Expr.rolling`
-/// what [`rolled_filler`] gives.
+/// `list` and `arr` namespaces is given a literal of the column's inner dtype.
 ///
 /// # Errors
 ///
@@ -288,11 +310,8 @@ pub fn filler_of(
     param: &Parameter,
     column: Option<&Column>,
 ) -> Result<Value, String> {
-    if let Some(value) = rolled_filler(entry, param) {
-        return Ok(value);
-    }
     if param.body().is_some() {
-        return filler(param, column);
+        return filler(entry, param, column);
     }
     let nested_value = takes_only_nested(entry)
         && matches!(param.kind(), Kind::Expression(_))
@@ -304,7 +323,7 @@ pub fn filler_of(
         return Ok(one);
     }
     if !nested_value {
-        return filler(param, column);
+        return filler(entry, param, column);
     }
     let one = companion_of_element(column).expression(None);
     Ok(match param.shape() {
@@ -801,10 +820,7 @@ pub fn settings(entry: &'static Entry, column: Option<&Column>) -> Result<Vec<Se
         .iter()
         .filter(|parameter| parameter.is_needed())
     {
-        let value = match rolled_filler(entry, parameter) {
-            Some(value) => value,
-            None => filler(parameter, column)?,
-        };
+        let value = filler(entry, parameter, column)?;
         base.insert(parameter.name().to_owned(), value);
     }
     let mut settings = vec![Setting {

@@ -60,8 +60,7 @@ use polars::prelude::{NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
 use super::rolling::{
-    ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select,
-    where_a_literal_does_not_cast,
+    ExpressionContext, Form, KEYS, given, known_unbuildable, select, where_a_literal_does_not_cast,
 };
 
 /// A method of the batch.
@@ -972,7 +971,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
                 .contains_one_of("operand", ["Boolean"]),
             "Polars resolves the division of a list or an array of Booleans by a Boolean, of a \
              Boolean by a list or an array of Booleans, or of a list or an array of Booleans by \
-             another, as Booleans at schema resolution and divides them as Int32 at execution, so \
+             another, as Booleans at schema resolution and divides them as UInt32 at execution, so \
              that its schema and its rows disagree, as they do for `floordiv`, which the walk \
              reports as the refusal at execution, as it does where Polars resolves a schema of \
              another dtype than the rows give: stricter by design (a Polars bug candidate, #292)",
@@ -1006,13 +1005,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(
         [
             Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it accepts one, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives one value per row of its group stand in \
@@ -1036,6 +1028,20 @@ fn known() -> Vec<Known<Kind>> {
     );
     known.extend(known_arguments());
     known.extend(known_operands());
+    known.push(
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.truncdiv")
+                .is("receiver", "Struct(x: Int64, y: String)")
+                .contains_one_of("operand", ["-2147483648 as Date", "2147483647.0 as Date"]),
+            "the walk cannot tell the division of a `Struct`, and Polars panics where it casts a \
+             date past the calendar to the dtype of a field, in the limit of the calendar's range \
+             (#292)",
+        )
+        .saying("out-of-range date")
+        .shared(),
+    );
     // A key that is wholly a scalar is taken whole by Polars and not evaluated.
     known.push(
         Known::new(

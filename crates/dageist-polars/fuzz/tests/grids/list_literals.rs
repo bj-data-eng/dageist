@@ -641,5 +641,33 @@ fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
             |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .judge(|point| question.judge(shifted_case(point)))
-        .assert_agree(&known_fills(), 100);
+        .assert_agree(&known_shift_fills(), 100);
+}
+
+/// The lines of the shifts filled with a list: those of the fills, and that of a list of strings
+/// that fills an `Enum`.
+fn known_shift_fills() -> Vec<Known<Kind>> {
+    let mut known = known_fills();
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", ["Array(Enum, 2)", "List(Enum)"])
+                .one_of(
+                    "list",
+                    [
+                        r#"["1", "1"]"#,
+                        r#"["1", null]"#,
+                        r#"["1"]"#,
+                        r#"[null, "1"]"#,
+                    ],
+                ),
+            "the rule refuses a list of `String` literals that fills a list or an array of an \
+             `Enum`, as Polars plans another dtype than it gives for some such fills; Polars takes \
+             these, whose strings are categories: stricter by design (a Polars bug candidate, \
+             #292)",
+        )
+        .saying("rule enum-fill-takes-no-string-literal"),
+    );
+    known
 }

@@ -186,13 +186,23 @@ fn known() -> Vec<Known<Kind>> {
             Kind::SetAside,
             Pattern::new().contains_one_of(
                 "dtype",
-                ["Binary", "Date", "Duration", "Time", "String", "none"],
+                [
+                    "Binary",
+                    "Categorical",
+                    "Date",
+                    "Duration",
+                    "Time",
+                    "String",
+                    "none",
+                ],
             ),
-            "Polars refuses to compare the two dtypes at all, a string, a binary or a date literal \
-             with a column of integers, which the grid of comparisons with a literal judges; this \
-             grid asks only whether the key is elementwise",
+            "Polars refuses to compare the two dtypes at all, a string, a binary, a \
+             `Categorical` or a date literal with a column of integers, which the grid of \
+             comparisons with a literal judges; this grid asks only whether the key is \
+             elementwise",
         )
         .saying_one_of(&[
+            "cannot compare categorical with",
             "cannot compare string with numeric",
             "could not determine supertype of",
             "could not evaluate",

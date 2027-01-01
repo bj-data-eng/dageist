@@ -73,8 +73,9 @@ impl Column {
 }
 
 /// What a quick run keeps one column of, as [`Column::dtype_group`] says.
-pub const DTYPE_GROUP_OF_COLUMN: &str = "dtype group of class, each Datetime class its own, of the elements \
-     of a list or an array, and every dtype with no class";
+pub const DTYPE_GROUP_OF_COLUMN: &str = "dtype group of class, each Datetime class its own and \
+     `Categorical` with `Enum`, of the elements of a list or an array, and every dtype with no \
+     class";
 
 /// The name of the column `label`: `c_` and the label, with what a name cannot hold made `_`.
 #[must_use]

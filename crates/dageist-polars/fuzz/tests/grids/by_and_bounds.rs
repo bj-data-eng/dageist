@@ -69,7 +69,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
-use super::rolling::{ExpressionContext, Form, KEYS, NO_CLASS, given, known_unbuildable, select};
+use super::rolling::{ExpressionContext, Form, KEYS, given, known_unbuildable, select};
 use super::value_methods::{Operand, dtype_polars_gives, operand_forms, operands};
 
 /// A method of the batch.
@@ -993,13 +993,6 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(
         [
             Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives one value per row of its group stand in a \
@@ -1034,14 +1027,6 @@ fn known() -> Vec<Known<Kind>> {
     );
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().contains_one_of("operand", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it as a key, a count or an element, \
-                 and does not offer it (#237)",
-            )
-            .saying("is not known"),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"]),

@@ -60,8 +60,8 @@ use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{
-    ExpressionContext, Form, KEY, KEYS, NO_CLASS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, given,
-    key_forms, keys, known_unbuildable, lengths,
+    ExpressionContext, Form, KEY, KEYS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, given, key_forms,
+    keys, known_unbuildable, lengths,
 };
 
 /// An exponentially weighted method: an entry of the catalogue.
@@ -651,21 +651,6 @@ fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(
         [
-            Known::new(
-                Kind::CannotTellPolarsAllows,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
-            )
-            .saying("is not known"),
-            Known::new(
-                Kind::BuildRefusesOnly,
-                Pattern::new().one_of("receiver", NO_CLASS),
-                "the tables have no class for Categorical or Enum, so the walk stops at the \
-                 receiver as one it cannot tell and does not reach a refusal of the call that does \
-                 not read the receiver, which the build gives in Python's words (#237)",
-            )
-            .saying("the catalogue refuses to build the step"),
             Known::new(
                 Kind::BuildRefusesOnly,
                 Pattern::new().contains_one_of("call", [" min_samples "]),
