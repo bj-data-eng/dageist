@@ -872,10 +872,6 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                 "polars.struct(exprs)",
                 "the call produces a struct, and the walk refuses the control at the struct fill",
             ),
-            (
-                "polars.cum_sum_horizontal(exprs)",
-                "the call produces a struct, and the walk refuses the control at the struct fill",
-            ),
         ]
         .map(|(parameter, reason)| {
             Known::new(

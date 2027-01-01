@@ -405,6 +405,7 @@ fn run_step_with_schema(
         in_a_body_of_elements: false,
         struct_body: None,
         given: Vec::new(),
+        given_columns: Vec::new(),
         base: base.clone(),
         path: Vec::new(),
         positions: Vec::new(),
@@ -668,6 +669,9 @@ struct Builder<'a> {
     /// The dtypes of the expressions the call built last was given, by the names of its
     /// parameters.
     given: Vec<(String, Dtype)>,
+    /// Every dtype of each expression the call built last was given, by the names of its
+    /// parameters, where an argument gives several columns too.
+    given_columns: Vec<(String, Dtype)>,
     base: Location,
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that
@@ -1151,6 +1155,7 @@ impl Builder<'_> {
         let id = entry.id().as_str();
         let mut given: Vec<(&str, Argument)> = Vec::new();
         let mut dtypes_given: Vec<(String, Dtype)> = Vec::new();
+        let mut columns_given: Vec<(String, Dtype)> = Vec::new();
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
@@ -1278,6 +1283,7 @@ impl Builder<'_> {
                     if let Err(refusal) = judged {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
+                    columns_given.push((argument.parameter().to_owned(), dtype.clone()));
                 }
                 if let [dtype] = dtypes.as_slice() {
                     dtypes_given.push((argument.parameter().to_owned(), dtype.clone()));
@@ -1314,6 +1320,7 @@ impl Builder<'_> {
             }
         }
         self.given = dtypes_given;
+        self.given_columns = columns_given;
         self.built(
             Arguments::for_entry(entry, given)
                 .map(|arguments| arguments.reading_scalars_without_dtype_of(call)),
@@ -1408,6 +1415,7 @@ impl Builder<'_> {
                 let (entry, build) = self.operation(call)?;
                 self.allowed_in_context(entry)?;
                 let arguments = self.arguments(call, entry, &[])?;
+                self.refuse_the_structs_not_measured(entry, None)?;
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
@@ -1550,6 +1558,7 @@ impl Builder<'_> {
                     ) {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
+                    self.refuse_the_structs_not_measured(method_entry, Some(receiver))?;
                     self.refuse_a_struct_beside_a_null(method_entry, receiver)?;
                 }
             }
@@ -1598,6 +1607,28 @@ impl Builder<'_> {
         }
     }
 
+    /// Refuses the call of `entry` built last, in a step with a part that the walk did not judge,
+    /// where it puts a `List` or an `Array` of `Struct` beside values that the tables did not
+    /// measure it beside.
+    fn refuse_the_structs_not_measured(
+        &self,
+        entry: &'static Entry,
+        receiver: Option<&Dtype>,
+    ) -> Result<(), Stop> {
+        if !self.blind {
+            return Ok(());
+        }
+        let given: Vec<(&str, &Dtype)> = self
+            .given_columns
+            .iter()
+            .map(|(name, dtype)| (name.as_str(), dtype))
+            .collect();
+        match allowed::refuse_struct_values_not_measured(entry, receiver, &given) {
+            Ok(()) => Ok(()),
+            Err(refusal) => self.stop(RunCause::NotAllowed(refusal)),
+        }
+    }
+
     /// Refuses the operator of `entry` built last, in a step with a part that the walk did not
     /// judge, where it puts a null beside a `Struct`, or the other way round, that holds a field
     /// the clause of `struct-arithmetic-needs-numbers` refuses, by the dtypes Polars resolves. The
@@ -1608,7 +1639,7 @@ impl Builder<'_> {
         entry: &'static Entry,
         receiver: &Dtype,
     ) -> Result<(), Stop> {
-        for (_, argument) in &self.given {
+        for (_, argument) in &self.given_columns {
             let held = match (receiver, argument) {
                 (Dtype::Struct(_), Dtype::Null) => receiver,
                 (Dtype::Null, Dtype::Struct(_)) => argument,

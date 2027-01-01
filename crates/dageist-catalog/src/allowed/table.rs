@@ -909,8 +909,8 @@ pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
 }
 
 /// The classes a method that [depends on the inner dtype](SENSITIVE) is measured on.
-const MEASURED_AND_CORE: [Representative; 44] = {
-    let mut all = [Representative::Int8; 44];
+const MEASURED_AND_CORE: [Representative; 46] = {
+    let mut all = [Representative::Int8; 46];
     let mut at = 0;
     while at < Representative::MEASURED.len() {
         all[at] = Representative::MEASURED[at];
@@ -922,6 +922,19 @@ const MEASURED_AND_CORE: [Representative; 44] = {
         at += 1;
         core += 1;
     }
+    all
+};
+
+/// The classes of [`Representative::MEASURED`] and the lists and arrays of `Struct`.
+const MEASURED_AND_STRUCT_LISTS: [Representative; 31] = {
+    let mut all = [Representative::Int8; 31];
+    let mut at = 0;
+    while at < Representative::MEASURED.len() {
+        all[at] = Representative::MEASURED[at];
+        at += 1;
+    }
+    all[at] = Representative::List(Inner::Struct);
+    all[at + 1] = Representative::Array(Inner::Struct);
     all
 };
 
@@ -941,6 +954,10 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
         &Representative::ALL
     } else if SENSITIVE.contains(&entry) {
         &MEASURED_AND_CORE
+    } else if entry == "Expr.shift" {
+        // The fill of a `shift` is of the dtype of what it shifts, which no number stands for in
+        // a list or an array of `Struct`, so the shift is measured on them.
+        &MEASURED_AND_STRUCT_LISTS
     } else {
         &Representative::MEASURED
     }
@@ -974,6 +991,43 @@ const MEASURED_AND_LISTS_OF_CATEGORIES: [Representative; 31] = {
     all[at + 1] = Representative::List(Inner::Enum);
     all
 };
+
+/// The classes of the values that the options of the method `entry` are measured after: those it
+/// is [measured on](measured_classes), but that a cast is measured after no `List` and no `Array`
+/// of `Struct`. The rule `cast-gives-the-named-dtype` judges a cast of such a value.
+#[must_use]
+pub fn option_receivers(entry: &str) -> Vec<Representative> {
+    measured_classes(entry)
+        .iter()
+        .copied()
+        .filter(|class| !(entry == "Expr.cast" && class.is_of_structs()))
+        .collect()
+}
+
+/// Whether the line that `receiver` and `argument` are read by says nothing of them: one of the
+/// two is a `List` or an `Array` of `Struct` that `entry` is measured on, and the other a `List`
+/// or an `Array` of `Null` or `String` that it is not measured on, which is read as a list of
+/// numbers. Polars casts the nulls to the structs and the structs to strings, and refuses numbers
+/// beside them. A [sensitive](SENSITIVE) method reads no class for another.
+#[must_use]
+pub fn is_read_apart_from_structs(
+    entry: &str,
+    receiver: Representative,
+    argument: Representative,
+) -> bool {
+    let measured = measured_classes(entry);
+    let apart = |structs: Representative, other: Representative| {
+        structs.is_of_structs()
+            && matches!(
+                other,
+                Representative::List(Inner::Null | Inner::String)
+                    | Representative::Array(Inner::Null | Inner::String)
+            )
+            && measured.contains(&structs)
+            && !measured.contains(&other)
+    };
+    !SENSITIVE.contains(&entry) && (apart(receiver, argument) || apart(argument, receiver))
+}
 
 /// How a class is read in the tables for an entry: the class whose lines say what the entry does
 /// of it, or `None` where the tables do not judge it.
@@ -1043,6 +1097,17 @@ pub fn restored(
             continue;
         };
         let (read_dtype, asked_dtype) = (read.example_dtype(), asked.example_dtype());
+        // A list or an array of structs that is read as another holds its own `Struct` wherever
+        // the result holds the class read, as the `List` that `implode` gives does.
+        if asked != read && asked.is_of_structs() && *dtype != read_dtype {
+            let held = substituted(dtype, &read_dtype, &asked_dtype);
+            if held != *dtype {
+                return Outcome::Allowed(Some(Produces {
+                    result: ResultDtype::of_dtype(held),
+                    result_length: produces.result_length,
+                }));
+            }
+        }
         if *dtype == read_dtype {
             return Outcome::Allowed(Some(Produces {
                 result: ResultDtype::of_class(*asked),

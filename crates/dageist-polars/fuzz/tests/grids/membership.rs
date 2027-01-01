@@ -369,7 +369,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("form", "?"),
             "what is looked up in is of a dtype with no class of the tables, such as a list of \
-             lists or of structs, so the walk cannot tell that Polars refuses it and leaves it to \
+             lists, so the walk cannot tell that Polars refuses it and leaves it to \
              the step's execution (#237)",
         )
         .saying("cannot check for"),

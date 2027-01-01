@@ -1,4 +1,4 @@
-= measured+core
+= * - List(UInt*) Array(UInt*) - List(Int8) List(Int16) List(Int32) List(Int128) List(Float16) List(Float32) List(Time) List(DatetimeZoned) List(Duration) List(Null) List(Decimal) List(Struct) Array(Int8) Array(Int16) Array(Int32) Array(Int128) Array(Float16) Array(Float32) Array(Time) Array(DatetimeZoned) Array(Duration) Array(Null) Array(Decimal) Array(Struct)
 * - List(*) Array(*) Float16 Binary Categorical Enum Struct | dtype=Float16, strict=false | allowed Float16 many
 * - List(*) Array(*) Float16 Binary Categorical Enum Struct | dtype=Float16, wrap_numerical=true | allowed Float16 many
 * - List(*) Array(*) Float16 String Binary Categorical Enum Struct | dtype=Float16 | allowed Float16 many

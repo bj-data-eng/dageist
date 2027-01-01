@@ -13,12 +13,14 @@
 * - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Float32) | List(Float32) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
 * - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Float64) | List(Float64) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
 * - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Null) | List(Null) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
+* - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Struct) | List(Struct) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
 * - Array(*) Int* UInt* Float* String Binary Categorical Enum Boolean Date Time Datetime DatetimeZoned Duration Null Struct Decimal List(Time) | List(Time) | refused schema: list.gather operation not supported for dtypes `{r}` and `{a}`
-* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) | * | refused schema: expected List data type for list operation, got: {R}
+* - List(*) Enum Datetime DatetimeZoned Duration Struct Array(Enum) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Struct) | * | refused schema: expected List data type for list operation, got: {R}
 Array(Datetime) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)
 Array(DatetimeZoned) | * | refused schema: expected List data type for list operation, got: Array(Datetime('μs', 'UTC'), 2)
 Array(Duration) | * | refused schema: expected List data type for list operation, got: Array(Duration('μs'), 2)
 Array(Enum) | * | refused schema: expected List data type for list operation, got: Array(Enum([...]), 2)
+Array(Struct) | * | refused schema: expected List data type for list operation, got: Array(Struct({'x': Int64, 'y': String}), 2)
 Datetime | * | refused schema: expected List data type for list operation, got: Datetime('μs')
 DatetimeZoned | * | refused schema: expected List data type for list operation, got: Datetime('μs', 'UTC')
 Duration | * | refused schema: expected List data type for list operation, got: Duration('μs')
@@ -39,5 +41,6 @@ List(Float32) | List(Float32) | refused schema: list.gather operation not suppor
 List(Float64) | List(Float64) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
 List(Null) | List(Null) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
 List(String) | List(String) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
+List(Struct) | List(Struct) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
 List(Time) | List(Time) | refused schema: list.gather operation not supported for dtypes `{r}` and `{r}`
 Struct | * | refused schema: expected List data type for list operation, got: Struct({'x': Int64, 'y': String})

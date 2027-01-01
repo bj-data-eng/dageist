@@ -14,7 +14,7 @@ use dageist_engine_contract::{Dtype, Rule};
 
 use super::categories::{categories_clash, clash_of};
 use super::context::{Context, Nested, Outer};
-use super::dtype::{Representative, ResultDtype, is_of_unknown_categories};
+use super::dtype::{Representative, ResultDtype, inner_struct, is_of_unknown_categories};
 use super::spelling::{class_of_unknown_dtype, unknown_dtype, with_class_examples};
 use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
@@ -82,16 +82,22 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // The tables are measured on these inner dtypes only. Polars is not asked of another, which
         // it may panic on.
         Rule::ElementDtypeIsMeasured => {
-            "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
+            "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date`, `Datetime` or `Struct` only. Cast the inner dtype to one of them."
+        }
+        // Polars puts the values of such a call in one dtype, field by field, and errs, panics or
+        // gives another dtype than it plans by what the fields and the rows are (#891).
+        Rule::NestedStructsShareFields => {
+            "A `List` or an `Array` of `Struct` is combined with `Struct` values of the same fields and with nulls. Give every other value those fields in a step before."
         }
         // Polars gives other values than the cast names: `Series::cast_with_options` puts the
         // inner dtype of the values in place of the `Null` of a `List` of `Null`, and casts the
         // elements of a list so at every depth; `Binary` cast to a `List` of `Enum` holds its
-        // bytes as `UInt8`; and a cast of a `Struct` to a dtype other than `String` casts each
-        // field and keeps the `Struct`. Its in-memory engine gives those rows with no error, and
-        // its streaming engine panics on some of them.
+        // bytes as `UInt8`; and a cast of a `Struct` to a dtype other than `String`, or of a
+        // `List` or an `Array` of `Struct`, casts each field in the place of the `Struct`. Its
+        // in-memory engine gives those rows with no error or refuses the cast, and its streaming
+        // engine panics on some of them.
         Rule::CastGivesTheNamedDtype => {
-            "A cast must give values of the dtype that it names, so it takes no `List` or `Array` of other values to a `List` of `Null`, no `Binary` to a `List` of `Enum` and no `Struct` to a dtype other than `String`. Cast to the dtype of the values, or read the fields of a `Struct` first."
+            "A cast must give values of the dtype that it names, so it takes no `List` or `Array` of other values to a `List` of `Null`, no `Binary` to a `List` of `Enum`, no `Struct` to a dtype other than `String`, and a `List` or an `Array` of `Struct` to `String` values only. Cast to the dtype of the values, or read the fields of a `Struct` first."
         }
         Rule::ElementOnlyInABody => {
             "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
@@ -1307,6 +1313,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
         | Rule::CastGivesTheNamedDtype
+        | Rule::NestedStructsShareFields
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
@@ -3078,13 +3085,14 @@ fn forbids_argument_naming(
     }
     // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
     // `Struct`: it panics at execution when the supertype of the inner dtypes of the two lists is
-    // one.
+    // one. Beside an `Array` of `Struct` of other fields, Polars errs on some rows and panics on
+    // others, as where the array holds nulls alone.
     if is_a_set_of_lists(entry)
         && parameter == "other"
-        && matches!(receiver, Dtype::List(_))
-        && elements_of(receiver)
-            .zip(elements_of(argument))
-            .is_some_and(|(first, second)| supertype_has_no_kernel(first, second))
+        && let Dtype::List(element) = receiver
+        && (elements_of(argument).is_some_and(|second| supertype_has_no_kernel(element, second))
+            || matches!(**element, Dtype::Struct(_))
+                && matches!(argument, Dtype::Array(second, _) if matches!(**second, Dtype::Struct(_))))
     {
         return Some((
             Rule::ElementDtypeIsImplemented,
@@ -3268,14 +3276,29 @@ fn holds_a_dtype_stored_as_another(dtype: &Dtype) -> bool {
 }
 
 /// The rule that forbids a value of the dtype `value` to be cast to `target`, if one does: the
-/// rows that Polars gives of such a cast are not of `target`. It keeps the values of a `List` or
-/// an `Array` cast to a `List` of `Null`, at any depth; it holds the bytes of `Binary` cast to a
-/// `List` of `Enum` as `UInt8`; and it casts the fields of a `Struct` cast to a dtype other than
-/// `String` and keeps the `Struct`. A part of `value` that is not known is not refused. A
-/// document names no `Array` and no `Struct` dtype, so `target` is neither where a document gives
-/// it.
+/// rows that Polars gives of such a cast are not of `target`, or Polars refuses it. It keeps the
+/// values of a `List` or an `Array` cast to a `List` of `Null`, at any depth; it holds the bytes
+/// of `Binary` cast to a `List` of `Enum` as `UInt8`; it casts the fields of a `Struct` cast to a
+/// dtype other than `String` and keeps the `Struct`; and it casts each field of the `Struct` of a
+/// `List` or an `Array` of `Struct` in its place, so it refuses the cast or gives `Struct` values,
+/// except where `target` has `String` in the place of the `Struct`, in a `List` or an `Array`. A
+/// part of `value` that is not known is not refused. A document names no `Array` and no `Struct`
+/// dtype, so `target` is neither where a document gives it.
 #[must_use]
 pub fn forbids_cast(target: &Dtype, value: &Dtype) -> Option<Rule> {
+    fn strings_in_place_of_the_struct(target: &Dtype, value: &Dtype) -> bool {
+        let (
+            Dtype::List(target) | Dtype::Array(target, _),
+            Dtype::List(value) | Dtype::Array(value, _),
+        ) = (target, value)
+        else {
+            return false;
+        };
+        match value.as_ref() {
+            Dtype::Struct(_) => **target == Dtype::String,
+            _ => strings_in_place_of_the_struct(target, value),
+        }
+    }
     fn gives_the_named_dtype(target: &Dtype, value: &Dtype) -> bool {
         match (target, value) {
             (Dtype::List(target), Dtype::List(value) | Dtype::Array(value, _)) => {
@@ -3290,7 +3313,10 @@ pub fn forbids_cast(target: &Dtype, value: &Dtype) -> Option<Rule> {
             _ => true,
         }
     }
-    (!gives_the_named_dtype(target, &with_class_examples(value)))
+    let value = with_class_examples(value);
+    let casts_the_fields =
+        inner_struct(&value).is_some() && !strings_in_place_of_the_struct(target, &value);
+    (casts_the_fields || !gives_the_named_dtype(target, &value))
         .then_some(Rule::CastGivesTheNamedDtype)
 }
 
@@ -3513,6 +3539,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
         | Rule::CastGivesTheNamedDtype
+        | Rule::NestedStructsShareFields
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype

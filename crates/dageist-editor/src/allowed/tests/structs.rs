@@ -3,7 +3,9 @@
 
 use super::local::offer;
 
-use crate::allowed::{After, Chosen, Ending, Fields, InsertionPoint, StructArgument, Verdict};
+use crate::allowed::{
+    After, Chosen, Ending, Fields, InsertionPoint, StructArgument, Unknown, Verdict,
+};
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, ResultLength};
 use dageist_engine_contract::{Categories, Dtype, EnumCategories, Field, RefusalSource, Rule};
 
@@ -751,4 +753,28 @@ fn json_encode_is_not_offered_after_a_struct_that_holds_binary() {
     assert_eq!(rule.name(), "json-encode-takes-no-binary");
     allowed(&after(Some(&xy())));
     allowed(&after(None));
+}
+
+#[test]
+fn a_method_given_a_struct_of_a_field_of_which_nothing_is_known_cannot_say_what_it_gives() {
+    let of = |field| Fields::new(vec![field]).expect("one name");
+    let ending = |fields: &Fields| {
+        let argument_fields = [("value", fields)];
+        let verdict = offer(
+            entry("Expr.fill_null"),
+            &after_a_struct(),
+            &Chosen::default()
+                .following_fields(Some(fields))
+                .with_arguments(&[("value", Representative::Struct)])
+                .with_argument_fields(&argument_fields),
+        );
+        allowed(&verdict).can_end().clone()
+    };
+    let nothing = of(crate::allowed::Field::of_class("x", None));
+    assert_eq!(
+        ending(&nothing),
+        Ending::NotKnown(Unknown::SupertypeOfStructsWithOtherFields)
+    );
+    let in_full = of(crate::allowed::Field::of_dtype("x", &Dtype::Int64));
+    assert_eq!(ending(&in_full), Ending::Allowed);
 }

@@ -104,7 +104,7 @@ pub fn dageist_catalog::allowed::table::Tables::committed() -> &'static Self
 impl dageist_catalog::allowed::table::Tables
 pub fn dageist_catalog::allowed::table::Tables::dtype(&self, entry: &'static str, parameter: core::option::Option<&'static str>, receiver: core::option::Option<dageist_catalog::allowed::Representative>, argument: core::option::Option<dageist_catalog::allowed::Representative>) -> dageist_catalog::allowed::table::Looked
 pub const dageist_catalog::allowed::table::COERCING: [&str; 17]
-pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 15]
+pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 17]
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 22]
 pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 50]
 pub const dageist_catalog::allowed::table::TABLE_NAME_BEFORE_CLAUSE: &str
@@ -114,10 +114,12 @@ pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contra
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_of_nested_dtypes(entry: &str) -> bool
+pub fn dageist_catalog::allowed::table::is_read_apart_from_structs(entry: &str, receiver: dageist_catalog::allowed::Representative, argument: dageist_catalog::allowed::Representative) -> bool
 pub fn dageist_catalog::allowed::table::later_expressions_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
 pub fn dageist_catalog::allowed::table::measured_as(entry: &str, class: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::table::measured_classes(entry: &str) -> &'static [dageist_catalog::allowed::Representative]
 pub fn dageist_catalog::allowed::table::option_classes(entry: &str) -> &'static [dageist_catalog::allowed::Representative]
+pub fn dageist_catalog::allowed::table::option_receivers(entry: &str) -> alloc::vec::Vec<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::table::restored(outcome: &dageist_catalog::allowed::Outcome, asked: &[core::option::Option<dageist_catalog::allowed::Representative>], read: &[core::option::Option<dageist_catalog::allowed::Representative>]) -> dageist_catalog::allowed::Outcome
 pub fn dageist_catalog::allowed::table::stands_as(entry: &str) -> &str
 pub fn dageist_catalog::allowed::table::subject_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
@@ -214,6 +216,7 @@ pub dageist_catalog::allowed::Inner::Int64
 pub dageist_catalog::allowed::Inner::Int8
 pub dageist_catalog::allowed::Inner::Null
 pub dageist_catalog::allowed::Inner::String
+pub dageist_catalog::allowed::Inner::Struct
 pub dageist_catalog::allowed::Inner::Time
 pub dageist_catalog::allowed::Inner::UInt128
 pub dageist_catalog::allowed::Inner::UInt16
@@ -221,7 +224,7 @@ pub dageist_catalog::allowed::Inner::UInt32
 pub dageist_catalog::allowed::Inner::UInt64
 pub dageist_catalog::allowed::Inner::UInt8
 impl dageist_catalog::allowed::Inner
-pub const dageist_catalog::allowed::Inner::ALL: [Self; 25]
+pub const dageist_catalog::allowed::Inner::ALL: [Self; 26]
 pub const fn dageist_catalog::allowed::Inner::class(self) -> dageist_catalog::allowed::Representative
 pub fn dageist_catalog::allowed::Inner::of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub fn dageist_catalog::allowed::Inner::of_class(class: dageist_catalog::allowed::Representative) -> core::option::Option<Self>
@@ -293,13 +296,16 @@ pub dageist_catalog::allowed::Representative::UInt32
 pub dageist_catalog::allowed::Representative::UInt64
 pub dageist_catalog::allowed::Representative::UInt8
 impl dageist_catalog::allowed::Representative
-pub const dageist_catalog::allowed::Representative::ALL: [Self; 76]
+pub const dageist_catalog::allowed::Representative::ALL: [Self; 78]
 pub const dageist_catalog::allowed::Representative::MEASURED: [Self; 29]
+pub fn dageist_catalog::allowed::Representative::dtype_of_fields(self, fields: dageist_engine_contract::types::Dtype, width: core::option::Option<usize>) -> core::option::Option<dageist_engine_contract::types::Dtype>
 pub const fn dageist_catalog::allowed::Representative::element(self) -> core::option::Option<dageist_catalog::allowed::Inner>
 pub fn dageist_catalog::allowed::Representative::example_dtype(self) -> dageist_engine_contract::types::Dtype
 pub const fn dageist_catalog::allowed::Representative::holds_a_part_the_class_does_not_say(self) -> bool
+pub const fn dageist_catalog::allowed::Representative::holds_a_struct(self) -> bool
 pub const fn dageist_catalog::allowed::Representative::holds_categories(self) -> bool
 pub const fn dageist_catalog::allowed::Representative::is_nested(self) -> bool
+pub const fn dageist_catalog::allowed::Representative::is_of_structs(self) -> bool
 pub fn dageist_catalog::allowed::Representative::of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub const fn dageist_catalog::allowed::Representative::sibling(self) -> Self
 impl dageist_catalog::allowed::Representative
@@ -405,6 +411,7 @@ pub fn dageist_catalog::allowed::ResultDtype::of_shape(&self, shape: dageist_eng
 pub fn dageist_catalog::allowed::ResultDtype::of_width(&self, width: usize) -> Self
 pub const fn dageist_catalog::allowed::ResultDtype::shape(&self) -> core::option::Option<&dageist_engine_contract::types::Dtype>
 pub const fn dageist_catalog::allowed::ResultDtype::struct_of_unknown_fields() -> Self
+pub fn dageist_catalog::allowed::ResultDtype::with_element_struct(self, fields: core::option::Option<&dageist_engine_contract::types::Dtype>, width: core::option::Option<usize>) -> Self
 pub fn dageist_catalog::allowed::ResultDtype::with_known_categories(&self, categories: &dageist_engine_contract::types::Dtype) -> Self
 pub fn dageist_catalog::allowed::ResultDtype::with_unknown_categories(self) -> Self
 pub fn dageist_catalog::allowed::ResultDtype::without_class(self) -> Self
@@ -494,6 +501,7 @@ pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog
 pub fn dageist_catalog::allowed::holds_a_null_literal(expression: &dageist_engine_contract::call::Expression, calls: usize) -> bool
 pub fn dageist_catalog::allowed::holds_binary(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<bool>
 pub fn dageist_catalog::allowed::holds_categories(dtype: &dageist_engine_contract::types::Dtype) -> bool
+pub fn dageist_catalog::allowed::inner_struct(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<&dageist_engine_contract::types::Dtype>
 pub fn dageist_catalog::allowed::is_a_having_predicate(context: dageist_catalog::allowed::Context) -> bool
 pub fn dageist_catalog::allowed::is_a_number(dtype: &dageist_engine_contract::types::Dtype) -> bool
 pub fn dageist_catalog::allowed::is_a_pattern(name: &str) -> bool
@@ -519,6 +527,7 @@ pub fn dageist_catalog::allowed::refuse_a_call_the_tables_refuse_after_lists(ent
 pub fn dageist_catalog::allowed::refuse_a_count_that_may_not_end(context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::refuse_a_receiver_not_judged(entry: &'static dageist_catalog::Entry, receiver: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::refuse_an_argument_not_judged(entry: &'static dageist_catalog::Entry, parameter: &str, argument: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::refuse_struct_values_not_measured(entry: &'static dageist_catalog::Entry, receiver: core::option::Option<&dageist_engine_contract::types::Dtype>, arguments: &[(&str, &dageist_engine_contract::types::Dtype)]) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids(entry: &dageist_catalog::Entry, context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_cast(call: &dageist_engine_contract::call::Call, parameter: core::option::Option<&str>, value: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_column_index_the_table_lacks(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>

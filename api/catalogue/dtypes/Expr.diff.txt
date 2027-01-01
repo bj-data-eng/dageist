@@ -6,12 +6,13 @@ Array(Date) | - | refused rows: cannot sub non-numeric inner dtypes: (left: date
 Array(Datetime) | - | refused rows: cannot sub non-numeric inner dtypes: (left: datetime[μs], right: datetime[μs])
 Array(Enum) | - | refused rows: cannot sub non-numeric inner dtypes: (left: enum, right: enum)
 Array(String) | - | refused rows: cannot sub non-numeric inner dtypes: (left: str, right: str)
+Array(Struct) | - | refused rows: cannot sub non-numeric inner dtypes: (left: struct[2], right: struct[2])
 Categorical Enum Boolean | - | refused rows: `subtract` operation not supported for dtype `{r}`
 Date Datetime DatetimeZoned | - | allowed Duration(us) many
 Decimal | - | allowed Decimal(38, 2) many
 Int* Float* UInt128 Duration Null List(Int64) Array(Int64) List(Float64) Array(Float64) | - | allowed {R} many
 List(Boolean) | - | refused rows: the schema says {R} and the rows give List(UInt32)
-List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) | - | refused rows: cannot sub two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) List(Struct) | - | refused rows: cannot sub two list columns with non-numeric inner types: (left: {r}, right: {r})
 String Binary | - | refused rows: sub operation not supported for dtypes `{r}` and `{r}`
 Struct | - | refused rows: sub operation not supported for dtypes `str` and `str`
 Time | - | allowed Duration(ns) many
@@ -19,8 +20,9 @@ UInt16 | - | allowed Int32 many
 UInt32 UInt64 | - | allowed Int64 many
 UInt8 | - | allowed Int16 many
 = n | measured+core | measured+core
-* - List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) | Binary | refused rows: casting from BinaryView to Int64 not supported
-* - List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) | Categorical Enum | refused rows: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.cat.physical()`.
+* - List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) List(Struct) | Binary | refused rows: casting from BinaryView to Int64 not supported
+* - List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) List(Struct) | Categorical Enum | refused rows: cannot cast categorical types to Int64. Instead of `.cast(Int64)`, use `.cat.physical()`.
+* - List(Struct) Array(Struct) | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 * | Array(Binary) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: BinaryView, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Boolean) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Categorical) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: UInt32, is_nullable: true, metadata: None }, 2) not supported
@@ -29,8 +31,8 @@ UInt8 | - | allowed Int16 many
 * | Array(Float64) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Float64, is_nullable: true, metadata: None }, 2) not supported
 * | Array(Int64) Array(Datetime) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 * | Array(String) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Utf8View, is_nullable: true, metadata: None }, 2) not supported
+* | Array(Struct) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Struct([Field { name: "x", dtype: Int64, is_nullable: true, metadata: None }, Field { name: "y", dtype: Utf8View, is_nullable: true, metadata: None }]), is_nullable: true, metadata: None }, 2) not supported
 * | List(*) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
-* | Null | refused schema: conversion from `i64` to `{a}` failed in column 'literal' for 1 out of 1 values: [1]
 * | Struct | refused schema: must specify one field in the struct
 Array(Binary) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: cannot sub non-numeric inner dtypes: (left: binary, right: binary)
 Array(Boolean) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: the schema says {R} and the rows give Array(UInt32, 2)
@@ -39,12 +41,15 @@ Array(Date) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused
 Array(Datetime) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: cannot sub non-numeric inner dtypes: (left: datetime[μs], right: datetime[μs])
 Array(Enum) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: cannot sub non-numeric inner dtypes: (left: enum, right: enum)
 Array(String) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: cannot sub non-numeric inner dtypes: (left: str, right: str)
+Array(Struct) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: cannot sub non-numeric inner dtypes: (left: struct[2], right: struct[2])
+Array(Struct) | Null | refused rows: shift value 'n' must not be {a}.
 Categorical Enum Boolean | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: `subtract` operation not supported for dtype `{r}`
 Date Datetime DatetimeZoned | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed Duration(us) many
 Decimal | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed Decimal(38, 2) many
 Int* Float* UInt128 Duration Null List(Int64) Array(Int64) List(Float64) Array(Float64) | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed {R} many
 List(Boolean) | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: the schema says {R} and the rows give List(UInt32)
 List(String) List(Binary) List(Categorical) List(Enum) List(Date) List(Datetime) | * - List(*) Array(*) Null Struct | refused rows: cannot sub two list columns with non-numeric inner types: (left: {r}, right: {r})
+List(Struct) | * - List(*) Array(*) Struct | refused rows: cannot sub two list columns with non-numeric inner types: (left: {r}, right: {r})
 String Binary | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: sub operation not supported for dtypes `{r}` and `{r}`
 Struct | * - List(*) Array(*) Binary Categorical Enum Null Struct | refused rows: sub operation not supported for dtypes `str` and `str`
 Time | * - List(*) Array(*) Binary Categorical Enum Null Struct | allowed Duration(ns) many

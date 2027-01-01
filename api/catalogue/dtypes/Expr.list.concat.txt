@@ -1,7 +1,7 @@
 = other | all | all
-* - Array(*) Float* List(Float*) Int64 Int128 UInt64 UInt128 String Binary Categorical Enum List(Int64) List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) | List(Int64) | allowed {A} many
-* - Array(*) Float* List(Float*) Int64 Int128 UInt64 UInt128 String Binary Categorical Enum List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) | Int64 | allowed List({A}) many
-* - Array(*) Float64 String Binary Categorical Enum List(String) Struct List(Binary) List(Categorical) List(Enum) | Float64 | allowed List({A}) many
+* - Array(*) Float* List(Float*) Int64 Int128 UInt64 UInt128 String Binary Categorical Enum List(Int64) List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) List(Struct) | List(Int64) | allowed {A} many
+* - Array(*) Float* List(Float*) Int64 Int128 UInt64 UInt128 String Binary Categorical Enum List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) List(Struct) | Int64 | allowed List({A}) many
+* - Array(*) Float64 String Binary Categorical Enum List(String) Struct List(Binary) List(Categorical) List(Enum) List(Struct) | Float64 | allowed List({A}) many
 * - Array(*) String Binary Duration List(Binary) List(Duration) | String | allowed List({A}) many
 * - Array(*) String Binary Duration List(String) List(Binary) List(Duration) | List(String) | allowed {A} many
 * - List(*) Float* Int32 Int64 String Time Null | List(Time) | refused schema: failed to determine supertype of {r} and time
@@ -17,6 +17,7 @@
 * - List(*) Int* UInt* Float* String Boolean Null Struct Decimal | List(UInt8) | refused schema: failed to determine supertype of {r} and u8
 * - List(*) Int* UInt* Float* String Boolean Null | List(Boolean) | refused schema: failed to determine supertype of {r} and bool
 * - List(*) Int* UInt* Float* String Null Decimal | List(Decimal) | refused schema: failed to determine supertype of {r} and decimal[10,2]
+* - List(*) Int* UInt* Float* String Null Struct | List(Struct) | refused schema: failed to determine supertype of {r} and struct[2]
 * - List(*) String Binary Null | List(Binary) | refused schema: failed to determine supertype of {r} and binary
 * - List(*) String Categorical Null | List(Categorical) | refused schema: failed to determine supertype of {r} and cat
 * - List(*) String Enum Null | List(Enum) | refused schema: failed to determine supertype of {r} and enum
@@ -72,7 +73,8 @@ Array(Float32) | Null List(Null) Array(Int8) Array(Int16) Array(UInt8) Array(UIn
 Array(Float32) | String List(String) | refused rows: cannot cast Array type (inner: 'Float32', to: 'String')
 Array(Float64) | Array(Int*) Array(UInt*) Array(Float*) Null List(Null) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) Array(Decimal) | allowed List({R}) many
 Array(Float64) | String List(String) | refused rows: cannot cast Array type (inner: 'Float64', to: 'String')
-Array(Int*) Array(UInt*) Array(Float*) Null List(Null) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Null) Array(Decimal) | Array(String) | allowed List({A}) many
+Array(Int*) Array(UInt*) Array(Float*) Null List(Null) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Null) Array(Decimal) Array(Struct) | Array(String) | allowed List({A}) many
+Array(Int*) Array(UInt*) Array(Float*) | Array(Struct) | refused rows: must specify one field in the struct
 Array(Int*) Array(UInt*) Null List(Null) Array(Float16) Array(Float32) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) Array(Decimal) | Array(Float64) | allowed List({A}) many
 Array(Int128) | Array(Int*) Array(UInt*) Null List(Null) Array(Boolean) Array(Null) | allowed List({R}) many
 Array(Int128) | String List(String) | refused rows: cannot cast Array type (inner: 'Int128', to: 'String')
@@ -87,7 +89,7 @@ Array(Int64) Array(Int32) Array(Int128) Array(UInt32) Array(UInt64) Array(UInt12
 Array(Int64) Array(Int8) Array(Int16) Array(Int32) | Array(UInt64) Array(UInt128) | allowed List(Array(Int128, 2)) many
 Array(Int64) | Null Array(Int64) List(Null) Array(Int8) Array(Int16) Array(Int32) Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Duration) Array(Null) | allowed List({R}) many
 Array(Int64) | String List(String) | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
-Array(Int8) Array(Int16) Array(Int128) Array(UInt8) Array(UInt16) Array(UInt128) | * - List(*) Array(Int*) Array(UInt*) Array(Float*) String Null Array(String) Array(Boolean) Array(Null) Array(Decimal) | refused schema: failed to determine supertype of {r} and {a}
+Array(Int8) Array(Int16) Array(Int128) Array(UInt8) Array(UInt16) Array(UInt128) | * - List(*) Array(Int*) Array(UInt*) Array(Float*) String Null Array(String) Array(Boolean) Array(Null) Array(Decimal) Array(Struct) | refused schema: failed to determine supertype of {r} and {a}
 Array(Int8) Array(Int16) | Array(UInt16) | allowed List(Array(Int32, 2)) many
 Array(Int8) Array(Int16) | Array(UInt32) | allowed List(Array(Int64, 2)) many
 Array(Int8) | Array(UInt8) | allowed List(Array(Int16, 2)) many
@@ -97,8 +99,12 @@ Array(Null) | Null List(Null) Array(Null) | allowed List({R}) many
 Array(Null) | String List(String) | refused rows: cannot cast Array type (inner: 'Null', to: 'String')
 Array(String) Array(Null) | * - List(*) Array(*) String Null | refused schema: failed to determine supertype of {r} and {a}
 Array(String) | Array(Duration) | refused rows: casting from Duration('μs') to String not supported
-Array(String) | Array(Int*) Array(UInt*) Array(Float*) Null List(Null) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Null) Array(Decimal) | allowed List({R}) many
+Array(String) | Array(Int*) Array(UInt*) Array(Float*) Null List(Null) Array(String) Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Datetime) Array(DatetimeZoned) Array(Null) Array(Decimal) Array(Struct) | allowed List({R}) many
 Array(String) | String List(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+Array(Struct) | * - List(*) Array(Int*) Array(UInt*) Array(Float*) String Null Array(String) Array(Null) Array(Struct) | refused schema: failed to determine supertype of {r} and {a}
+Array(Struct) | Array(Int*) Array(UInt*) Array(Float*) | refused rows: must specify one field in the struct
+Array(Struct) | Null List(Null) Array(Null) Array(Struct) | allowed List({R}) many
+Array(Struct) | String List(String) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 Array(Time) | * - List(*) Array(Float*) String Null Array(Int64) Array(Int32) Array(String) Array(Time) Array(Null) | refused schema: failed to determine supertype of {r} and {a}
 Array(Time) | Array(Int32) | allowed List(Array(Int64, 2)) many
 Array(Time) | Null List(Null) Array(Time) Array(Null) | allowed List({R}) many
@@ -160,8 +166,8 @@ Float16 Float32 List(Float16) List(Float32) | Int32 Int64 Int128 UInt32 UInt64 U
 Float16 List(Float16) | Int16 UInt16 Date List(Int16) List(UInt16) List(Date) | allowed List(Float32) many
 Float16 | Int8 UInt8 Float16 Boolean Null List(Int8) List(UInt8) List(Float16) List(Boolean) List(Null) | allowed List({R}) many
 Float32 | Int8 Int16 UInt8 UInt16 Float16 Float32 Boolean Date Null List(Int8) List(Int16) List(UInt8) List(UInt16) List(Float16) List(Float32) List(Boolean) List(Date) List(Null) | allowed List({R}) many
-Float64 | * - Array(*) String Binary Categorical Enum List(String) Struct List(Binary) List(Categorical) List(Enum) | allowed List({R}) many
-Int* List(Int*) UInt* List(UInt*) Float* List(Float*) | Struct | refused rows: must specify one field in the struct
+Float64 | * - Array(*) String Binary Categorical Enum List(String) Struct List(Binary) List(Categorical) List(Enum) List(Struct) | allowed List({R}) many
+Int* List(Int*) UInt* List(UInt*) Float* List(Float*) | Struct List(Struct) | refused rows: must specify one field in the struct
 Int128 | Int* List(Int*) UInt* List(UInt*) Boolean Null List(Boolean) List(Null) | allowed List({R}) many
 Int16 UInt16 Date List(Int16) List(UInt16) List(Date) | Float16 List(Float16) | allowed List(Float32) many
 Int16 | Int8 Int16 UInt8 Boolean Null List(Int8) List(Int16) List(UInt8) List(Boolean) List(Null) | allowed List({R}) many
@@ -169,7 +175,7 @@ Int32 Int64 Int128 UInt32 UInt64 UInt128 List(Int64) List(Int32) List(Int128) Li
 Int32 Int64 Int128 UInt32 UInt64 UInt128 Time Datetime DatetimeZoned Duration List(Int64) Decimal List(Int32) List(Int128) List(UInt32) List(UInt64) List(UInt128) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) List(Decimal) | List(Float*) Float16 Float32 | allowed List(Float64) many
 Int32 List(Int32) | UInt32 Time Datetime DatetimeZoned Duration List(UInt32) List(Time) List(Datetime) List(DatetimeZoned) List(Duration) | allowed List(Int64) many
 Int32 | Int8 Int16 Int32 UInt8 UInt16 Boolean Date Null List(Int8) List(Int16) List(Int32) List(UInt8) List(UInt16) List(Boolean) List(Date) List(Null) | allowed List({R}) many
-Int64 | * - Array(*) Float* List(Float*) Int128 UInt64 UInt128 String Binary Categorical Enum List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) | allowed List({R}) many
+Int64 | * - Array(*) Float* List(Float*) Int128 UInt64 UInt128 String Binary Categorical Enum List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) List(Struct) | allowed List({R}) many
 Int8 Int16 Int128 UInt8 UInt16 UInt128 | * - List(*) Int* UInt* Float* String Boolean Null Struct Decimal | refused schema: failed to determine supertype of {r} and {a}
 Int8 Int16 Int32 Int64 List(Int64) List(Int8) List(Int16) List(Int32) | UInt64 UInt128 List(UInt64) List(UInt128) | allowed List(Int128) many
 Int8 Int16 List(Int8) List(Int16) | UInt16 List(UInt16) | allowed List(Int32) many
@@ -203,6 +209,7 @@ List(Binary) | List(Int16) | refused schema: failed to determine supertype of bi
 List(Binary) | List(Int32) | refused schema: failed to determine supertype of binary and i32
 List(Binary) | List(Int64) | refused schema: failed to determine supertype of binary and i64
 List(Binary) | List(Int8) | refused schema: failed to determine supertype of binary and i8
+List(Binary) | List(Struct) | refused schema: failed to determine supertype of binary and struct[2]
 List(Binary) | List(Time) | refused schema: failed to determine supertype of binary and time
 List(Binary) | List(UInt128) | refused schema: failed to determine supertype of binary and u128
 List(Binary) | List(UInt16) | refused schema: failed to determine supertype of binary and u16
@@ -219,6 +226,7 @@ List(Boolean) | List(DatetimeZoned) | refused schema: failed to determine supert
 List(Boolean) | List(Decimal) | refused schema: failed to determine supertype of bool and decimal[10,2]
 List(Boolean) | List(Duration) | refused schema: failed to determine supertype of bool and duration[μs]
 List(Boolean) | List(Enum) | refused schema: failed to determine supertype of bool and enum
+List(Boolean) | List(Struct) | refused schema: failed to determine supertype of bool and struct[2]
 List(Boolean) | List(Time) | refused schema: failed to determine supertype of bool and time
 List(Boolean) | Null List(Boolean) List(Null) | allowed {R} many
 List(Categorical) | * - List(*) String Categorical Null | refused schema: failed to determine supertype of cat and {a}
@@ -238,6 +246,7 @@ List(Categorical) | List(Int16) | refused schema: failed to determine supertype 
 List(Categorical) | List(Int32) | refused schema: failed to determine supertype of cat and i32
 List(Categorical) | List(Int64) | refused schema: failed to determine supertype of cat and i64
 List(Categorical) | List(Int8) | refused schema: failed to determine supertype of cat and i8
+List(Categorical) | List(Struct) | refused schema: failed to determine supertype of cat and struct[2]
 List(Categorical) | List(Time) | refused schema: failed to determine supertype of cat and time
 List(Categorical) | List(UInt128) | refused schema: failed to determine supertype of cat and u128
 List(Categorical) | List(UInt16) | refused schema: failed to determine supertype of cat and u16
@@ -255,6 +264,7 @@ List(Date) | List(Enum) | refused schema: failed to determine supertype of date 
 List(Date) | List(Int128) | refused schema: failed to determine supertype of date and i128
 List(Date) | List(Int16) | refused schema: failed to determine supertype of date and i16
 List(Date) | List(Int8) | refused schema: failed to determine supertype of date and i8
+List(Date) | List(Struct) | refused schema: failed to determine supertype of date and struct[2]
 List(Date) | List(Time) | refused schema: failed to determine supertype of date and time
 List(Date) | List(UInt128) | refused schema: failed to determine supertype of date and u128
 List(Date) | List(UInt16) | refused schema: failed to determine supertype of date and u16
@@ -271,6 +281,7 @@ List(Datetime) | List(Enum) | refused schema: failed to determine supertype of d
 List(Datetime) | List(Int128) | refused schema: failed to determine supertype of datetime[μs] and i128
 List(Datetime) | List(Int16) | refused schema: failed to determine supertype of datetime[μs] and i16
 List(Datetime) | List(Int8) | refused schema: failed to determine supertype of datetime[μs] and i8
+List(Datetime) | List(Struct) | refused schema: failed to determine supertype of datetime[μs] and struct[2]
 List(Datetime) | List(Time) | refused schema: failed to determine supertype of datetime[μs] and time
 List(Datetime) | List(UInt128) | refused schema: failed to determine supertype of datetime[μs] and u128
 List(Datetime) | List(UInt16) | refused schema: failed to determine supertype of datetime[μs] and u16
@@ -286,6 +297,7 @@ List(DatetimeZoned) | List(Enum) | refused schema: failed to determine supertype
 List(DatetimeZoned) | List(Int128) | refused schema: failed to determine supertype of datetime[μs, UTC] and i128
 List(DatetimeZoned) | List(Int16) | refused schema: failed to determine supertype of datetime[μs, UTC] and i16
 List(DatetimeZoned) | List(Int8) | refused schema: failed to determine supertype of datetime[μs, UTC] and i8
+List(DatetimeZoned) | List(Struct) | refused schema: failed to determine supertype of datetime[μs, UTC] and struct[2]
 List(DatetimeZoned) | List(Time) | refused schema: failed to determine supertype of datetime[μs, UTC] and time
 List(DatetimeZoned) | List(UInt128) | refused schema: failed to determine supertype of datetime[μs, UTC] and u128
 List(DatetimeZoned) | List(UInt16) | refused schema: failed to determine supertype of datetime[μs, UTC] and u16
@@ -300,6 +312,7 @@ List(Decimal) | List(Datetime) | refused schema: failed to determine supertype o
 List(Decimal) | List(DatetimeZoned) | refused schema: failed to determine supertype of decimal[10,2] and datetime[μs, UTC]
 List(Decimal) | List(Duration) | refused schema: failed to determine supertype of decimal[10,2] and duration[μs]
 List(Decimal) | List(Enum) | refused schema: failed to determine supertype of decimal[10,2] and enum
+List(Decimal) | List(Struct) | refused schema: failed to determine supertype of decimal[10,2] and struct[2]
 List(Decimal) | List(Time) | refused schema: failed to determine supertype of decimal[10,2] and time
 List(Duration) | * - List(*) Float* Int32 Int64 UInt32 UInt64 String Date Datetime DatetimeZoned Duration Null | refused schema: failed to determine supertype of duration[μs] and {a}
 List(Duration) | List(Binary) | refused schema: failed to determine supertype of duration[μs] and binary
@@ -310,6 +323,7 @@ List(Duration) | List(Enum) | refused schema: failed to determine supertype of d
 List(Duration) | List(Int128) | refused schema: failed to determine supertype of duration[μs] and i128
 List(Duration) | List(Int16) | refused schema: failed to determine supertype of duration[μs] and i16
 List(Duration) | List(Int8) | refused schema: failed to determine supertype of duration[μs] and i8
+List(Duration) | List(Struct) | refused schema: failed to determine supertype of duration[μs] and struct[2]
 List(Duration) | List(Time) | refused schema: failed to determine supertype of duration[μs] and time
 List(Duration) | List(UInt128) | refused schema: failed to determine supertype of duration[μs] and u128
 List(Duration) | List(UInt16) | refused schema: failed to determine supertype of duration[μs] and u16
@@ -332,6 +346,7 @@ List(Enum) | List(Int16) | refused schema: failed to determine supertype of enum
 List(Enum) | List(Int32) | refused schema: failed to determine supertype of enum and i32
 List(Enum) | List(Int64) | refused schema: failed to determine supertype of enum and i64
 List(Enum) | List(Int8) | refused schema: failed to determine supertype of enum and i8
+List(Enum) | List(Struct) | refused schema: failed to determine supertype of enum and struct[2]
 List(Enum) | List(Time) | refused schema: failed to determine supertype of enum and time
 List(Enum) | List(UInt128) | refused schema: failed to determine supertype of enum and u128
 List(Enum) | List(UInt16) | refused schema: failed to determine supertype of enum and u16
@@ -349,7 +364,7 @@ List(Float32) | Int8 Int16 UInt8 UInt16 Float16 Boolean Date Null List(Int8) Lis
 List(Float32) | List(Binary) | refused schema: failed to determine supertype of f32 and binary
 List(Float32) | List(Categorical) | refused schema: failed to determine supertype of f32 and cat
 List(Float32) | List(Enum) | refused schema: failed to determine supertype of f32 and enum
-List(Float64) | * - Array(*) Float64 String Binary Categorical Enum List(String) Struct List(Binary) List(Categorical) List(Enum) | allowed List(Float64) many
+List(Float64) | * - Array(*) Float64 String Binary Categorical Enum List(String) Struct List(Binary) List(Categorical) List(Enum) List(Struct) | allowed List(Float64) many
 List(Float64) | Array(*) Binary Categorical Enum | refused schema: failed to determine supertype of f64 and {a}
 List(Float64) | List(Binary) | refused schema: failed to determine supertype of f64 and binary
 List(Float64) | List(Categorical) | refused schema: failed to determine supertype of f64 and cat
@@ -380,7 +395,7 @@ List(Int32) | Int8 Int16 UInt8 UInt16 Boolean Date Null List(Int8) List(Int16) L
 List(Int32) | List(Binary) | refused schema: failed to determine supertype of i32 and binary
 List(Int32) | List(Categorical) | refused schema: failed to determine supertype of i32 and cat
 List(Int32) | List(Enum) | refused schema: failed to determine supertype of i32 and enum
-List(Int64) | * - Array(*) Float* List(Float*) Int64 Int128 UInt64 UInt128 String Binary Categorical Enum List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) | allowed {R} many
+List(Int64) | * - Array(*) Float* List(Float*) Int64 Int128 UInt64 UInt128 String Binary Categorical Enum List(String) Struct Decimal List(Int128) List(UInt64) List(UInt128) List(Binary) List(Categorical) List(Enum) List(Decimal) List(Struct) | allowed {R} many
 List(Int64) | Array(*) Binary Categorical Enum | refused schema: failed to determine supertype of i64 and {a}
 List(Int64) | List(Binary) | refused schema: failed to determine supertype of i64 and binary
 List(Int64) | List(Categorical) | refused schema: failed to determine supertype of i64 and cat
@@ -399,6 +414,18 @@ List(Null) | List(Null) | allowed {R} many
 List(Null) | Null | allowed List({A}) many
 List(String) | * - Array(*) String Binary Duration List(Binary) List(Duration) | allowed {R} many
 List(String) | List(Duration) | refused rows: cannot concat `{a}` into a list of `list[str]`: casting from Duration('μs') to String not supported
+List(Struct) | * - List(*) Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of struct[2] and {a}
+List(Struct) | List(Binary) | refused schema: failed to determine supertype of struct[2] and binary
+List(Struct) | List(Boolean) | refused schema: failed to determine supertype of struct[2] and bool
+List(Struct) | List(Categorical) | refused schema: failed to determine supertype of struct[2] and cat
+List(Struct) | List(Date) | refused schema: failed to determine supertype of struct[2] and date
+List(Struct) | List(Datetime) | refused schema: failed to determine supertype of struct[2] and datetime[μs]
+List(Struct) | List(DatetimeZoned) | refused schema: failed to determine supertype of struct[2] and datetime[μs, UTC]
+List(Struct) | List(Decimal) | refused schema: failed to determine supertype of struct[2] and decimal[10,2]
+List(Struct) | List(Duration) | refused schema: failed to determine supertype of struct[2] and duration[μs]
+List(Struct) | List(Enum) | refused schema: failed to determine supertype of struct[2] and enum
+List(Struct) | List(Time) | refused schema: failed to determine supertype of struct[2] and time
+List(Struct) | Null List(Null) List(Struct) | allowed {R} many
 List(Time) | * - List(*) Float* Int32 Int64 String Time Null | refused schema: failed to determine supertype of time and {a}
 List(Time) | List(Binary) | refused schema: failed to determine supertype of time and binary
 List(Time) | List(Boolean) | refused schema: failed to determine supertype of time and bool
@@ -412,6 +439,7 @@ List(Time) | List(Enum) | refused schema: failed to determine supertype of time 
 List(Time) | List(Int128) | refused schema: failed to determine supertype of time and i128
 List(Time) | List(Int16) | refused schema: failed to determine supertype of time and i16
 List(Time) | List(Int8) | refused schema: failed to determine supertype of time and i8
+List(Time) | List(Struct) | refused schema: failed to determine supertype of time and struct[2]
 List(Time) | List(UInt128) | refused schema: failed to determine supertype of time and u128
 List(Time) | List(UInt16) | refused schema: failed to determine supertype of time and u16
 List(Time) | List(UInt32) | refused schema: failed to determine supertype of time and u32
@@ -473,14 +501,15 @@ Null List(Null) Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Boolea
 Null List(Null) Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Float16) Array(Boolean) Array(Date) Array(Null) | Array(Float32) | allowed List({A}) many
 Null List(Null) Array(Int8) Array(Int16) Array(UInt8) Array(UInt16) Array(Null) | Array(Decimal) | allowed List({A}) many
 Null List(Null) Array(Int8) Array(UInt8) Array(Boolean) Array(Null) | Array(Int16) Array(Float16) | allowed List({A}) many
-Null List(Null) Array(Null) | Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Duration) | allowed List({A}) many
+Null List(Null) Array(Null) | Array(Categorical) Array(Enum) Array(Boolean) Array(Date) Array(Time) Array(Duration) Array(Struct) | allowed List({A}) many
 Null List(Null) Array(String) Array(Null) | Array(Binary) | allowed List({A}) many
 Null List(Null) Array(UInt8) Array(Boolean) Array(Null) | Array(UInt16) | allowed List({A}) many
 Null List(Null) Array(UInt8) Array(UInt16) Array(Boolean) Array(Null) | Array(UInt32) | allowed List({A}) many
 Null List(Null) Array(UInt8) Array(UInt16) Array(UInt32) Array(Boolean) Array(Null) | Array(UInt64) | allowed List({A}) many
 Null List(Null) Array(UInt8) Array(UInt16) Array(UInt32) Array(UInt64) Array(Boolean) Array(Null) | Array(UInt128) | allowed List({A}) many
-Null List(Null) | List(Categorical) List(Enum) List(Boolean) List(Date) List(Time) List(Duration) | allowed {A} many
-Null List(Null) | Struct Array(Null) | allowed List({A}) many
+Null List(Null) List(Struct) | Struct | allowed List({A}) many
+Null List(Null) | Array(Null) | allowed List({A}) many
+Null List(Null) | List(Categorical) List(Enum) List(Boolean) List(Date) List(Time) List(Duration) List(Struct) | allowed {A} many
 Null List(Time) List(Null) | Time | allowed List({A}) many
 Null | Null List(Null) | allowed List({R}) many
 String Date | List(Duration) | refused rows: cannot concat `{a}` into a list of `list[{r}]`: casting from Duration('μs') to {R} not supported
@@ -503,6 +532,7 @@ String List(String) | Array(Int64) | refused rows: cannot cast Array type (inner
 String List(String) | Array(Int8) | refused rows: cannot cast Array type (inner: 'Int8', to: 'String')
 String List(String) | Array(Null) | refused rows: cannot cast Array type (inner: 'Null', to: 'String')
 String List(String) | Array(String) | refused rows: cannot cast Array type (inner: 'String', to: 'String')
+String List(String) | Array(Struct) | refused rows: cannot cast Array type (inner: 'Struct({'x': Int64, 'y': String})', to: 'String')
 String List(String) | Array(Time) | refused rows: cannot cast Array type (inner: 'Time', to: 'String')
 String List(String) | Array(UInt128) | refused rows: cannot cast Array type (inner: 'UInt128', to: 'String')
 String List(String) | Array(UInt16) | refused rows: cannot cast Array type (inner: 'UInt16', to: 'String')
@@ -513,10 +543,10 @@ String List(String) | Duration | refused rows: casting from Duration('μs') to S
 String Null List(String) List(Binary) List(Null) | Binary | allowed List({A}) many
 String Null List(String) List(Null) | List(Binary) | allowed {A} many
 String | * - Array(*) Binary Duration List(Binary) List(Duration) | allowed List({R}) many
+Struct List(Struct) | Int* UInt* Float* | refused rows: must specify one field in the struct
+Struct List(Struct) | List(Int*) List(UInt*) List(Float*) | refused rows: cannot concat `{a}` into a list of `list[struct[2]]`: must specify one field in the struct
 Struct | * - List(*) Int* UInt* Float* String Null Struct | refused schema: failed to determine supertype of {r} and {a}
-Struct | Int* UInt* Float* | refused rows: must specify one field in the struct
-Struct | List(Int*) List(UInt*) List(Float*) | refused rows: cannot concat `{a}` into a list of `list[{r}]`: must specify one field in the struct
-Struct | Null Struct List(Null) | allowed List({R}) many
+Struct | Null Struct List(Null) List(Struct) | allowed List({R}) many
 Time List(Time) | Int32 List(Int32) | allowed List(Int64) many
 Time | * - List(*) Float* Int32 Int64 String Time Null | refused schema: failed to determine supertype of {r} and {a}
 Time | Time Null List(Time) List(Null) | allowed List({R}) many

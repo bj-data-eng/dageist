@@ -95,7 +95,7 @@ fn column_of(class: Representative) -> String {
 /// The column of arrays of three integers.
 const WIDE: &str = "arr_wide";
 
-/// The columns that are no class of the tables: lists of lists, of arrays and of structs.
+/// The columns that are no class of the tables: lists of lists, of arrays and of lists of structs.
 const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
 
 /// Two columns of one `Struct` dtype, and one of another.
@@ -107,6 +107,10 @@ const OTHER: &str = "other_struct";
 const NARROW_DECIMAL: &str = "narrow_decimal";
 const WIDE_DECIMAL: &str = "wide_decimal";
 
+/// The column of lists of structs of one integer field, and that of lists of structs of one date.
+const ONE_FIELD: &str = "one_field";
+const ONE_DATE_FIELD: &str = "one_date_field";
+
 fn frame() -> DataFrame {
     let mut columns: Vec<Column> = Vec::new();
     for class in Representative::ALL
@@ -116,8 +120,8 @@ fn frame() -> DataFrame {
         columns.push(nested(class, &column_of(class)).into());
     }
     let ints = |name: &str, rows: [Option<i64>; 3]| Series::new(name.into(), rows);
-    // A list of lists, of arrays and of structs: no class, and the methods are asked of them to
-    // see that the walk says nothing.
+    // A list of lists, of arrays and of lists of structs: no class, and the methods are asked of
+    // them to see that the walk says nothing.
     columns.push(
         ListChunked::from_iter([
             Some(ListChunked::from_iter([Some(Series::new("".into(), [1_i64, 3]))]).into_series()),
@@ -128,7 +132,7 @@ fn frame() -> DataFrame {
         .with_name("deep_list".into())
         .into(),
     );
-    // Lists of arrays and lists of structs: a row holds the one array, or the one struct.
+    // Lists of arrays and lists of lists of structs: a row holds the one array, or the one list.
     let arrays = nested(Representative::Array(Inner::Int64), "");
     columns.push(
         ListChunked::from_iter([
@@ -145,11 +149,31 @@ fn frame() -> DataFrame {
             .expect("a struct")
             .into_series()
     };
-    columns.push(
+    let lists_of_one = |name: &str| {
         ListChunked::from_iter([Some(one_struct(1)), None, Some(one_struct(3))])
             .into_series()
-            .with_name("deep_struct".into())
+            .with_name(name.into())
+    };
+    columns.push(lists_of_one(ONE_FIELD).into());
+    let dated = DataType::List(Box::new(DataType::Struct(vec![
+        polars::prelude::Field::new("x".into(), DataType::Date),
+    ])));
+    columns.push(
+        lists_of_one(ONE_DATE_FIELD)
+            .cast(&dated)
+            .expect("integers cast to dates")
             .into(),
+    );
+    let lists = lists_of_one("");
+    columns.push(
+        ListChunked::from_iter([
+            Some(lists.slice((0_usize, 1))),
+            None,
+            Some(lists.slice((2_usize, 1))),
+        ])
+        .into_series()
+        .with_name("deep_struct".into())
+        .into(),
     );
     // Empty lists.
     columns.push(
@@ -190,6 +214,8 @@ fn frame() -> DataFrame {
     columns.push(ints("k", [Some(1), Some(1), Some(1)]).into());
     columns.push(Series::new("g".into(), ["x", "y", "x"]).into());
     columns.push(Series::new("f".into(), [true, false, true]).into());
+    let bytes: [&[u8]; 3] = [b"a", b"b", b"c"];
+    columns.push(Series::new("bytes".into(), bytes).into());
     for (name, precision) in [(NARROW_DECIMAL, 10), (WIDE_DECIMAL, 38)] {
         columns.push(
             ints(name, [Some(1), Some(2), Some(3)])
@@ -810,10 +836,11 @@ fn every_method_called() -> Vec<(String, Value)> {
     all
 }
 
-/// A column of lists of lists, of lists of arrays, of lists of structs or of arrays of lists has
-/// no class, so the walk does not know the dtype of what follows `list.first` of it, and the calls
-/// after it were never judged. Polars panics on some of them, as on `diff` of an array of `Null`
-/// and the mean of an array of dates followed by `first`. None may be run. After the first panics
+/// A column of lists of lists, of lists of arrays or of arrays of lists has no class, so the walk
+/// does not know the dtype of what follows `list.first` of it, and the calls after it were never
+/// judged. A column of lists of structs has a class, and `list.first` of it gives a `Struct`.
+/// Polars panics on some of the calls after each, as on `diff` of an array of `Null` and the mean
+/// of an array of dates followed by `first`. None may be run. After the first panics
 /// Polars answers some later expressions with an error where it would have panicked, so a failure
 /// lists the expressions it saw and a fix is checked by asking again.
 #[test]
@@ -1012,9 +1039,10 @@ fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
     all
 }
 
-/// A value of two levels given as the argument of a method is not run into a panic of Polars, and a
-/// method that depends on the inner dtype is not run with one the tables do not judge: the dtype
-/// of an argument that has no class is not known to them, as it is not for a receiver. The
+/// A value of two levels, or a list of structs, given as the argument of a method is not run into a
+/// panic of Polars, and a method that depends on the inner dtype is not run with one the tables do
+/// not judge: the dtype of an argument that has no class is not known to them, as it is not for a
+/// receiver. The
 /// argument is a column of lists of lists, of arrays, of structs or of arrays of lists, or one of
 /// them taken a value of, or a connected input of one, given to every method that takes an
 /// expression, after a column of integers, of `Null`, of dates, of strings and of lists.
@@ -1036,7 +1064,10 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
                 continue;
             }
             let namespace = if outer_is_array { "arr" } else { "list" };
-            arguments.push((column.clone(), column_argument(&column), true));
+            let has_no_class = present
+                .column(&column)
+                .is_ok_and(|held| Representative::of(&from_polars_dtype(held.dtype())).is_none());
+            arguments.push((column.clone(), column_argument(&column), has_no_class));
             arguments.push((
                 format!("{column} {namespace}.first"),
                 col_then(
@@ -1048,7 +1079,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
             arguments.push((
                 format!("connected {column}"),
                 expression_from(json!({ "input": input_of(&column) }), vec![]),
-                true,
+                has_no_class,
             ));
         }
     }
@@ -1423,58 +1454,254 @@ fn a_refused_method_of_lists_is_reported_at_its_location_with_the_words_of_the_w
     );
 }
 
-/// A set of two lists whose elements Polars makes a struct of one field panics, and the walk cannot
-/// tell the dtype of a stored list of structs, so the run refuses it before Polars is asked, as
-/// `element-dtype-is-implemented`: the list of integers beside the list of structs is refused, and
-/// the list of integers beside itself is run.
+/// What refuses the step that holds `methods` on `column` where it runs, by the name of the rule,
+/// or `None` where it runs.
+fn refused_where_it_runs(column: &str, methods: Vec<Value>) -> Option<String> {
+    let (value, _) = step_of(Context::Select, column, methods);
+    refused_where_they_run(vec![value])
+}
+
+/// The report of `steps` on the frame.
+fn ran(steps: Vec<Value>) -> Report {
+    let read = Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document");
+    read.run_on(
+        &inputs(),
+        &working_rows(&frame()),
+        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+            3600,
+        ))),
+    )
+    .expect("a schema")
+}
+
+/// What refuses the last of `steps` where they run, by the name of the rule, or `None` where it
+/// runs.
+fn refused_where_they_run(steps: Vec<Value>) -> Option<String> {
+    let report = ran(steps);
+    match report.steps().last().expect("a step").outcome() {
+        Outcome::Refused(refusal) => Some(match refusal.cause() {
+            RunCause::NotAllowed(said) => match said.source() {
+                dageist_engine_contract::RefusalSource::Rule(rule) => rule.name().to_owned(),
+                other => format!("{other:?}"),
+            },
+            other => other.to_string(),
+        }),
+        _ => None,
+    }
+}
+
+/// A `select` of `expression`.
+fn selected(expression: Value) -> Value {
+    step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression]) }),
+    )
+}
+
+/// The lists of structs of one integer field where `f` is true and the list of integers where it
+/// is not, followed by `methods`: the walk does not say the dtype of a condition of a list of
+/// structs and of integers, which Polars gives as a list of the structs.
+fn lost(methods: Vec<Value>) -> Value {
+    let mut calls = vec![
+        call(
+            "When.then",
+            json!({ "statement": column_argument(ONE_FIELD) }),
+        ),
+        call(
+            "Then.otherwise",
+            json!({ "statement": column_argument(&column_of(Representative::List(Inner::Int64))) }),
+        ),
+    ];
+    calls.extend(methods);
+    expression_from(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![column_argument("f")]) }),
+        ),
+        calls,
+    )
+}
+
+/// A set of two lists whose elements Polars makes a struct of one field panics, and the walk
+/// carries the field, so the list of integers beside the list of structs is refused, on either
+/// side, as `element-dtype-is-implemented`, and the list of integers beside itself is run.
 #[test]
 fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_it_runs() {
     let integers = column_of(Representative::List(Inner::Int64));
     let run_set = |receiver: &str, other: &str| {
-        let (value, _) = step_of(
-            Context::Select,
+        refused_where_it_runs(
             receiver,
             vec![call(
                 "Expr.list.set_union",
                 json!({ "other": column_argument(other) }),
             )],
-        );
-        let read =
-            Document::read(&document(vec![value]), TimeZonePolicy::Validate).expect("a document");
-        let report = read
-            .run_on(
-                &inputs(),
-                &working_rows(&frame()),
-                engine_context(&RequestContext::within(std::time::Duration::from_secs(
-                    3600,
-                ))),
-            )
-            .expect("a schema");
-        match report.steps()[0].outcome() {
-            Outcome::Refused(refusal) => Some(match refusal.cause() {
-                RunCause::NotAllowed(said) => match said.source() {
-                    dageist_engine_contract::RefusalSource::Rule(rule) => rule.name().to_owned(),
-                    other => format!("{other:?}"),
-                },
-                other => other.to_string(),
-            }),
-            _ => None,
-        }
+        )
     };
-    assert_eq!(
-        run_set(&integers, "deep_struct").as_deref(),
-        Some("element-dtype-is-implemented")
-    );
-    // A list of structs as the receiver is one the tables did not measure.
-    assert_eq!(
-        run_set("deep_struct", &integers).as_deref(),
-        Some("element-dtype-is-measured")
-    );
+    for (receiver, other) in [
+        (integers.as_str(), ONE_FIELD),
+        (ONE_FIELD, integers.as_str()),
+    ] {
+        assert_eq!(
+            run_set(receiver, other).as_deref(),
+            Some("element-dtype-is-implemented"),
+            "{receiver} beside {other}"
+        );
+    }
     assert_eq!(
         run_set(&integers, &integers),
         None,
         "two lists of integers are run"
     );
+}
+
+/// The walk cannot tell what a call gives of lists of structs beside `Struct` values of other
+/// fields, or beside two values of other dtypes, so the run refuses it before Polars is asked, as
+/// `nested-structs-share-fields`: Polars errs on some of it, panics on some and gives another
+/// dtype than it plans for some. A method, and a function at the root of an expression, are
+/// judged so. The lists of structs of one set of fields are run.
+#[test]
+fn a_call_on_lists_of_structs_that_the_walk_cannot_tell_is_refused_where_it_runs() {
+    let append = |other: &str| {
+        vec![call(
+            "Expr.append",
+            json!({ "other": column_argument(other) }),
+        )]
+    };
+    assert_eq!(
+        refused_where_it_runs(ONE_FIELD, append(ONE_DATE_FIELD)).as_deref(),
+        Some("nested-structs-share-fields")
+    );
+    assert_eq!(refused_where_it_runs(ONE_FIELD, append(ONE_FIELD)), None);
+    // Polars panics where it joins a `List` of `Struct`, a `String` and a `Binary`.
+    let joined = selected(expression_from(
+        call(
+            "polars.concat_list",
+            json!({
+                "exprs": column_argument(ONE_FIELD),
+                "more_exprs": many(vec![column_argument("g"), column_argument("bytes")]),
+            }),
+        ),
+        Vec::new(),
+    ));
+    assert_eq!(
+        refused_where_they_run(vec![joined]).as_deref(),
+        Some("nested-structs-share-fields")
+    );
+    // No line of the tables refuses the `String`s, each of which they join with the list.
+    let strings = vec![call(
+        "Expr.list.concat",
+        json!({ "other": many(vec![column_argument("g"), column_argument("g")]) }),
+    )];
+    assert_eq!(
+        refused_where_it_runs(ONE_FIELD, strings).as_deref(),
+        Some("nested-structs-share-fields")
+    );
+}
+
+/// A cast of a `List` of `Struct` casts each field in the place of the `Struct`, which the walk
+/// refuses, after a column and after what a call makes.
+#[test]
+fn a_cast_of_a_list_of_structs_is_refused_where_it_runs() {
+    let cast = |dtype: &str| call("Expr.cast", json!({ "dtype": { "dtype": dtype } }));
+    for column in [ONE_FIELD, ONE_DATE_FIELD] {
+        assert_eq!(
+            refused_where_it_runs(column, vec![cast("List(Int64)")]).as_deref(),
+            Some("cast-gives-the-named-dtype")
+        );
+        assert_eq!(
+            refused_where_it_runs(
+                column,
+                vec![
+                    call("Expr.list.first", json!({})),
+                    call("Expr.implode", json!({})),
+                    cast("List(Int64)")
+                ]
+            )
+            .as_deref(),
+            Some("cast-gives-the-named-dtype")
+        );
+    }
+    assert_eq!(
+        refused_where_it_runs(ONE_FIELD, vec![cast("List(String)")]),
+        None
+    );
+}
+
+/// Where the walk does not say the dtype of a value that is cast, the run reads it before Polars
+/// casts it: the value that `cast` follows and the `new` of `replace_strict`. A `cast` of a table
+/// reads the schema that the run gives the walk of its step, so the walk judges it.
+#[test]
+fn a_cast_of_a_list_of_structs_that_the_walk_does_not_say_is_refused_where_it_runs() {
+    let cast = |dtype: &str| call("Expr.cast", json!({ "dtype": { "dtype": dtype } }));
+    let followed = selected(lost(vec![cast("List(Int64)")]));
+    let replaced = selected(expression_from(
+        col_call("a"),
+        vec![call(
+            "Expr.replace_strict",
+            json!({
+                "old": integer_literal(1),
+                "new": lost(vec![call("Expr.first", json!({}))]),
+                "return_dtype": { "dtype": "List(Int64)" },
+            }),
+        )],
+    ));
+    // After an unnest of a condition of two `Struct`s of other fields, the walk of the document
+    // alone does not say the columns of the table.
+    let held = |column: &str| {
+        expression_from(
+            call(
+                "polars.struct",
+                json!({ "exprs": many(vec![column_argument(column)]) }),
+            ),
+            Vec::new(),
+        )
+    };
+    let table = vec![
+        step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![
+                column_argument(ONE_FIELD),
+                expression_from(
+                    call(
+                        "polars.when",
+                        json!({ "predicates": many(vec![column_argument("f")]) }),
+                    ),
+                    vec![
+                        call("When.then", json!({ "statement": held("a") })),
+                        call("Then.otherwise", json!({ "statement": held("g") })),
+                    ],
+                ),
+            ]) }),
+        ),
+        step(
+            "u",
+            "LazyFrame.unnest",
+            json!({ "columns": { "columns": ["a"] } }),
+        ),
+        step(
+            "t",
+            "LazyFrame.cast",
+            json!({ "dtypes": { "pairs": [[
+                { "columns": [ONE_FIELD] },
+                { "dtype": "List(Int64)" },
+            ]] } }),
+        ),
+    ];
+    assert_eq!(
+        refused_where_they_run(table).as_deref(),
+        Some("cast-gives-the-named-dtype")
+    );
+    for steps in [vec![followed], vec![replaced]] {
+        let report = ran(steps.clone());
+        let walk = report.steps().last().expect("a step").walk();
+        assert_eq!(walk.refusal(), None, "the run refuses it, not the walk");
+        assert_eq!(
+            refused_where_they_run(steps).as_deref(),
+            Some("cast-gives-the-named-dtype")
+        );
+    }
 }
 
 #[test]
@@ -1771,44 +1998,6 @@ fn a_run_takes_a_body_that_reads_a_column_after_a_connected_list_value_in_a_grou
     }
 }
 
-/// The report of `steps` on the frame.
-fn ran(steps: Vec<Value>) -> Report {
-    let read = Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document");
-    read.run_on(
-        &inputs(),
-        &working_rows(&frame()),
-        engine_context(&RequestContext::within(std::time::Duration::from_secs(
-            3600,
-        ))),
-    )
-    .expect("a schema")
-}
-
-/// What refuses the last of `steps` where they run, by the name of the rule, or `None` where it
-/// runs.
-fn refused_where_they_run(steps: Vec<Value>) -> Option<String> {
-    let report = ran(steps);
-    match report.steps().last().expect("a step").outcome() {
-        Outcome::Refused(refusal) => Some(match refusal.cause() {
-            RunCause::NotAllowed(said) => match said.source() {
-                dageist_engine_contract::RefusalSource::Rule(rule) => rule.name().to_owned(),
-                other => format!("{other:?}"),
-            },
-            other => other.to_string(),
-        }),
-        _ => None,
-    }
-}
-
-/// A `select` of `expression`.
-fn selected(expression: Value) -> Value {
-    step(
-        "s",
-        "LazyFrame.select",
-        json!({ "exprs": many(vec![expression]) }),
-    )
-}
-
 /// The walk cannot tell arithmetic on a `Struct`, and it may not know the dtype of a field of one:
 /// of a value of no class that it does not follow exactly, of a `Decimal` of unknown precision
 /// (#425) and of a `Struct` whose fields it does not know. Beside a null Polars panics on some of
@@ -1951,6 +2140,19 @@ fn a_struct_body_after_several_columns_is_judged_where_it_runs() {
             ],
         )
     };
+    // A value that joins a `List` of `Struct`, a `String` and a `Binary`, on which Polars panics.
+    let joined = || {
+        expression_from(
+            call(
+                "polars.concat_list",
+                json!({
+                    "exprs": column_argument(ONE_FIELD),
+                    "more_exprs": many(vec![column_argument("g"), column_argument("bytes")]),
+                }),
+            ),
+            vec![call("Expr.alias", json!({ "name": { "string": "z" } }))],
+        )
+    };
     let dimensions = || many([-1, 1, 1].map(|size| json!({ "integer": size })).to_vec());
     let reshaped = || {
         vec![
@@ -1990,6 +2192,7 @@ fn a_struct_body_after_several_columns_is_judged_where_it_runs() {
                     beside_a_null("n", reshaped(), "Expr.sub"),
                     "struct-arithmetic-needs-numbers",
                 ),
+                ("a joined list", joined(), "nested-structs-share-fields"),
             ] {
                 assert_eq!(
                     refused_where_they_run(vec![after(columns, entry, item)]).as_deref(),

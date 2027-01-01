@@ -10,20 +10,28 @@ use dageist_catalog::allowed::{Representative, dtype_name};
 use dageist_engine_contract::Stage;
 use dageist_polars::polars_types::from_polars_dtype;
 
+use super::generate::takes_a_value_of_the_column;
 use super::oracle::{Seen, see};
 use super::sample::Frames;
 
 /// The call of a line of the dtype table made by hand, for the entries listed.
 ///
 /// `Err` is a call that cannot be made: Polars takes `shift`'s `n` and `fill_value` as a scalar,
-/// the integer `1` cast to the argument's dtype, and refuses that cast for some dtypes.
+/// the integer `1` cast to the argument's dtype, and refuses that cast for some dtypes. Where the
+/// tables measure the scalar as a value of a column, it is the first value of `b`.
 fn by_hand(
     entry: &str,
     parameter: Option<&str>,
+    receiver: Representative,
     argument: Representative,
 ) -> Option<Result<Expr, PolarsError>> {
     let (a, b) = (col("a"), col("b"));
     let scalar = || {
+        if parameter.is_some_and(|parameter| {
+            takes_a_value_of_the_column(entry, parameter, receiver, argument)
+        }) {
+            return Ok(col("b").first());
+        }
         let value = if matches!(argument, Representative::Categorical | Representative::Enum) {
             Series::new("literal".into(), ["1d"])
         } else {
@@ -100,7 +108,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
             continue;
         };
         let argument = line.argument.unwrap_or(receiver);
-        let Some(call) = by_hand(line.entry, line.parameter, argument) else {
+        let Some(call) = by_hand(line.entry, line.parameter, receiver, argument) else {
             continue;
         };
         let frames = Frames::new(receiver, argument, &DataType::Int64)
