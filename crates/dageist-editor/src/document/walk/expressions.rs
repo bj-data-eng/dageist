@@ -15,6 +15,7 @@ use super::counts::{
     is_scalar_at_schema_resolution_after, replaces_by_another_count, taken_after,
     takes_expressions, wholly_scalar,
 };
+use super::forms::value_of_a_cast;
 use super::gathered::{Parts, has_a_part};
 use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
@@ -56,13 +57,15 @@ use crate::document::ranges::{Made, made_by, refused_for_each_row};
 use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
-    ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
-    is_about_counts, is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required,
-    keeps_its_dtype, key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
-    rule_forbids_a_column_read_in_a_pivot, rule_forbids_a_datetime_nanoseconds_do_not_hold,
-    rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_parameter_given_more_than_one_value,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because, unknown_dtype,
+    ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_a_cast_reads,
+    dtype_name, format_refusal, holds_a_null_literal, is_about_counts, is_count,
+    is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
+    key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    rule_forbids_a_cast, rule_forbids_a_column_read_in_a_pivot,
+    rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
+    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
+    rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
+    rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::binning::{bin_parameter, bins_by_the_data};
 use dageist_catalog::call::{
@@ -552,6 +555,26 @@ impl Walker<'_> {
                 });
                 if let (Verdict::Allowed(allowance), Some(exact)) = (&verdict, exact) {
                     verdict = Verdict::Allowed(allowance.clone().with_result_dtype(exact));
+                }
+                // `repeat` casts its value to the dtype it is given. The rule of the cast answers
+                // before the tables do, as it does for `cast`.
+                let value = root_arguments
+                    .iter()
+                    .find(|(name, _)| name == "value")
+                    .and_then(|(_, operand)| {
+                        let full = operand.full.or(operand.carried).map(|at| &self.fulls[at.0]);
+                        let null_literal = matches!(
+                            root.argument("value"),
+                            Some(Value::Expression(given))
+                                if holds_a_null_literal(given, given.methods().len())
+                        );
+                        value_of_a_cast(operand.dtype, full)
+                            .map(|dtype| dtype_a_cast_reads(dtype, null_literal))
+                    });
+                if let Some(value) = value
+                    && let Err(refusal) = rule_forbids_a_cast(root, Some("value"), &value)
+                {
+                    verdict = Verdict::Refused(refusal);
                 }
                 // A range or a repeat reads each argument it takes as a scalar, and refuses what
                 // no literal arguments make a range of, as a range for each row does, whose
@@ -1390,6 +1413,7 @@ impl Walker<'_> {
                         .get(at + 1)
                         .is_some_and(is_an_aggregation),
                     reads_no_column: root == RootName::Absent,
+                    follows_a_null_literal: holds_a_null_literal(expression, at),
                     body,
                 },
             )?;
@@ -3018,6 +3042,12 @@ impl Walker<'_> {
             }
             _ => None,
         };
+        // An allowed cast gives the dtype that it names, in full. Its class is that of
+        // the dtype, and none where the dtype has none.
+        let cast_to = match (method.entry_id(), method.argument("dtype")) {
+            ("Expr.cast", Some(Value::Dtype(dtype))) => Some(dtype.as_dtype()),
+            _ => None,
+        };
         let with_the_dtype = |verdict: Verdict| match (verdict, &repeated, &reshaped) {
             (Verdict::Allowed(allowance), Some(list), _) => {
                 Verdict::Allowed(allowance.with_result_dtype(list.clone()))
@@ -3025,6 +3055,10 @@ impl Walker<'_> {
             (Verdict::Allowed(allowance), None, Some((_, width, keeps_the_fields))) => {
                 Verdict::Allowed(allowance.reshaped(*width, *keeps_the_fields))
             }
+            (Verdict::Allowed(allowance), None, None) => Verdict::Allowed(match cast_to {
+                Some(named) => allowance.with_result_dtype(ResultDtype::of_dtype(named.clone())),
+                None => allowance,
+            }),
             (other, _, _) => other,
         };
         let verdict = with_the_dtype(verdict);

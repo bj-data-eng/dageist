@@ -2608,6 +2608,25 @@ fn known_by_design() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .one_of("table", ["no rows", "every column all null"]),
+            "the rule refuses a cast of a `Struct` to a dtype other than `String`, whatever the \
+             rows; Polars casts no value of a table of no rows or of nulls alone, and gives the \
+             dtype it plans, where with a row it refuses the cast or gives a `Struct`: stricter \
+             by design",
+        )
+        .saying("rule cast-gives-the-named-dtype"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("column", STRUCT).is("table", ROWS),
+            "the rule refuses a cast of a `Struct` to a dtype other than `String`; Polars accepts \
+             these cells and gives a `Struct` of the fields cast under the dtype that it plans, \
+             which this judge, comparing what each accepts, does not see",
+        )
+        .saying("rule cast-gives-the-named-dtype"),
+        Known::new(
+            Kind::WalkRefusesOnly,
             Pattern::new().is("table", "no rows"),
             "Polars refuses a column that is no list or array of an explode only at execution on a \
              row, and resolves and executes the same step on a table of no row, which the rule \
@@ -2916,19 +2935,6 @@ fn known_polars_bugs() -> Vec<Known<Kind>> {
         "Enum",
     ];
     vec![
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new()
-                .is("column", STRUCT)
-                .is("target", "Binary")
-                .one_of("strict", ["true", "unset"]),
-            "Polars plans a `Binary` for a cast of a `Struct` to `Binary` and gives a `Struct` of \
-             its fields cast to it where the table holds values, so the tables record a planned \
-             dtype that differs from the rows, and the walk refuses the cast; on a table of no row \
-             or of nulls alone, Polars gives the `Binary` it planned: stricter by design there \
-             (a Polars bug candidate, #292)",
-        )
-        .saying("the schema says Binary and the rows give Struct"),
         schema_resolves_a_binary(
             Pattern::new()
                 .is("third column", "Binary")

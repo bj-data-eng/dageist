@@ -1277,6 +1277,17 @@ fn known_of_the_steps() -> Vec<Known<Kind>> {
     let mut known = vec![
         of_no_value("Categorical"),
         Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .one_of("data", no_values)
+                .one_of("step", casts),
+            "the rule refuses a cast of a `Struct` to a dtype other than `String`, whatever the \
+             rows; Polars casts no value of a table of no rows or of nulls alone, and gives the \
+             dtype it plans: stricter by design",
+        )
+        .saying("rule cast-gives-the-named-dtype"),
+        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of(
                 "step",

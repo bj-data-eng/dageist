@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use dageist_engine_contract::{Call, Dtype, Refusal, RefusalSource, Rule, Stage, Value};
+use dageist_engine_contract::{
+    Call, Dtype, Expression, Refusal, RefusalSource, Root, Rule, Stage, Value,
+};
 
 use crate::{self as catalog, DefaultValue, Entry, Kind};
 
@@ -307,7 +309,73 @@ pub fn rule_forbids_a_receiver_as_called(method: &Call, receiver: &Dtype) -> Res
         .collect();
     match rules::forbids_receiver_with_options(method.entry_id(), &options, receiver) {
         Some(rule) => Err(rule_refusal(rule)),
+        None => rule_forbids_a_cast(method, None, receiver),
+    }
+}
+
+/// Whether the value that the first `calls` methods of `expression` give holds only nulls of a
+/// null literal: its root is `polars.lit` of a null, and each of those methods takes values of
+/// what it follows, or casts them.
+#[must_use]
+pub fn holds_a_null_literal(expression: &Expression, calls: usize) -> bool {
+    let of_a_null = matches!(expression.root(), Root::Call(root)
+        if root.entry_id() == "polars.lit"
+            && matches!(root.argument("value"), Some(Value::Boolean(None))));
+    of_a_null
+        && expression.methods().iter().take(calls).all(|method| {
+            matches!(
+                method.entry_id(),
+                "Expr.alias"
+                    | "Expr.cast"
+                    | "Expr.first"
+                    | "Expr.last"
+                    | "Expr.reverse"
+                    | "Expr.sort"
+            )
+        })
+}
+
+/// The dtype that a rule of a cast reads of a value of the dtype `dtype`. Of a value that holds
+/// only nulls of a null literal it is `Null`, for Polars gives nulls of the dtype that the cast
+/// names; but a `List` or an `Array` keeps its inner dtype in a cast to a `List` of `Null`, nulls
+/// or not, so it is read as it is.
+#[must_use]
+pub fn dtype_a_cast_reads(dtype: Dtype, holds_a_null_literal: bool) -> Dtype {
+    if holds_a_null_literal && !matches!(dtype, Dtype::List(_) | Dtype::Array(..)) {
+        Dtype::Null
+    } else {
+        dtype
+    }
+}
+
+/// The refusal of a rule that forbids `call` to cast a value of the dtype `value`, if one does, as
+/// [`forbids_cast`](rules::forbids_cast) does: the value that the call follows where `parameter`
+/// is `None`, and otherwise the one given for `parameter`. A call that casts no such value is not
+/// refused.
+///
+/// # Errors
+/// The rule, with the parameter that holds the value where it is not the one followed: the dtype
+/// of the value followed is the case's, which the case line shows.
+pub fn rule_forbids_a_cast(
+    call: &Call,
+    parameter: Option<&str>,
+    value: &Dtype,
+) -> Result<(), Refusal> {
+    let named = match (call.entry_id(), parameter) {
+        ("Expr.cast", None) => "dtype",
+        ("Expr.replace_strict", Some("new" | "default")) => "return_dtype",
+        ("polars.repeat", Some("value")) => "dtype",
+        _ => return Ok(()),
+    };
+    let Some(Value::Dtype(target)) = call.argument(named) else {
+        return Ok(());
+    };
+    match rules::forbids_cast(target.as_dtype(), value) {
         None => Ok(()),
+        Some(rule) => Err(match parameter {
+            None => rule_refusal(rule),
+            Some(parameter) => rule_refusal_because(rule, &format!("`{parameter}`")),
+        }),
     }
 }
 
