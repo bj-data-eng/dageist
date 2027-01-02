@@ -730,6 +730,14 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans slices an `Array` of a dtype that Polars stores as another dtype with `as_array`, for it gives `as_array` only with literals; the grids of the slices hold each cell of it to Polars",
     ),
     (
+        "cast-gives-the-named-dtype",
+        "no document the corpus plans casts a value to a dtype that Polars does not give of it; the grids in `list_casts.rs` hold each cell of it to Polars",
+    ),
+    (
+        "dtype-of-each-value-is-read",
+        "the walk gives no refusal by it: a run does, of a part whose dtype it cannot read, and the run tests in `dageist-polars-fuzz` hold it",
+    ),
+    (
         "bound-needs-a-dtype",
         "no document the corpus plans asks a literal without an explicit dtype for its minimum or maximum; the grids of the bounds and of the literals without an explicit dtype hold each cell of it to Polars",
     ),

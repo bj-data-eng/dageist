@@ -3512,10 +3512,10 @@ fn known_given() -> Vec<Known<Cell>> {
             repeat()
                 .is("value", "the first Struct of an Enum")
                 .one_of("dtype", ["Categorical", "Enum", "Enum reversed"]),
-            "Polars gives the `dtype` of `repeat` to the field of a `Struct` value and takes the \
-             cast of an `Enum` field, where the tables measured a `Struct` of an integer field, \
-             which it casts to neither (#254)",
-            "casting from",
+            "Polars gives the `dtype` of `repeat` to the field of a `Struct` value and plans the \
+             `dtype`, so the rows hold a `Struct` under it, which this judge, comparing what each \
+             accepts, does not see: the rule refuses the cast",
+            "rule cast-gives-the-named-dtype",
         ),
         walk(
             Pattern::new()

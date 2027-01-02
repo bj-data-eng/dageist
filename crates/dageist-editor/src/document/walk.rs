@@ -672,6 +672,9 @@ struct Around<'a> {
     /// The value the method gives is a null. The root of the expression is a null literal, and the
     /// method and each before it keep a null.
     null_kept: bool,
+    /// Whether the value the method follows holds only nulls of a null literal, as
+    /// [`holds_a_null_literal`](dageist_catalog::allowed::holds_a_null_literal) says.
+    follows_a_null_literal: bool,
     /// Whether the value the method follows is made of literals alone.
     literal: bool,
     /// Whether the expression the method is part of stands alone where it is held, as what `agg`

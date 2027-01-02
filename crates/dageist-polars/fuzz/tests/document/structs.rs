@@ -1197,16 +1197,28 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
         )]))
     );
     // A sum of a column and that unnest gives no column: the schema is empty.
-    let beside = ask_step(select_of(
-        col_call("k"),
-        vec![call(
-            "Expr.add",
-            json!({ "other": expression_from(col_call("s_one"), unnest_of_none()) }),
-        )],
-    ));
+    let sum = |column: &str| {
+        ask_step(select_of(
+            col_call(column),
+            vec![call(
+                "Expr.add",
+                json!({ "other": expression_from(col_call("s_one"), unnest_of_none()) }),
+            )],
+        ))
+    };
+    let beside = sum("n");
     assert_eq!(beside.polars, Said::Accepts, "Polars refuses the sum");
     assert!(beside.walk_refusal.is_none(), "{:?}", beside.walk_refusal);
     assert!(beside.walk_knows_nothing_of_it.is_some());
+    // Polars skips a column that the table lacks in such a sum, and takes the step. The run cannot
+    // read the dtype of that value, so it refuses the step.
+    let of_no_column = sum("k");
+    assert!(
+        matches!(&of_no_column.polars, Said::Refuses(words)
+            if words.contains(rule_statement(Rule::DtypeOfEachValueIsRead))),
+        "{:?}",
+        of_no_column.polars
+    );
 }
 
 #[test]

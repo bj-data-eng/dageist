@@ -1478,15 +1478,21 @@ fn known_unknown_dtypes() -> Vec<Known<Kind>> {
         )
         .saying("values.dtype() == &self.in_dtype"),
         Known::new(
-            Kind::PolarsPanicked,
+            Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("receiver", "Struct(x: Int64, y: String)")
-                .is("scenario", OF_ANOTHER_DTYPE[2]),
-            "the walk cannot tell what a strict replacement of a `Struct` by columns, cast to a \
-             numeric dtype, gives. Polars gives a `Struct` of that dtype where its plan says the \
-             dtype, and panics where it puts the two together (#890)",
+                .one_of(
+                    "dtype",
+                    literals::dtype_words()
+                        .labels()
+                        .filter(|label| *label != "String"),
+                ),
+            "the rule refuses a `return_dtype` other than `String` for a `Struct` of `new` or \
+             `default`; Polars accepts these cells, and gives the dtype named or a `Struct` of \
+             the fields cast, as the rows decide, which this judge, comparing what each accepts, \
+             does not see",
         )
-        .saying("is incompatible with expected type"),
+        .saying("rule cast-gives-the-named-dtype"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("new", "a null without an explicit dtype"),

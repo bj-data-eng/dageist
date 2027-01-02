@@ -891,11 +891,15 @@ pub(super) const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
 }
 
 /// Whether the time unit and the time zone of what `entry` gives are those of the dtype the call
-/// makes: a method that parses a string as a temporal value, `json_decode`, which is given the
-/// dtype it decodes, and `bin.reinterpret`, which is given the dtype it reads the bytes as.
+/// makes: a method that parses a string as a temporal value, and `cast`, `json_decode` and
+/// `bin.reinterpret`, which are given the dtype they cast to, decode or read the bytes as.
 fn sets_its_temporal_dtype(entry: &Entry) -> bool {
     let id = entry.id().as_str();
-    parses_strings_to_temporal(id) || matches!(id, "Expr.str.json_decode" | "Expr.bin.reinterpret")
+    parses_strings_to_temporal(id)
+        || matches!(
+            id,
+            "Expr.cast" | "Expr.str.json_decode" | "Expr.bin.reinterpret"
+        )
 }
 
 /// The unit the expression is counted in after `entry`, which follows a value counted in `before`:

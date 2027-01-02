@@ -298,6 +298,13 @@ pub enum Rule {
     /// A method whose result depends on the inner dtype of a `List` or an `Array` is applied to
     /// one the tables are measured for: for another Polars is not asked, and may panic.
     ElementDtypeIsMeasured,
+    /// A cast gives values of the dtype that it names: Polars keeps other values of some casts,
+    /// or casts the fields of a `Struct` in its place.
+    CastGivesTheNamedDtype,
+    /// A step with a part that the walk did not judge runs where the dtype of each value that a
+    /// call follows or is given was looked up: no rule is asked of a value whose dtype was not, as
+    /// one of a part that Polars refuses apart from the step. A run alone gives it.
+    DtypeOfEachValueIsRead,
     /// `arctan2` is not given a `Struct`, as the `y` or as the `x`: Polars casts the `y` to a
     /// numeric dtype and overflows its stack where a row of a `Struct` holds a value, which ends
     /// the process in the in-memory and the streaming engine, and panics where it unwraps the cast
@@ -1305,7 +1312,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 207] = [
+    pub const ALL: [Self; 209] = [
         Self::AliasIsNoJoinKey,
         Self::AlignSharedColumnsAreKeys,
         Self::AlignTakesACommonColumn,
@@ -1367,6 +1374,8 @@ impl Rule {
         Self::DurationIsValid,
         Self::ElementDtypeIsImplemented,
         Self::ElementDtypeIsMeasured,
+        Self::CastGivesTheNamedDtype,
+        Self::DtypeOfEachValueIsRead,
         Self::ElementOnlyInABody,
         Self::EwmDecayIsValid,
         Self::ExcludeFollowsASelection,
@@ -1540,6 +1549,8 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::CastGivesTheNamedDtype => "cast-gives-the-named-dtype",
+            Self::DtypeOfEachValueIsRead => "dtype-of-each-value-is-read",
             Self::AggregatedBodyIsNoConstant => "aggregated-body-is-no-constant",
             Self::ListFilterPredicateIsBoolean => "list-filter-predicate-is-boolean",
             Self::AliasIsNoJoinKey => "alias-is-no-join-key",
