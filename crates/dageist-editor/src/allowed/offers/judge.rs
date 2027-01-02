@@ -433,13 +433,14 @@ pub(super) fn judge(
         {
             result_length = receiver_result_length;
         }
-        // The dtype that values are cast to is what the call gives.
+        // The dtype that values are cast to is what the call gives, whatever it follows. The option
+        // table holds a line of few dtypes, and where it holds none the dtype table says the
+        // dtype followed, which it measured the cast to.
         for parameter in entry.parameters() {
-            if let Some((_, word)) = chosen
-                .options
-                .iter()
-                .find(|(name, _)| !parameter.casts().is_empty() && *name == parameter.name())
-            {
+            let is_a_cast = id == "Expr.cast" && parameter.kind() == Kind::Dtype;
+            if let Some((_, word)) = chosen.options.iter().find(|(name, _)| {
+                (!parameter.casts().is_empty() || is_a_cast) && *name == parameter.name()
+            }) {
                 result = Representative::from_name(word).map(ResultDtype::of_class);
             }
         }

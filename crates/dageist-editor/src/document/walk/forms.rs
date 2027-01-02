@@ -2,8 +2,9 @@
 //! refuses by a rule of its own before it asks the tables.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, ResultLength, ShiftFill, forbids_argument_of_classes,
-    forbids_constants, forbids_shift_fill, rule_forbids_a_literal_beside_values_in_a_group,
+    Context, Outer, Representative, ResultLength, ShiftFill, dtype_a_cast_reads,
+    forbids_argument_of_classes, forbids_constants, forbids_shift_fill, holds_a_null_literal,
+    rule_forbids_a_cast, rule_forbids_a_literal_beside_values_in_a_group,
     rule_forbids_a_name_kept_of_no_column, rule_forbids_a_range_that_cannot_be_made,
     rule_forbids_a_receiver, rule_forbids_a_receiver_as_called, rule_refusal, rule_refusal_because,
 };
@@ -12,7 +13,7 @@ use dageist_catalog::call::{
     constants, hist_bin_count_refused, hist_given_refused, hist_list_null_refused,
     hist_list_type_refused, week_mask_refused,
 };
-use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
+use dageist_engine_contract::{Call, Dtype, EngineError, Refusal, Rule, Value};
 
 use super::counts::{
     extension_count_unreadable, given_values_beside_a_literal, negative_or_float_slice_length,
@@ -46,6 +47,7 @@ impl Walker<'_> {
             followed_by_an_aggregation,
             reads_no_column,
             body,
+            follows_a_null_literal,
             ..
         } = around;
         let entry = admitted_entry(method);
@@ -97,6 +99,25 @@ impl Walker<'_> {
             && let Err(refusal) = rule_forbids_a_receiver_as_called(method, dtype)
         {
             return Ok(Some(refusal));
+        }
+        // A cast, followed or given to a call that casts what it is given, gives rows of another
+        // dtype than it names for some dtypes of the values.
+        let followed = value_of_a_cast(receiver_class, carried)
+            .map(|dtype| (None, dtype_a_cast_reads(dtype, follows_a_null_literal)));
+        let given = arguments.iter().filter_map(|(name, operand)| {
+            let full = operand.full.or(operand.carried).map(|at| &self.fulls[at.0]);
+            let null_literal = matches!(
+                method.argument(name),
+                Some(Value::Expression(given))
+                    if holds_a_null_literal(given, given.methods().len())
+            );
+            let dtype = value_of_a_cast(operand.dtype, full)?;
+            Some((Some(name.as_str()), dtype_a_cast_reads(dtype, null_literal)))
+        });
+        for (parameter, dtype) in followed.into_iter().chain(given) {
+            if let Err(refusal) = rule_forbids_a_cast(method, parameter, &dtype) {
+                return Ok(Some(refusal));
+            }
         }
         // `name.keep` keeps the name of the first column the expression reads, and Polars refuses
         // an expression that reads none, whatever the rows.
@@ -429,4 +450,16 @@ fn numeric_literal_written(value: &Value) -> Option<String> {
         Value::Float(float) => Some(format!("{float:?}")),
         _ => None,
     }
+}
+
+/// The dtype that a rule of a cast reads of a value of the class `class` and of the dtype `full`,
+/// as far as the walk knows it: the class where it has one, which says whether an inner dtype is
+/// `Null`, `Binary` or a `Struct`, and the dtype in full of a value of no class.
+pub(super) fn value_of_a_cast(
+    class: Option<Representative>,
+    full: Option<&Dtype>,
+) -> Option<Dtype> {
+    class
+        .map(Representative::example_dtype)
+        .or_else(|| full.cloned())
 }

@@ -2608,6 +2608,16 @@ fn known_by_design() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .one_of("table", ["no rows", "every column all null"]),
+            "the rule refuses a cast of a `Struct` to a `List`, whatever the rows; Polars casts no \
+             value of a table of no rows or of nulls alone, and gives the dtype it plans, where \
+             with a row it refuses the cast or gives a `Struct`: stricter by design",
+        )
+        .saying("rule cast-gives-the-named-dtype"),
+        Known::new(
+            Kind::WalkRefusesOnly,
             Pattern::new().is("table", "no rows"),
             "Polars refuses a column that is no list or array of an explode only at execution on a \
              row, and resolves and executes the same step on a table of no row, which the rule \

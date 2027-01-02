@@ -715,13 +715,6 @@ fn known() -> Vec<Known<Kind>> {
         )
         .saying("called `Option::unwrap()` on a `None` value"),
         Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().is("null", "a null cast to a list"),
-            "the walk does not know the dtype of a null cast to a list, and thus its supertype \
-             with the other list, where Polars settles it (#228)",
-        )
-        .saying("is not known"),
-        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \

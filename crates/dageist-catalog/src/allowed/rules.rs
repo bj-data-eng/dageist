@@ -15,6 +15,7 @@ use dageist_engine_contract::{Dtype, Rule};
 use super::categories::{categories_clash, clash_of};
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype, is_of_unknown_categories};
+use super::spelling::unknown_dtype;
 use super::table::{ResultLength, dtype_name};
 use crate::call::Constant;
 use crate::parsing::{
@@ -82,6 +83,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // it may panic on.
         Rule::ElementDtypeIsMeasured => {
             "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
+        }
+        // Polars gives other values than the cast names: `Series::cast_with_options` puts the
+        // inner dtype of the values in place of the `Null` of a `List` of `Null`, and casts the
+        // elements of a list so at every depth; `Binary` cast to a `List` of `Enum` holds its
+        // bytes as `UInt8`; and a cast of a `Struct` to a `List` casts each field and keeps the
+        // `Struct`. Its in-memory engine gives those rows with no error, and its streaming engine
+        // panics on some of them.
+        Rule::CastGivesTheNamedDtype => {
+            "A cast must give values of the dtype that it names, so it takes no `List` of other values to a `List` of `Null`, no `Binary` to a `List` of `Enum` and no `Struct` to a `List`. Cast to the dtype of the values, or read the fields of a `Struct` first."
         }
         Rule::ElementOnlyInABody => {
             "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
@@ -1286,6 +1296,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
+        | Rule::CastGivesTheNamedDtype
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
@@ -3236,6 +3247,30 @@ fn holds_a_dtype_stored_as_another(dtype: &Dtype) -> bool {
     }
 }
 
+/// The rule that forbids a value of the dtype `value` to be cast to `target`, if one does: the
+/// rows that Polars gives of such a cast are not of `target`. It keeps the values of a `List` or
+/// an `Array` cast to a `List` of `Null`, at any depth; it holds the bytes of `Binary` cast to a
+/// `List` of `Enum` as `UInt8`; and it casts the fields of a `Struct` cast to a `List` and keeps
+/// the `Struct`. A part of `value` that is not known is not refused.
+#[must_use]
+pub fn forbids_cast(target: &Dtype, value: &Dtype) -> Option<Rule> {
+    fn gives_the_named_dtype(target: &Dtype, value: &Dtype) -> bool {
+        match (target, value) {
+            (Dtype::List(target), Dtype::List(value) | Dtype::Array(value, _)) => {
+                if **target == Dtype::Null {
+                    **value == Dtype::Null || **value == unknown_dtype()
+                } else {
+                    gives_the_named_dtype(target, value)
+                }
+            }
+            (Dtype::List(target), Dtype::Binary) => !matches!(**target, Dtype::Enum(_)),
+            (Dtype::List(_), Dtype::Struct(_)) => false,
+            _ => true,
+        }
+    }
+    (!gives_the_named_dtype(target, value)).then_some(Rule::CastGivesTheNamedDtype)
+}
+
 /// The rule that forbids `entry`, with `options` chosen, to follow a value of the dtype
 /// `receiver`, where Polars would give a value of another dtype than its schema says: a slice of an
 /// array with `as_array=True`, or a linear `interpolate` of an array, whose inner dtype is stored
@@ -3454,6 +3489,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
+        | Rule::CastGivesTheNamedDtype
         | Rule::ArrayCutIsOfAConstant
         | Rule::ArrayPlaceIsInTheWidth
         | Rule::ArrayCutKeepsItsDtype
