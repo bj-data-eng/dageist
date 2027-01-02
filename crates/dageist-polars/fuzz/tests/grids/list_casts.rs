@@ -15,7 +15,7 @@
 //! with no call after them.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::contexts;
 use dageist_polars_fuzz::doc;
 use dageist_polars_fuzz::judge::{
@@ -270,14 +270,222 @@ fn a_cast_of_a_value_of_another_class_to_a_list_is_what_polars_says() {
         .assert_agree(&known_of_others(), 1);
 }
 
+/// The columns of categories.
+const CATEGORIES: [&str; 4] = [
+    "List(Categorical)",
+    "List(Enum)",
+    "Array(Categorical, 2)",
+    "Array(Enum, 2)",
+];
+
+/// The columns whose inner dtype the tables do not measure a cast of.
+const UNMEASURED_COLUMNS: [&str; 32] = [
+    "List(Datetime(us, UTC))",
+    "List(Decimal(10, 2))",
+    "List(Duration(us))",
+    "List(Float16)",
+    "List(Float32)",
+    "List(Int128)",
+    "List(Int16)",
+    "List(Int32)",
+    "List(Int8)",
+    "List(Null)",
+    "List(Time)",
+    "List(UInt128)",
+    "List(UInt16)",
+    "List(UInt32)",
+    "List(UInt64)",
+    "List(UInt8)",
+    "Array(Datetime(us, UTC), 2)",
+    "Array(Decimal(10, 2), 2)",
+    "Array(Duration(us), 2)",
+    "Array(Float16, 2)",
+    "Array(Float32, 2)",
+    "Array(Int128, 2)",
+    "Array(Int16, 2)",
+    "Array(Int32, 2)",
+    "Array(Int8, 2)",
+    "Array(Null, 2)",
+    "Array(Time, 2)",
+    "Array(UInt128, 2)",
+    "Array(UInt16, 2)",
+    "Array(UInt32, 2)",
+    "Array(UInt64, 2)",
+    "Array(UInt8, 2)",
+];
+
+/// The inner dtypes that the tables do not measure a method of a `List` on.
+const UNMEASURED_INNERS: [&str; 15] = [
+    "Int8",
+    "Int16",
+    "Int32",
+    "Int128",
+    "UInt8",
+    "UInt16",
+    "UInt32",
+    "UInt64",
+    "UInt128",
+    "Float16",
+    "Float32",
+    "Null",
+    "Datetime(us, UTC)",
+    "Time",
+    "Duration(ns)",
+];
+
+/// The lines of the casts that Polars refuses and the walk takes, and of what the walk refuses of a
+/// cast by design or by the values of the table: those that both grids share.
+fn known_of_both() -> Vec<Known<Cell>> {
+    vec![
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().one_of("column", CATEGORIES),
+            "Polars casts no categories to a number, a temporal dtype, a Boolean or Binary, and \
+             the walk judges a cast only where the option table holds a line of its dtype (#456)",
+        )
+        .saying("cannot cast categorical types"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "column",
+                [
+                    "List(String)",
+                    "List(Binary)",
+                    "List(Date)",
+                    "List(Datetime(us))",
+                    "Array(String, 2)",
+                    "Array(Binary, 2)",
+                    "Array(Date, 2)",
+                    "Array(Datetime(us), 2)",
+                ],
+            ),
+            "Polars casts no `String`, `Binary`, `Date` or `Datetime` to some dtypes, which the \
+             walk judges only where the option table holds a line of the dtype (#456)",
+        )
+        .saying("casting from"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().is("inner", "Enum"),
+            "a value that is no category of the `Enum` cast to, which Polars refuses at the rows: \
+             decided by the data",
+        )
+        .saying("conversion from"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new().one_of("column", UNMEASURED_COLUMNS),
+            "the tables measure a method of a `List` or an `Array` on some inner dtypes, and the \
+             rule refuses the cast on any other, as every method after a column of such a list: \
+             stricter by design",
+        )
+        .saying("element-dtype-is-measured"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new().one_of("inner", UNMEASURED_INNERS),
+            "a cast gives the inner dtype that it names, and the rule refuses a method of a `List` \
+             of a dtype that the tables do not measure it on, as after a column of such a list: \
+             stricter by design",
+        )
+        .saying("element-dtype-is-measured"),
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", ["List(String)", "Array(String, 2)"])
+                .is("inner", "Int64"),
+            "the tables measured the cast of a `String` to `Int64` on values that hold no integer, \
+             and these hold integers only: decided by the data",
+        )
+        .saying("conversion from `str`"),
+    ]
+}
+
 fn known_of_one() -> Vec<Known<Cell>> {
-    Vec::new()
+    let mut known = known_of_both();
+    known.extend([
+        Known::new(
+            Cell::WalkRefusesOnly,
+            Pattern::new()
+                .is("inner", "Null")
+                .is("then", "the year of each element"),
+            "a cast to a `List` of `Null` keeps the values, so the rule refuses it whatever follows; \
+             Polars reads the year of the dates kept, and gives the dtype that it plans: stricter \
+             by design",
+        )
+        .saying("cast-gives-the-named-dtype"),
+        Known::new(
+            Cell::DtypeDiffers,
+            Pattern::new()
+                .is("inner", "Duration(ns)")
+                .one_of("then", ["list.sum", "list.first, then sum"]),
+            "the walk follows no time unit of the elements of a `List`, and says the unit that the \
+             tables measured for the sum of them (#425)",
+        ),
+    ]);
+    known
 }
 
 fn known_of_two() -> Vec<Known<Cell>> {
-    Vec::new()
+    let mut known = known_of_both();
+    known.push(Known::new(
+        Cell::DtypeDiffers,
+        Pattern::new()
+            .one_of("inner", ["Datetime(ms)", "Duration(ns)"])
+            .one_of("then", ["fill_null", "when and otherwise"]),
+        "the walk follows no time unit of the elements of a `List`, and says the unit that the \
+         tables measured for the supertype of two of them (#425)",
+    ));
+    known
 }
 
+/// The columns of the other classes that Polars casts to a `List` of some dtypes only, by the
+/// words that refuse the others.
+const CAST_TO_SOME_LISTS: [&str; 22] = [
+    "Binary",
+    "Boolean",
+    "Date",
+    "Datetime(us)",
+    "Datetime(us, UTC)",
+    "Decimal(10, 2)",
+    "Duration(us)",
+    "Float16",
+    "Float32",
+    "Float64",
+    "Int8",
+    "Int16",
+    "Int32",
+    "Int64",
+    "Int128",
+    "String",
+    "Time",
+    "UInt8",
+    "UInt16",
+    "UInt32",
+    "UInt64",
+    "UInt128",
+];
+
 fn known_of_others() -> Vec<Known<Cell>> {
-    Vec::new()
+    let refused = "Polars casts a value of these classes to a `List` of some dtypes only, and the \
+                   walk judges a cast only where the option table holds a line of its dtype (#456)";
+    vec![
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().one_of("column", ["Categorical", "Enum"]),
+            refused,
+        )
+        .saying("cannot cast categorical types"),
+        Known::new(
+            Cell::PolarsRefusesOnly,
+            Pattern::new().one_of("column", CAST_TO_SOME_LISTS),
+            refused,
+        )
+        .saying("casting from"),
+        Known::new(
+            Cell::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("column", "Null")
+                .one_of("inner", ["List(Enum)", "List(Int64)"]),
+            "a cast to a `List` of a `List` has no class, and the option table holds no line of \
+             it, so the walk does not tell what follows it; Polars gives nulls (#456)",
+        ),
+    ]
 }

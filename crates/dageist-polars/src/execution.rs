@@ -1255,9 +1255,24 @@ impl Builder<'_> {
                     .map(from_polars_dtype)
                     .collect();
                 for dtype in &dtypes {
-                    if let Err(refusal) =
+                    let judged =
                         allowed::refuse_an_argument_not_judged(entry, argument.parameter(), dtype)
-                    {
+                            .and_then(|()| {
+                                let null_literal = matches!(
+                                    argument.value(),
+                                    Value::Expression(given)
+                                        if allowed::holds_a_null_literal(
+                                            given,
+                                            given.methods().len(),
+                                        )
+                                );
+                                allowed::rule_forbids_a_cast(
+                                    call,
+                                    Some(argument.parameter()),
+                                    &allowed::dtype_a_cast_reads(dtype.clone(), null_literal),
+                                )
+                            });
+                    if let Err(refusal) = judged {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
                 }
@@ -1472,8 +1487,13 @@ impl Builder<'_> {
                 } else {
                     allowed::rule_forbids_a_receiver(method_entry, receiver)
                 };
-                let judged = judged
-                    .and_then(|()| allowed::rule_forbids_a_receiver_as_called(method, receiver));
+                let judged = judged.and_then(|()| {
+                    let read = allowed::dtype_a_cast_reads(
+                        receiver.clone(),
+                        allowed::holds_a_null_literal(expression, at),
+                    );
+                    allowed::rule_forbids_a_receiver_as_called(method, &read)
+                });
                 let refused = judged.and_then(|()| {
                     if self.blind {
                         allowed::refuse_a_receiver_not_judged(method_entry, receiver)

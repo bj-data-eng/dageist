@@ -432,6 +432,7 @@ pub fn dageist_catalog::allowed::combines_with_the_receiver(entry: &dageist_cata
 pub fn dageist_catalog::allowed::count_refusal(context: dageist_catalog::allowed::Context, result_length: dageist_catalog::allowed::ResultLength) -> core::option::Option<dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::default_word(parameter: &dageist_catalog::Parameter) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::describe_columns(schema: &dageist_engine_contract::types::Schema) -> alloc::vec::Vec<dageist_engine_contract::operation::ColumnDescription>
+pub fn dageist_catalog::allowed::dtype_a_cast_reads(dtype: dageist_engine_contract::types::Dtype, holds_a_null_literal: bool) -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::allowed::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::fills_with_a_string(entry: &str, parameter: &str, shift_of_a_list: bool) -> bool
 pub fn dageist_catalog::allowed::forbids(entry: &str, context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
@@ -444,6 +445,7 @@ pub fn dageist_catalog::allowed::forbids_asof_key(key: dageist_catalog::allowed:
 pub fn dageist_catalog::allowed::forbids_asof_keys(given: dageist_catalog::allowed::AsofNames<'_>) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_asof_nested_by(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_asof_tolerance(tolerance: dageist_catalog::allowed::AsofTolerance<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_cast(target: &dageist_engine_contract::types::Dtype, value: &dageist_engine_contract::types::Dtype) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_concat(how: &str, tables: &[&dageist_engine_contract::types::Schema]) -> core::option::Option<dageist_catalog::allowed::ConcatRefusal>
 pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_conversion(entry: &str, names: &[(&str, &str)], numbers: &[(&str, i64)], constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], time_zones: &[(&str, core::option::Option<&str>)], parsed_dtype: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -487,6 +489,7 @@ pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize
 pub fn dageist_catalog::allowed::gives_the_dtype_of_its_values(entry: &str) -> bool
 pub fn dageist_catalog::allowed::gives_the_values_of(entry: &str) -> &'static [&'static str]
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::holds_a_null_literal(expression: &dageist_engine_contract::call::Expression, calls: usize) -> bool
 pub fn dageist_catalog::allowed::holds_binary(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<bool>
 pub fn dageist_catalog::allowed::holds_categories(dtype: &dageist_engine_contract::types::Dtype) -> bool
 pub fn dageist_catalog::allowed::is_a_having_predicate(context: dageist_catalog::allowed::Context) -> bool
@@ -513,6 +516,7 @@ pub fn dageist_catalog::allowed::refuse_a_count_that_may_not_end(context: dageis
 pub fn dageist_catalog::allowed::refuse_a_receiver_not_judged(entry: &'static dageist_catalog::Entry, receiver: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::refuse_an_argument_not_judged(entry: &'static dageist_catalog::Entry, parameter: &str, argument: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids(entry: &dageist_catalog::Entry, context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_a_cast(call: &dageist_engine_contract::call::Call, parameter: core::option::Option<&str>, value: &dageist_engine_contract::types::Dtype) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_column_index_the_table_lacks(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_column_read_in_a_pivot() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_datetime_nanoseconds_do_not_hold(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>

@@ -1028,6 +1028,10 @@
       "statement": "This method takes `List` or `Array` of integers, floats, `String`, `Boolean`, `Binary`, `Categorical`, `Enum`, `Date` or `Datetime` only. Cast the inner dtype to one of them."
     },
     {
+      "name": "cast-gives-the-named-dtype",
+      "statement": "A cast must give values of the dtype that it names, so it takes no `List` or `Array` of other values to a `List` of `Null`, no `Binary` to a `List` of `Enum` and no `Struct` to a `List`. Cast to the dtype of the values, or read the fields of a `Struct` first."
+    },
+    {
       "name": "element-only-in-a-body",
       "statement": "`pl.element()` is allowed only in a body, such as the `expr` of `list.eval` or the `aggregate_function` of `pivot`. Read a column with `pl.col` elsewhere."
     },

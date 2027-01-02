@@ -73,6 +73,7 @@
     "duration-is-valid",
     "element-dtype-is-implemented",
     "element-dtype-is-measured",
+    "cast-gives-the-named-dtype",
     "element-only-in-a-body",
     "ewm-decay-is-valid",
     "exclude-follows-a-selection",
