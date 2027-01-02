@@ -5,7 +5,7 @@ use super::local::{offer, offers, wraps};
 
 use crate::allowed::{After, Chosen, ConditionState, Ending, InsertionPoint, Unknown, Verdict};
 use dageist_catalog::allowed::{
-    Context, ContextPosition, Nested, Outer, Representative, ResultLength,
+    Context, ContextPosition, Inner, Nested, Outer, Representative, ResultLength,
 };
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
@@ -299,6 +299,17 @@ fn given_options(id: &str, receiver: Representative, chosen: &[(&str, &str)]) ->
         .unwrap_or_else(|| panic!("{id} after {receiver} is offered: {verdict:?}"))
         .result()
         .map(|result| result.to_string())
+}
+
+/// The option table holds no line of this cast, and the dtype table measured the cast of the
+/// receiver's own dtype.
+#[test]
+fn a_cast_gives_the_class_that_it_is_told() {
+    let integers = Representative::List(Inner::Int64);
+    assert_eq!(
+        given_options("Expr.cast", integers, &[("dtype", "List(Boolean)")]).as_deref(),
+        Some("List(Boolean)")
+    );
 }
 
 #[test]

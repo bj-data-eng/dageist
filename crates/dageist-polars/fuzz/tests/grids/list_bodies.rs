@@ -3280,13 +3280,6 @@ fn known_of_literal_receivers() -> Vec<Known<Kind>> {
         )
         .saying("fill null strategy not yet supported"),
         Known::new(
-            Kind::DtypeDiffers,
-            Pattern::new().starts("receiver", "a list literal cast"),
-            "after a cast of a list to a list of another dtype the walk gives the dtype that the \
-             list had, outside a body as before one (#425)",
-        )
-        .saying("after method"),
-        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("receiver", BESIDE_A_COLUMN),
             "a column that a call is given does not make the literal a column: Polars takes this \
@@ -3590,26 +3583,6 @@ fn known_of_connected() -> Vec<Known<Kind>> {
              a body as before one: stricter by design",
         )
         .saying("rule element-dtype-is-measured"),
-        Known::new(
-            Kind::DtypeDiffers,
-            Pattern::new()
-                .is("calls", "a cast to floats")
-                .one_of("inner dtype", ["Int64", "String"]),
-            "after a cast of a list to a list of another dtype the walk gives the dtype that the \
-             list had, outside a body as before one; what `list.eval` gives of it is the dtype \
-             that the cast names (#425)",
-        )
-        .saying("after method"),
-        Known::new(
-            Kind::DtypeDiffers,
-            Pattern::new()
-                .is("calls", "a cast to strings")
-                .one_of("from", FUNCTIONS_OF_A_CAST_COLUMN)
-                .one_of("inner dtype", ["Int64", "String"]),
-            "the argument of the function casts a list to a list of another dtype, for which the \
-             walk gives the dtype that the list had, outside a body as before one (#425)",
-        )
-        .saying("after method"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("from", FUNCTIONS_OF_A_CAST_COLUMN),

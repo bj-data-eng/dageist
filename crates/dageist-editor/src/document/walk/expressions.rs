@@ -3018,6 +3018,12 @@ impl Walker<'_> {
             }
             _ => None,
         };
+        // A cast gives the dtype that it names, in full. Its class is that of the dtype, and none
+        // where the dtype has none.
+        let cast_to = match (method.entry_id(), method.argument("dtype")) {
+            ("Expr.cast", Some(Value::Dtype(dtype))) => Some(dtype.as_dtype()),
+            _ => None,
+        };
         let with_the_dtype = |verdict: Verdict| match (verdict, &repeated, &reshaped) {
             (Verdict::Allowed(allowance), Some(list), _) => {
                 Verdict::Allowed(allowance.with_result_dtype(list.clone()))
@@ -3025,6 +3031,10 @@ impl Walker<'_> {
             (Verdict::Allowed(allowance), None, Some((_, width, keeps_the_fields))) => {
                 Verdict::Allowed(allowance.reshaped(*width, *keeps_the_fields))
             }
+            (Verdict::Allowed(allowance), None, None) => Verdict::Allowed(match cast_to {
+                Some(named) => allowance.with_result_dtype(ResultDtype::of_dtype(named.clone())),
+                None => allowance,
+            }),
             (other, _, _) => other,
         };
         let verdict = with_the_dtype(verdict);
