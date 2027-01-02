@@ -2615,6 +2615,45 @@ fn known_by_design() -> Vec<Known<Kind>> {
         )
         .saying("rule explode-takes-lists-and-arrays"),
     ]
+    .into_iter()
+    .chain(known_of_struct_casts("target"))
+    .chain(known_of_struct_casts("last target"))
+    .collect()
+}
+
+/// What the rule of a cast refuses of the world's struct, where the axis `target` names the dtype
+/// that decides the cast.
+fn known_of_struct_casts(target: &'static str) -> [Known<Kind>; 2] {
+    let but_string = || {
+        dtype_words()
+            .into_iter()
+            .map(|(label, _)| label)
+            .filter(|label| label != "String")
+    };
+    let cast = || {
+        Pattern::new()
+            .is("column", STRUCT)
+            .one_of(target, but_string())
+    };
+    [
+        Known::new(
+            Kind::WalkRefusesOnly,
+            cast().one_of("table", ["no rows", "every column all null"]),
+            "the rule refuses a cast of a `Struct` to a dtype other than `String`, whatever the \
+             rows; Polars casts no value of a table of no rows or of nulls alone, and gives the \
+             dtype it plans, where with a row it refuses the cast or gives a `Struct`: stricter \
+             by design",
+        )
+        .saying("rule cast-gives-the-named-dtype"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            cast().is("table", ROWS),
+            "the rule refuses a cast of a `Struct` to a dtype other than `String`; Polars accepts \
+             these cells and gives a `Struct` of the fields cast under the dtype that it plans, \
+             which this judge, comparing what each accepts, does not see",
+        )
+        .saying("rule cast-gives-the-named-dtype"),
+    ]
 }
 
 /// The numeric dtypes and the `Duration` dtypes that a string of digits, which the world's string
@@ -2916,19 +2955,6 @@ fn known_polars_bugs() -> Vec<Known<Kind>> {
         "Enum",
     ];
     vec![
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new()
-                .is("column", STRUCT)
-                .is("target", "Binary")
-                .one_of("strict", ["true", "unset"]),
-            "Polars plans a `Binary` for a cast of a `Struct` to `Binary` and gives a `Struct` of \
-             its fields cast to it where the table holds values, so the tables record a planned \
-             dtype that differs from the rows, and the walk refuses the cast; on a table of no row \
-             or of nulls alone, Polars gives the `Binary` it planned: stricter by design there \
-             (a Polars bug candidate, #292)",
-        )
-        .saying("the schema says Binary and the rows give Struct"),
         schema_resolves_a_binary(
             Pattern::new()
                 .is("third column", "Binary")

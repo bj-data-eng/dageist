@@ -30,6 +30,7 @@ pub use duration::{any_datetime, check_duration, counted_key};
 pub use element_scope::ElementScope;
 #[cfg(not(feature = "test-util"))]
 pub(crate) use element_scope::ElementScope;
+pub(crate) use element_scope::named_apart;
 pub use join_where::columns_of_a_join_where;
 pub(crate) use join_where::predicate_that_is_not_elementwise;
 #[cfg(feature = "test-util")]

@@ -1744,3 +1744,306 @@ fn a_run_takes_a_body_that_reads_a_column_after_a_connected_list_value_in_a_grou
         );
     }
 }
+
+fn ran(steps: Vec<Value>) -> Report {
+    let read = Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document");
+    read.run_on(
+        &inputs(),
+        &working_rows(&frame()),
+        engine_context(&RequestContext::within(std::time::Duration::from_secs(
+            3600,
+        ))),
+    )
+    .expect("a schema")
+}
+
+/// What refuses the last of `steps` where they run, by the name of the rule, or `None` where it
+/// runs.
+fn refused_where_they_run(steps: Vec<Value>) -> Option<String> {
+    let report = ran(steps);
+    match report.steps().last().expect("a step").outcome() {
+        Outcome::Refused(refusal) => Some(match refusal.cause() {
+            RunCause::NotAllowed(said) => match said.source() {
+                dageist_engine_contract::RefusalSource::Rule(rule) => rule.name().to_owned(),
+                other => format!("{other:?}"),
+            },
+            other => other.to_string(),
+        }),
+        _ => None,
+    }
+}
+
+/// A `select` of `expression`.
+fn selected(expression: Value) -> Value {
+    step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![expression]) }),
+    )
+}
+
+/// The walk does not say the dtype of a condition of a list of lists and a list of arrays, so the
+/// run asks the rule of a cast by the dtype that Polars resolves: of the value that `cast` follows,
+/// and of the value that `repeat` casts.
+#[test]
+fn a_cast_that_the_walk_cannot_tell_is_refused_where_it_runs() {
+    let cast = |dtype: &str| call("Expr.cast", json!({ "dtype": { "dtype": dtype } }));
+    let either = |methods: Vec<Value>| {
+        let mut calls = vec![
+            call(
+                "When.then",
+                json!({ "statement": column_argument("deep_list") }),
+            ),
+            call(
+                "Then.otherwise",
+                json!({ "statement": column_argument("deep_array") }),
+            ),
+        ];
+        calls.extend(methods);
+        expression_from(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![column_argument("f")]) }),
+            ),
+            calls,
+        )
+    };
+    let repeated = expression_from(
+        call(
+            "polars.repeat",
+            json!({
+                "value": either(vec![call("Expr.first", json!({}))]),
+                "n": integer_literal(2),
+                "dtype": { "dtype": "List(Null)" },
+            }),
+        ),
+        Vec::new(),
+    );
+    for held in [
+        either(vec![cast("List(Null)")]),
+        either(vec![cast("List(List(Null))")]),
+        repeated,
+    ] {
+        let steps = vec![selected(held)];
+        assert_eq!(
+            ran(steps.clone())
+                .steps()
+                .last()
+                .expect("a step")
+                .walk()
+                .refusal(),
+            None,
+            "the run refuses it, not the walk"
+        );
+        assert_eq!(
+            refused_where_they_run(steps).as_deref(),
+            Some("cast-gives-the-named-dtype")
+        );
+    }
+}
+
+/// A cast of a `Struct` to a dtype other than `String` gives `Struct` rows. The walk does not say
+/// what arithmetic on a `Struct` gives, so the run refuses the cast by the dtype that Polars
+/// resolves, and before a call that follows it is executed.
+#[test]
+fn a_cast_of_a_struct_to_another_dtype_than_string_is_refused_where_it_runs() {
+    let cast = |dtype: &str| call("Expr.cast", json!({ "dtype": { "dtype": dtype } }));
+    let first = || call("Expr.first", json!({}));
+    let one = || call("Expr.add", json!({ "other": integer_literal(1) }));
+    let made = |methods: Vec<Value>| {
+        expression_from(
+            call(
+                "polars.struct",
+                json!({ "exprs": many(vec![column_argument("a")]) }),
+            ),
+            methods,
+        )
+    };
+    let repeated = expression_from(
+        call(
+            "polars.repeat",
+            json!({
+                "value": made(vec![one(), first()]),
+                "n": integer_literal(2),
+                "dtype": { "dtype": "Int64" },
+            }),
+        ),
+        Vec::new(),
+    );
+    let summed = made(vec![one(), cast("Int64"), call("Expr.sum", json!({}))]);
+    // `new` is arithmetic on a `Struct`, whose dtype the walk does not say, and `default` an
+    // integer.
+    let replaced = expression_from(
+        col_call("a"),
+        vec![call(
+            "Expr.replace_strict",
+            json!({
+                "old": integer_literal(1),
+                "new": made(vec![one(), first()]),
+                "default": column_argument("a"),
+                "return_dtype": { "dtype": "Int64" },
+            }),
+        )],
+    );
+    for held in [summed, repeated, replaced] {
+        let steps = vec![selected(held)];
+        assert_eq!(
+            ran(steps.clone())
+                .steps()
+                .last()
+                .expect("a step")
+                .walk()
+                .refusal(),
+            None,
+            "the run refuses it, not the walk"
+        );
+        assert_eq!(
+            refused_where_they_run(steps).as_deref(),
+            Some("cast-gives-the-named-dtype")
+        );
+    }
+    assert_eq!(
+        refused_where_they_run(vec![selected(made(vec![one(), cast("String")]))]),
+        None
+    );
+}
+
+/// A run asks the rules of a cast by the dtype that Polars has where the part stands: of an
+/// aggregate, over the columns that a wildcard takes there, which are not the keys, of two columns
+/// of one name, which a later call names again or takes as its arguments, and of the element of a
+/// pivot, which takes the name of the values.
+#[test]
+fn a_cast_is_judged_by_the_dtype_of_the_value_where_it_stands() {
+    let cast = |dtype: &str| call("Expr.cast", json!({ "dtype": { "dtype": dtype } }));
+    let one = || call("Expr.add", json!({ "other": integer_literal(1) }));
+    let named = |name: &str| call("Expr.alias", json!({ "name": { "string": name } }));
+    let made = |name: &str| {
+        expression_from(
+            call(
+                "polars.struct",
+                json!({ "exprs": many(vec![column_argument("a")]) }),
+            ),
+            vec![named(name)],
+        )
+    };
+    let first_step =
+        |items: Vec<Value>| step("t", "LazyFrame.select", json!({ "exprs": many(items) }));
+    let grouped = |key: &str, methods: Vec<Value>| {
+        grouping(
+            "u",
+            json!({ "by": many(vec![column_argument(key)]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "aggs": many(vec![expression_from(call("polars.all", json!({})), methods)]) }),
+            )],
+        )
+    };
+    // The key `g` holds strings, which `all()` does not take in the group, and the other column a
+    // `Struct`.
+    let beside_a_string_key = vec![
+        first_step(vec![column_argument("g"), made("s")]),
+        grouped("g", vec![one(), cast("Int64")]),
+    ];
+    let two_of_one_name = vec![
+        first_step(vec![made("p"), made("q")]),
+        step(
+            "u",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![expression_from(
+                call("polars.col", json!({ "name": { "columns": ["p", "q"] } })),
+                vec![named("x"), one(), cast("Int64"), call("Expr.name.keep", json!({}))],
+            )]) }),
+        ),
+    ];
+    let in_a_pivot = vec![
+        first_step(vec![column_argument("g"), column_argument("k"), made("s")]),
+        step(
+            "u",
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["g"] },
+                "on_columns": { "table": "on_g" },
+                "index": { "columns": ["k"] },
+                "values": { "columns": ["s"] },
+                "aggregate_function": expression_from(
+                    call("polars.element", json!({})),
+                    vec![
+                        call("Expr.name.keep", json!({})),
+                        one(),
+                        cast("Int64"),
+                        call("Expr.first", json!({})),
+                    ],
+                ),
+            }),
+        ),
+    ];
+    for steps in [beside_a_string_key, two_of_one_name, in_a_pivot] {
+        assert_eq!(
+            ran(steps.clone())
+                .steps()
+                .last()
+                .expect("a step")
+                .walk()
+                .refusal(),
+            None,
+            "the run refuses it, not the walk"
+        );
+        assert_eq!(
+            refused_where_they_run(steps).as_deref(),
+            Some("cast-gives-the-named-dtype")
+        );
+    }
+    // A `Struct` that is the key is not taken, so the cast is of the integers alone.
+    let beside_a_struct_key = vec![
+        first_step(vec![made("s"), column_argument("a")]),
+        grouped("s", vec![cast("Float64")]),
+    ];
+    assert_eq!(refused_where_they_run(beside_a_struct_key), None);
+}
+
+/// The run reads a null literal as the rule of a cast reads it in the walk: the rule leaves a cast
+/// of one to the tables, which refuse this one as they measured it on values, but for a `List`,
+/// whose inner dtype a cast to a `List` of `Null` keeps.
+#[test]
+fn a_cast_of_a_null_literal_is_judged_as_the_walk_judges_it_where_it_runs() {
+    let cast_of_a_null = |dtype: &str, to: &str| {
+        selected(expression_from(
+            call(
+                "polars.lit",
+                json!({ "value": { "boolean": null }, "dtype": { "dtype": dtype } }),
+            ),
+            vec![call("Expr.cast", json!({ "dtype": { "dtype": to } }))],
+        ))
+    };
+    let enumeration = "List(Enum(categories=['a', 'b']))";
+    assert_eq!(
+        refused_where_they_run(vec![cast_of_a_null("Binary", enumeration)]).as_deref(),
+        Some("Polars(Execution)")
+    );
+    // The value that `repeat` casts is read so too.
+    let repeated = selected(expression_from(
+        call(
+            "polars.repeat",
+            json!({
+                "value": expression_from(
+                    call(
+                        "polars.lit",
+                        json!({ "value": { "boolean": null }, "dtype": { "dtype": "Binary" } }),
+                    ),
+                    Vec::new(),
+                ),
+                "n": integer_literal(2),
+                "dtype": { "dtype": enumeration },
+            }),
+        ),
+        Vec::new(),
+    ));
+    assert_ne!(
+        refused_where_they_run(vec![repeated]).as_deref(),
+        Some("cast-gives-the-named-dtype")
+    );
+    assert_eq!(
+        refused_where_they_run(vec![cast_of_a_null("List(String)", "List(Null)")]).as_deref(),
+        Some("cast-gives-the-named-dtype")
+    );
+}

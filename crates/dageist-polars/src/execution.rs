@@ -25,7 +25,8 @@ use polars_plan::dsl::EvalVariant;
 use crate::InProcessEngine;
 use crate::catalog::{
     Argument, Arguments, Build, Conditional, ElementScope, WindowIn, builder, group_aggregates,
-    group_conditions, group_keys, is_of_binary_written_as_json, list_lookup, written_columns,
+    group_conditions, group_keys, is_of_binary_written_as_json, list_lookup, named_apart,
+    written_columns,
 };
 use crate::engine::handle_error;
 use crate::inputs::{literal, table, validate_handles};
@@ -1255,9 +1256,24 @@ impl Builder<'_> {
                     .map(from_polars_dtype)
                     .collect();
                 for dtype in &dtypes {
-                    if let Err(refusal) =
+                    let judged =
                         allowed::refuse_an_argument_not_judged(entry, argument.parameter(), dtype)
-                    {
+                            .and_then(|()| {
+                                let null_literal = matches!(
+                                    argument.value(),
+                                    Value::Expression(given)
+                                        if allowed::holds_a_null_literal(
+                                            given,
+                                            given.methods().len(),
+                                        )
+                                );
+                                allowed::rule_forbids_a_cast(
+                                    call,
+                                    Some(argument.parameter()),
+                                    &allowed::dtype_a_cast_reads(dtype.clone(), null_literal),
+                                )
+                            });
+                    if let Err(refusal) = judged {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
                 }
@@ -1462,9 +1478,9 @@ impl Builder<'_> {
                 Vec::new()
             };
             let receivers: Vec<_> = followed.iter().map(from_polars_dtype).collect();
-            // The builder of `json_encode` refuses `Binary` by the dtype Polars has where the call
-            // stands. A receiver here is asked by a select on the table of the step, which takes
-            // the keys of a group into `all()`.
+            // The builder of `json_encode` puts a check of `Binary` in the plan, which reads the
+            // dtype wherever Polars evaluates the call, as in the aggregate of a `pivot`. So a run
+            // leaves that refusal to the check, and asks `json_encode` of no rule by a receiver.
             let encodes = method_entry.id().as_str() == "Expr.struct.json_encode";
             for receiver in &receivers {
                 let judged = if encodes {
@@ -1472,8 +1488,13 @@ impl Builder<'_> {
                 } else {
                     allowed::rule_forbids_a_receiver(method_entry, receiver)
                 };
-                let judged = judged
-                    .and_then(|()| allowed::rule_forbids_a_receiver_as_called(method, receiver));
+                let judged = judged.and_then(|()| {
+                    let read = allowed::dtype_a_cast_reads(
+                        receiver.clone(),
+                        allowed::holds_a_null_literal(expression, at),
+                    );
+                    allowed::rule_forbids_a_receiver_as_called(method, &read)
+                });
                 let refused = judged.and_then(|()| {
                     if self.blind {
                         allowed::refuse_a_receiver_not_judged(method_entry, receiver)
@@ -1579,11 +1600,14 @@ impl Builder<'_> {
     /// values of the scope.
     fn receivers(&self, state: &Built, from_element: bool) -> Vec<DataType> {
         if !from_element {
-            return match self.resolve(state, false) {
-                Some(NativeResolution::Dtype(dtype)) => vec![dtype],
-                Some(NativeResolution::Several(dtypes)) => dtypes,
-                _ => Vec::new(),
+            let expr = match state {
+                Built::Expr(expr) => expr.clone(),
+                Built::Condition(condition) => match condition.clone().into_expr() {
+                    Ok(expr) => expr,
+                    Err(_) => return Vec::new(),
+                },
             };
+            return self.dtypes_where_it_stands(&expr).unwrap_or_default();
         }
         let Built::Expr(expr) = state else {
             return Vec::new();
@@ -1600,27 +1624,8 @@ impl Builder<'_> {
     /// The dtypes of the expressions `argument` holds, when the dtypes are wanted and Polars can
     /// work them out here.
     fn argument_dtypes(&self, argument: &Argument) -> Vec<DataType> {
-        let Some(probe) = &self.probe else {
-            return Vec::new();
-        };
         match argument {
-            Argument::Expression(expr) => {
-                if self.struct_body.is_some() {
-                    return self.in_a_struct_body(expr).unwrap_or_default();
-                }
-                if let Some(dtypes) = self.element.as_ref().and_then(|scope| scope.resolved(expr)) {
-                    return dtypes;
-                }
-                // On the table alone, a part of a body over the elements would read other values.
-                if self.in_a_body_of_elements {
-                    return Vec::new();
-                }
-                let mut frame = probe.clone().select([expr.clone()]);
-                match frame.collect_schema() {
-                    Ok(schema) => schema.iter().map(|(_, dtype)| dtype.clone()).collect(),
-                    Err(_) => Vec::new(),
-                }
-            }
+            Argument::Expression(expr) => self.dtypes_where_it_stands(expr).unwrap_or_default(),
             Argument::Many(items) => items
                 .iter()
                 .flat_map(|item| self.argument_dtypes(item))
@@ -1629,19 +1634,69 @@ impl Builder<'_> {
         }
     }
 
+    /// The grouping whose groups the part being built is evaluated on: where it stands in an
+    /// aggregate or a predicate of a group by, and in no body of it.
+    fn grouping_here(&self) -> Option<&Grouping> {
+        let in_a_group = matches!(
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
+            Some(Outer::Aggregate | Outer::Having)
+        );
+        // A part of a body is not evaluated on the groups.
+        let in_a_group = in_a_group && !self.in_a_body_of_elements && self.struct_body.is_none();
+        self.grouping.as_ref().filter(|_| in_a_group)
+    }
+
+    /// The dtypes of the columns that `expr`, a part of an expression, gives where it stands, by
+    /// which a run asks its rules: in a body, over the values of the body's scope; in an aggregate
+    /// or a predicate of a group by, over the groups, which leave the keys out of a wildcard, a
+    /// pattern and a selector; and otherwise on the table. Each column is named apart, so that two
+    /// of one name are looked up. `None` where the dtypes are not wanted or Polars refuses the
+    /// part there.
+    fn dtypes_where_it_stands(&self, expr: &Expr) -> Option<Vec<DataType>> {
+        let probe = self.probe.as_ref()?;
+        if self.struct_body.is_some() {
+            return self.in_a_struct_body(expr);
+        }
+        if let Some(dtypes) = self.element.as_ref().and_then(|scope| scope.resolved(expr)) {
+            return Some(dtypes);
+        }
+        // On the table alone, a part of a body over the elements would read other values.
+        if self.in_a_body_of_elements {
+            return None;
+        }
+        let Some(grouping) = self.grouping_here() else {
+            let mut frame = probe.clone().select([named_apart(expr.clone(), "")]);
+            let schema = frame.collect_schema().ok()?;
+            return Some(schema.iter_values().cloned().collect());
+        };
+        // The keys come first in what a group by gives, and no column after them takes the name
+        // of one. `implode` gives one value for each group, so the group adds no `List` of its
+        // own, and the inner dtype is that of the part.
+        let mut keyed = grouping.of(probe.clone())?.agg(Vec::<Expr>::new());
+        let keys = keyed.collect_schema().ok()?;
+        let longest = keys.iter_names().map(|name| name.len()).max().unwrap_or(0);
+        let mut frame = grouping.of(probe.clone())?.agg([named_apart(
+            expr.clone().implode(true),
+            &"_".repeat(longest + 1),
+        )]);
+        let schema = frame.collect_schema().ok()?;
+        schema
+            .iter_values()
+            .skip(keys.len())
+            .map(|dtype| match dtype {
+                DataType::List(inner) => Some((**inner).clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The dtype `state` has where the report says it, when the dtypes are wanted: what it gives
     /// at its location. In an aggregate or a predicate of a group by that is what it gives for
     /// each group, which is a value for an expression that aggregates and a list of the values
     /// of the group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
     fn traced(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
-        let in_a_group = matches!(
-            Context::from_context_positions(&self.positions).map(|context| context.outer()),
-            Some(Outer::Aggregate | Outer::Having)
-        );
-        // A part of a body over the elements is not evaluated on the groups.
-        let in_a_group = in_a_group && !self.in_a_body_of_elements && self.struct_body.is_none();
-        let (Some(grouping), Some(probe), true, false) =
-            (&self.grouping, &self.probe, in_a_group, from_element)
+        let (Some(grouping), Some(probe), false) =
+            (self.grouping_here(), &self.probe, from_element)
         else {
             return self.resolve(state, from_element);
         };
